@@ -91,6 +91,12 @@ export class StratumV1Client {
         private readonly externalSharesService: ExternalSharesService,
         private readonly rewardSplitService?: RewardSplitService
     ) {
+        // Cryptoast live: starting difficulty for SV1 sessions (Lido default 100000). Small miners that do not send
+        // mining.suggest_difficulty would otherwise be dropped after ABANDON_AFTER_SEC without a single share.
+        const startDiff = Number(this.configService.get('SV1_START_DIFFICULTY'));
+        if (Number.isFinite(startDiff) && startDiff > 0) {
+            this.sessionDifficulty = startDiff;
+        }
 
         this.socket.on('data', (data: Buffer) => {
             if (this.connectionClosed || this.destroyed) {
@@ -308,7 +314,7 @@ export class StratumV1Client {
 
                 if (errors.length === 0) {
                     this.clientAuthorization = authorizationMessage;
-                    if (this.clientSuggestedDifficulty == null && this.clientAuthorization.startingDiff != null && this.clientAuthorization.startingDiff > this.sessionDifficulty) {
+                    if (this.clientSuggestedDifficulty == null && this.clientAuthorization.startingDiff != null && this.clientAuthorization.startingDiff > 0) { // Cryptoast live: password d=<n> may also lower the difficulty (vardiff takes over after 5 shares)
                         this.sessionDifficulty = this.clientAuthorization.startingDiff;
                     }
                     const success = await this.write(JSON.stringify(this.clientAuthorization.response()) + '\n');

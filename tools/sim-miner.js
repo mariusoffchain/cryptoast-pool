@@ -8,7 +8,7 @@
  *
  * Usage:
  *   node sim-miner.js --host 127.0.0.1 --port 3333 --address bcrt1q... [--worker w1]
- *                     [--diff 0.001] [--clients 1] [--hashes-per-tick 20000] [--duration 60]
+ *                     [--diff 0.001] [--clients 1] [--hashes-per-tick 20000] [--duration 60] [--password x] [--no-suggest]
  *
  * Load mode (many connections, little CPU):
  *   node sim-miner.js --addresses miners.txt --clients 300 --load --duration 1800
@@ -34,6 +34,8 @@ const PORT = parseInt(args.port || '3333');
 const DIFF = parseFloat(args.diff || '0.001');
 const CLIENTS = parseInt(args.clients || '1');
 const LOAD = args.load === 'true';
+const PASSWORD = args.password || 'x';
+const SUGGEST = args['no-suggest'] !== 'true'; // --no-suggest: behave like a miner that never sends mining.suggest_difficulty // e.g. --password d=100 to test the starting-difficulty hint
 const HASHES_PER_TICK = parseInt(args['hashes-per-tick'] || (LOAD ? '200' : '20000'));
 const CONNECT_INTERVAL = parseInt(args['connect-interval'] || (LOAD ? '50' : '20'));
 const SHARE_INTERVAL = parseFloat(args['share-interval'] || (LOAD ? '20' : '0'));
@@ -96,8 +98,8 @@ class SimClient {
                 this.extranonce1 = result[1];
                 this.extranonce2Size = result[2];
                 // pools do not always answer suggest_difficulty, so do not wait for it
-                this.socket.write(JSON.stringify({ id: this.id++, method: 'mining.suggest_difficulty', params: [DIFF] }) + '\n');
-                return this.send('mining.authorize', [`${this.address}.${this.worker}`, 'x']);
+                if (SUGGEST) this.socket.write(JSON.stringify({ id: this.id++, method: 'mining.suggest_difficulty', params: [DIFF] }) + '\n');
+                return this.send('mining.authorize', [`${this.address}.${this.worker}`, PASSWORD]);
             })
                 .then(ok => { this.log('authorized', ok); this.running = true; this.mineTick(); })
                 .catch(err => { stats.errors++; this.log('setup error', err); });
@@ -134,6 +136,7 @@ class SimClient {
     }
 
     setDifficulty(d) {
+        this.log('difficulty set by pool', d);
         this.difficulty = d;
         // target = diff1 / d, computed with 1e9 fixed point to keep BigInt math
         this.target = (TRUE_DIFF_ONE * 1000000000n) / BigInt(Math.round(d * 1e9));

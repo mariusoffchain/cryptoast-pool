@@ -19,6 +19,9 @@ address controlled by the operator and is paid by hand from the exported ledger.
 | Raw copy of every submitted block | `DB/reward/blocks/*.hex` (+ `.json` with decoded coinbase) |
 | Manual redistribution (Sparrow send-to-many CSV) | `tools/repartition.py` |
 | Simulated miner (e2e and load tests) | `tools/sim-miner.js` |
+| Publish the ledger after the live (truncated addresses, served under `/exports/`) | `tools/publish-ledger.js` |
+| Public aggregator and pages (VPS) | `aggregator/` |
+| Deployment (VPS relay, Umbrel) | `deploy/vps/`, `deploy/umbrel/` |
 
 Endpoints (prefix `/api`):
 
@@ -34,6 +37,9 @@ Kill switch: create the file `REWARD_FORCE_FALLBACK_FILE` (default `DB/FORCE_FAL
 to pay 100 % to the fallback address within 1 s; delete it to resume the split.
 
 Configuration: see the "Cryptoast live" block at the end of `.env.example`.
+`SV1_START_DIFFICULTY` sets the starting difficulty of SV1 sessions (Lido default 100000);
+the password `d=<n>` may raise or lower it, `mining.suggest_difficulty` always wins, and
+sessions without any share for 180 s are dropped by Lido's vardiff.
 The pool refuses to start if `REWARD_FALLBACK_ADDRESS` is not valid for
 `NETWORK` or does not match `REWARD_FALLBACK_ADDRESS_PIN`.
 
