@@ -29,6 +29,7 @@ function fmtProb(p) {
 }
 function fmtDuration(s) {
   if (!Number.isFinite(s) || s < 0) return '–';
+  if (s > 0 && s < 1) return '< 1 s';
   s = Math.round(s);
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   if (d > 365) return `${(d / 365).toFixed(1)} ans`;
@@ -37,6 +38,24 @@ function fmtDuration(s) {
   if (m > 0) return `${m} min ${String(sec).padStart(2, '0')} s`;
   return `${sec} s`;
 }
+/** ratio in [0, 1] shown as a percentage with sensible precision (0.0000012 % rather than 0.00000120 %) */
+function fmtRatio(r) {
+  if (!Number.isFinite(r) || r < 0) return '–';
+  if (r >= 1) return '100 %';
+  const pct = r * 100;
+  if (pct === 0) return '0 %';
+  if (pct >= 1) return `${pct.toFixed(2)} %`;
+  if (pct >= 1e-7) return `${Number(pct.toPrecision(2)).toString().replace('e-', 'e-')} %`;
+  return `${pct.toExponential(1)} %`;
+}
+/** best share expressed against the block difficulty */
+function fmtBestShare(best, ratio) {
+  if (!(best > 0)) return { n: '–', sub: 'aucune share pour l’instant' };
+  if (ratio >= 1) return { n: fmtCompact(best), sub: 'un bloc valide (au-dessus de la difficulté réseau)' };
+  return { n: fmtCompact(best), sub: `${fmtRatio(ratio)} de la difficulté d’un bloc` };
+}
+/** true when the pool is not on mainnet: numbers are then meaningless and the pages say so */
+function isTestNetwork(d) { const n = d && d.rule && d.rule.network; return !!n && n !== 'mainnet'; }
 function fmtOdds(p) {
   if (!Number.isFinite(p) || p <= 0) return '–';
   const n = 1 / p;

@@ -4,124 +4,156 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard — Live Cryptoast 24 h</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;500;700&family=Spectral:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 <style>
-  .dash { display: grid; gap: var(--gap); grid-template-columns: repeat(12, 1fr); }
+  .wrap { max-width: 1400px; }
+  .dash { display: grid; gap: var(--gap); grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: var(--gap); }
   .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c6 { grid-column: span 6; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
-  .panel h3 { margin-bottom: 8px; }
-  .sub { color: var(--muted); font-size: .85rem; }
-  .feed { list-style: none; margin: 0; padding: 0; font-size: .9rem; }
-  .feed li { padding: 4px 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; }
-  .feed .t { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-  .clock { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .checks { display: grid; grid-template-columns: 1fr; gap: 4px; font-size: .9rem; }
-  @media (max-width: 1000px) { .c3, .c4 { grid-column: span 6; } .c8 { grid-column: span 12; } }
-  @media (max-width: 640px) { .c3, .c4, .c6, .c8 { grid-column: span 12; } .wrap { padding: 12px; } }
-  /* OBS: fixed 1920x1080, no scroll, larger type */
+  .oc-card { min-width: 0; }
+  .head { display: flex; flex-wrap: wrap; gap: 16px 30px; align-items: flex-end; justify-content: space-between; padding: 22px 0 18px; }
+  .head h1 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); }
+  .clock { font-family: var(--hd); font-weight: 300; font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 10px; }
+  .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; align-items: baseline; font-size: .98rem; }
+  .kv .k { color: var(--fg-62); }
+  .kv b { font-family: var(--hd); font-weight: 500; font-size: 1.05rem; letter-spacing: .01em; text-align: right; white-space: nowrap; }
+  .feed { list-style: none; margin: 0; padding: 0; font-size: .95rem; }
+  .feed li { padding: 6px 0; border-bottom: 1px solid var(--fg-14); display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: baseline; }
+  .feed li:last-child { border-bottom: 0; }
+  .feed .t { color: var(--fg-62); font-family: var(--hd); font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .checks { display: grid; gap: 6px; font-size: .95rem; }
+  .checks .d { color: var(--fg-62); }
+  .spark { margin-top: 10px; height: 54px; }
+  .spark svg { display: block; }
+  @media (max-width: 1100px) { .c3, .c4 { grid-column: span 6; } .c8 { grid-column: span 12; } }
+  @media (max-width: 640px) { .c3, .c4, .c6, .c8 { grid-column: span 12; } .clock { text-align: left; } .badges { justify-content: flex-start; } }
+  /* OBS : cadre fixe 1920 × 1080, sans défilement, 3 rangées de cartes à hauteur égale, contenu tronqué plutôt que débordant */
   body.obs { overflow: hidden; }
-  body.obs .wrap { max-width: none; width: 1920px; height: 1080px; padding: 18px 22px; font-size: 1.12rem; }
-  body.obs .big { font-size: 2.9rem; }
-  body.obs .panel { padding: 12px 16px; }
-  body.obs .dash { grid-auto-rows: minmax(0, auto); }
-  body.obs .footer, body.obs .nav { display: none; }
+  body.obs .wrap { max-width: none; width: 1920px; height: 1080px; padding: 6px 26px 12px; font-size: 1.02rem; display: flex; flex-direction: column; }
+  body.obs .head { padding: 8px 0 10px; }
+  body.obs .head h1 { font-size: 2.3rem; }
+  body.obs .clock { font-size: 2.3rem; }
+  body.obs .dash { flex: 1; min-height: 0; margin-top: 14px; gap: 14px; grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  body.obs .oc-card { padding: 12px 16px; overflow: hidden; min-height: 0; }
+  body.obs .oc-stat .n { font-size: 2.7rem; }
+  body.obs .spark { height: 44px; }
+  body.obs .oc-table td, body.obs .oc-table th { padding-top: 4px; padding-bottom: 4px; }
+  body.obs .feed li { padding: 4px 0; }
+  body.obs .kv { gap: 5px 14px; }
+  body.obs .oc-footer, body.obs .oc-nav, body.obs .oc-topbar { display: none; }
+  body.obs #testnet { display: none !important; }
 </style>
 </head>
 <body>
-<div id="stale" class="stale">Données en retard : la pool ne répond plus à l'agrégateur.</div>
+<div id="stale" class="stale">Données en retard : la pool ne répond plus à l’agrégateur</div>
 <div class="wrap">
-  <div class="topbar">
+  <header class="oc-topbar">
+    <a class="oc-logo" href="https://offchain.media" aria-label="Offchain Media"><img src="/logo-offchain.svg" alt="Offchain Media" width="1241" height="266"></a>
+    <nav class="oc-nav"><a href="/">Rejoindre</a><a href="/dashboard" class="on">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/obs">Vue OBS</a></nav>
+  </header>
+  <div id="testnet" class="oc-note test" style="display:none">Réseau de test (<span id="testnet-name"></span>) : difficulté, chances et récompense ne sont pas représentatives.</div>
+
+  <div class="head">
     <div>
-      <h1 style="margin:0">Live Cryptoast 24 h · pool publique</h1>
-      <div class="sub nav"><a href="/">Rejoindre la pool</a><a href="/verifier">Vérifier mon adresse</a><a href="/obs">Vue OBS</a></div>
+      <span class="oc-label orange" id="title-label">Live Cryptoast · 24 h</span>
+      <h1 style="margin-top:8px">Pool publique, en direct.</h1>
     </div>
-    <div style="text-align:right">
-      <div><span id="phase" class="badge">…</span> <span id="state" class="badge">…</span> <span id="mode" class="badge">…</span></div>
+    <div>
+      <div class="badges"><span id="phase" class="oc-badge">…</span><span id="state" class="oc-badge">…</span><span id="mode" class="oc-badge">…</span></div>
       <div class="clock" id="clock">–</div>
-      <div class="sub" id="window">–</div>
+      <div class="muted" id="window" style="text-align:right">–</div>
     </div>
   </div>
-  <div class="bar" style="margin-bottom:14px"><span id="progress"></span></div>
+  <div class="oc-bar"><span id="progress"></span></div>
 
   <div class="dash">
-    <section class="panel c3"><h3>Mineurs connectés</h3><div class="big num" id="miners">–</div><div class="sub" id="miners-sub">–</div><div class="sub" id="devices" style="margin-top:6px"></div></section>
-    <section class="panel c3"><h3>Hashrate de la pool</h3><div class="big num" id="hash">–</div><div class="sub" id="hash-sub">–</div><div id="spark" style="margin-top:6px"></div></section>
-    <section class="panel c3"><h3>Meilleure share du live</h3><div class="big num" id="best">–</div><div class="sub" id="best-sub">–</div><table style="margin-top:6px" id="best-table"></table></section>
-    <section class="panel c3"><h3>Chances de bloc</h3>
-      <div class="kv" style="grid-template-columns:1fr auto">
-        <span class="k">Cumulées depuis le début</span><b class="num" id="p-cum">–</b>
-        <span class="k">Sur le temps restant</span><b class="num" id="p-rem">–</b>
-        <span class="k">Sur 24 h au hashrate actuel</span><b class="num" id="p-24">–</b>
-        <span class="k">1 bloc en moyenne tous les</span><b class="num" id="eta">–</b>
-        <span class="k">Part du hashrate mondial</span><b class="num" id="share-net">–</b>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Mineurs connectés</span><div class="n" id="miners">–</div><div class="sub" id="miners-sub">–</div><div class="sub" id="devices"></div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Hashrate de la pool</span><div class="n" id="hash">–</div><div class="sub" id="hash-sub">–</div><div class="spark" id="spark"></div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Meilleure share du live</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div><table class="oc-table" style="margin-top:10px" id="best-table"></table></section>
+    <section class="oc-card c3"><span class="oc-label">Chances de bloc</span>
+      <div class="kv">
+        <span class="k">Cumulées depuis le début</span><b id="p-cum">–</b>
+        <span class="k">Sur le temps restant</span><b id="p-rem">–</b>
+        <span class="k">Sur 24 h au hashrate actuel</span><b id="p-24">–</b>
+        <span class="k">1 bloc en moyenne tous les</span><b id="eta">–</b>
+        <span class="k">Part du hashrate mondial</span><b id="share-net">–</b>
       </div>
     </section>
 
-    <section class="panel c6"><h3>Répartition si le bloc tombe maintenant</h3>
-      <div class="sub" id="split-sub">–</div>
-      <table id="split-table" style="margin-top:6px"></table>
+    <section class="oc-card c6"><span class="oc-label">Répartition si le bloc tombe maintenant</span>
+      <div class="muted small" id="split-sub">–</div>
+      <table class="oc-table" id="split-table" style="margin-top:8px"></table>
     </section>
-    <section class="panel c3"><h3>Réseau Bitcoin</h3>
-      <div class="kv" style="grid-template-columns:1fr auto">
-        <span class="k">Hauteur</span><b class="num" id="height">–</b>
-        <span class="k">Difficulté</span><b class="num" id="diff">–</b>
-        <span class="k">Hashrate mondial</span><b class="num" id="nethash">–</b>
-        <span class="k">Récompense du bloc</span><b class="num" id="coinbase">–</b>
-        <span class="k">Prochain ajustement</span><b class="num" id="retarget">–</b>
+    <section class="oc-card c3"><span class="oc-label">Réseau Bitcoin</span>
+      <div class="kv">
+        <span class="k">Hauteur</span><b id="height">–</b>
+        <span class="k">Difficulté</span><b id="diff">–</b>
+        <span class="k">Hashrate mondial</span><b id="nethash">–</b>
+        <span class="k">Récompense du bloc</span><b id="coinbase">–</b>
+        <span class="k">Prochain ajustement</span><b id="retarget">–</b>
       </div>
     </section>
-    <section class="panel c3"><h3>État de la pool</h3>
+    <section class="oc-card c3"><span class="oc-label">État de la pool</span>
       <div class="checks" id="checks">–</div>
-      <div class="sub" id="state-sub" style="margin-top:6px">–</div>
+      <div class="muted small" id="state-sub" style="margin-top:10px">–</div>
     </section>
 
-    <section class="panel c6"><h3>Fil d'événements</h3><ul class="feed" id="feed"></ul></section>
-    <section class="panel c3"><h3>Shares</h3>
-      <div class="kv" style="grid-template-columns:1fr auto">
-        <span class="k">Acceptées</span><b class="num" id="sh-acc">–</b>
-        <span class="k">Rejetées</span><b class="num" id="sh-rej">–</b>
-        <span class="k">Adresses contributrices</span><b class="num" id="sh-addr">–</b>
-        <span class="k">Travail cumulé (difficulté)</span><b class="num" id="sh-weight">–</b>
-        <span class="k">Empreinte du registre</span><code id="ledger" style="font-size:.75rem">–</code>
+    <section class="oc-card c6"><span class="oc-label">Fil d’événements</span><ul class="feed" id="feed"></ul></section>
+    <section class="oc-card c3"><span class="oc-label">Shares</span>
+      <div class="kv">
+        <span class="k">Acceptées</span><b id="sh-acc">–</b>
+        <span class="k">Rejetées</span><b id="sh-rej">–</b>
+        <span class="k">Adresses contributrices</span><b id="sh-addr">–</b>
+        <span class="k">Travail cumulé</span><b id="sh-weight">–</b>
       </div>
+      <div class="muted small" style="margin-top:10px">Empreinte SHA-256 du registre</div>
+      <code id="ledger" style="font-size:.8rem;overflow-wrap:anywhere">–</code>
     </section>
-    <section class="panel c3"><h3>Blocs trouvés</h3><div id="blocks" class="sub">aucun pour l'instant</div></section>
+    <section class="oc-card c3"><span class="oc-label">Blocs trouvés</span><div id="blocks" class="muted">aucun pour l’instant</div></section>
   </div>
-  <div class="footer">Mise à jour toutes les 10 s. Adresses tronquées, noms de machines jamais affichés. Empreinte SHA-256 du registre publiée en direct ; registre complet publié après le live.</div>
+
+  <footer class="oc-footer"><div>Mise à jour toutes les 10 s. Adresses tronquées, noms de machines jamais affichés. Empreinte SHA-256 du registre publiée en direct, registre complet publié après le live.</div><div class="links"><a href="/">Rejoindre la pool</a><a href="https://offchain.media">offchain.media</a></div></footer>
 </div>
 <script src="/common.js"></script>
 <script>
 const OBS = location.pathname === '/obs' || new URLSearchParams(location.search).get('obs') === '1';
 if (OBS) document.body.classList.add('obs');
 let LIVE = null;
+function badge(el, cls, label) { el.className = 'oc-badge ' + cls; el.textContent = label; }
 function renderDash(d) {
   LIVE = d.live; const m = d.miners || {}, ch = d.chances || {}, n = d.network || {}, rw = d.reward, p = d.pool || {}, l = d.live || {};
-  const phase = $('phase'); phase.textContent = l.phase === 'live' ? 'LIVE' : l.phase === 'before' ? 'avant le live' : 'terminé'; phase.className = 'badge ' + (l.phase === 'live' ? 'ok' : l.phase === 'before' ? 'info' : 'warn');
-  const st = $('state'); st.textContent = p.overall === 'ok' ? 'pool OK' : p.overall === 'degraded' ? 'pool dégradée' : 'pool hors service'; st.className = 'badge ' + (p.overall === 'ok' ? 'ok' : p.overall === 'degraded' ? 'warn' : 'bad');
-  const md = $('mode'); md.textContent = rw ? (rw.mode === 'split' ? 'répartition auto' : rw.mode === 'fallback' ? 'REPLI' : rw.mode) : '–'; md.className = 'badge ' + (rw && rw.mode === 'split' ? 'ok' : rw && rw.mode === 'fallback' ? 'warn' : 'info');
-  text('window', `${fmtDateTime(l.start)} → ${fmtDateTime(l.end)}`);
+  const test = isTestNetwork(d);
+  $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', d.rule.network);
+  if (l.start) text('title-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`);
+  const ph = $('phase'); if (l.phase === 'live') badge(ph, 'live', 'Live'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Terminé');
+  badge($('state'), p.overall === 'ok' ? 'ok' : p.overall === 'degraded' ? 'warn' : 'bad', p.overall === 'ok' ? 'Pool OK' : p.overall === 'degraded' ? 'Pool dégradée' : 'Pool hors service');
+  if (rw) badge($('mode'), rw.mode === 'split' ? 'ok' : rw.mode === 'fallback' ? 'warn' : '', rw.mode === 'split' ? 'Répartition auto' : rw.mode === 'fallback' ? 'Repli' : rw.mode === 'pending' ? 'En attente' : rw.mode);
   text('miners', m.live ?? '–'); text('miners-sub', `${m.liveV1 ?? 0} en V1 · ${m.liveV2 ?? 0} en V2 · ${m.addresses ?? 0} adresses actives`);
   set('devices', (m.devices || []).slice(0, OBS ? 4 : 8).map(x => `${esc(x.device)} ×${x.count} (${fmtHash(x.hashRate)})`).join(' · '));
-  text('hash', fmtHash(m.hashRate)); text('hash-sub', n.networkHashRate ? `${fmtPct(m.hashRate / n.networkHashRate, 8)} du réseau` : '–');
-  set('spark', sparkline(d.history || [], 'hashRate'));
-  text('best', ch.bestShare ? fmtCompact(ch.bestShare) : '–'); text('best-sub', ch.bestShareRatio != null ? (ch.bestShareRatio >= 1 ? 'au-dessus de la difficulté du bloc' : `${fmtPct(ch.bestShareRatio, 6)} de la difficulté du bloc`) : '–');
-  set('best-table', (m.bestWorkers || []).slice(0, 5).map((w, i) => `<tr><td>${i + 1}</td><td class="mono">${esc(w.address || '?')}</td><td class="r num">${fmtCompact(w.bestDifficulty)}</td></tr>`).join(''));
+  text('hash', fmtHash(m.hashRate)); text('hash-sub', n.networkHashRate > 0 && m.hashRate >= 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du réseau` : '–');
+  set('spark', sparkline(d.history || [], 'hashRate', 300, 54));
+  const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', bs.sub);
+  set('best-table', (m.bestWorkers || []).slice(0, 5).map((w, i) => `<tr><td class="muted">${i + 1}</td><td class="mono">${esc(w.address || '?')}</td><td class="r num">${fmtCompact(w.bestDifficulty)}</td></tr>`).join(''));
   text('p-cum', fmtProb(ch.pCumulativeSinceStart)); text('p-rem', fmtProb(ch.pRemainingWindow)); text('p-24', fmtProb(ch.pFull24h));
-  text('eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–'); text('share-net', n.networkHashRate && m.hashRate ? fmtPct(m.hashRate / n.networkHashRate, 8) : '–');
-  text('height', n.height ?? '–'); text('diff', n.difficulty ? fmtCompact(n.difficulty) : '–'); text('nethash', fmtHash(n.networkHashRate)); text('coinbase', rw && rw.coinbaseValue ? fmtBtc(rw.coinbaseValue) : '–');
-  text('retarget', n.retarget ? `${n.retarget.remainingBlocks} blocs, ${n.retarget.difficultyChange > 0 ? '+' : ''}${Number(n.retarget.difficultyChange).toFixed(1)} % estimé` : '–');
+  text('eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–'); text('share-net', n.networkHashRate > 0 && m.hashRate >= 0 ? fmtRatio(m.hashRate / n.networkHashRate) : '–');
+  text('height', n.height != null ? n.height.toLocaleString('fr-FR') : '–'); text('diff', n.difficulty ? fmtCompact(n.difficulty) : '–'); text('nethash', fmtHash(n.networkHashRate)); text('coinbase', rw && rw.coinbaseValue ? fmtBtc(rw.coinbaseValue) : '–');
+  text('retarget', n.retarget ? `${n.retarget.remainingBlocks} blocs, ${n.retarget.difficultyChange > 0 ? '+' : ''}${Number(n.retarget.difficultyChange).toFixed(1)} %` : '–');
   if (rw) {
     text('split-sub', `${rw.paidParticipants} adresses payées dans le bloc sur ${rw.participants} vues · ${rw.excludedCount} sous le seuil · calcul ${rw.computedAt ? fmtTime(rw.computedAt) : '–'}${rw.reason ? ' · ' + esc(rw.reason) : ''}`);
-    const rows = (rw.outputs || []).slice(0, OBS ? 8 : 12).map((o, i) => `<tr><td>${i + 1}</td><td class="mono">${esc(o.address)}</td><td class="r num">${o.sharePercent} %</td><td class="r num">${fmtBtc(o.value)}</td></tr>`).join('');
-    set('split-table', `<tr><th>#</th><th>adresse</th><th class="r">part</th><th class="r">montant</th></tr>${rows}${rw.outputs && rw.outputs.length > (OBS ? 8 : 12) ? `<tr><td colspan="4" class="muted">… ${rw.outputs.length - (OBS ? 8 : 12)} autres sorties</td></tr>` : ''}`);
-    text('sh-addr', rw.participants); text('sh-weight', fmtCompact(rw.totalWeight)); text('ledger', rw.ledgerSha256 ? rw.ledgerSha256.slice(0, 16) + '…' : '–');
+    const max = OBS ? 7 : 12;
+    const rows = (rw.outputs || []).slice(0, max).map((o, i) => `<tr><td class="muted">${i + 1}</td><td class="mono">${esc(o.address)}</td><td class="r num">${o.sharePercent} %</td><td class="r num">${fmtBtc(o.value)}</td></tr>`).join('');
+    set('split-table', `<tr><th>#</th><th>adresse</th><th class="r">part</th><th class="r">montant</th></tr>${rows}${rw.outputs && rw.outputs.length > max ? `<tr><td colspan="4" class="muted">… ${rw.outputs.length - max} autres sorties</td></tr>` : ''}`);
+    text('sh-addr', rw.participants); text('sh-weight', fmtCompact(rw.totalWeight)); text('ledger', rw.ledgerSha256 || '–');
   }
   text('sh-acc', p.sharesAccepted != null ? p.sharesAccepted.toLocaleString('fr-FR') : '–'); text('sh-rej', p.sharesRejected != null ? p.sharesRejected.toLocaleString('fr-FR') : '–');
   const labels = { rpc: 'RPC du nœud', nodeSync: 'synchronisation', template: 'modèle de bloc', reward: 'répartition', exports: 'exports du registre', disk: 'disque' };
-  set('checks', p.checks ? Object.entries(p.checks).map(([k, c]) => `<div><span class="dot ${c.state}"></span>${labels[k] || k} <span class="muted">· ${esc(c.detail)}</span></div>`).join('') : '<span class="muted">pas de rapport</span>');
+  set('checks', p.checks ? Object.entries(p.checks).map(([k, c]) => `<div><span class="dot ${c.state}"></span>${labels[k] || k} <span class="d">· ${esc(c.detail)}</span></div>`).join('') : '<span class="muted">pas de rapport</span>');
   text('state-sub', `tunnel ${d.upstream && d.upstream.ok ? 'OK' : 'COUPÉ'} · pool démarrée depuis ${fmtDuration(p.uptimeSeconds)} · exports il y a ${p.exportsAgeSeconds ?? '–'} s · données ${d.ageSeconds} s`);
-  set('feed', (d.events || []).slice(0, OBS ? 7 : 12).map(e => `<li><span class="t">${fmtTime(e.time)}</span><span class="dot ${e.level === 'error' ? 'bad' : e.level === 'warn' ? 'warn' : 'ok'}" style="margin-top:6px"></span><span>${esc(e.message)}</span></li>`).join('') || '<li class="muted">rien encore</li>');
-  set('blocks', (p.blocksFound || []).length ? (p.blocksFound).map(b => `<div>bloc <b class="num">${b.height}</b> <span class="muted">trouvé par ${esc(b.address || '?')}</span></div>`).join('') : '<span class="muted">aucun pour l\'instant</span>');
+  set('feed', (d.events || []).slice(0, OBS ? 6 : 12).map(e => `<li><span class="t">${fmtTime(e.time)}</span><span class="dot ${e.level === 'error' ? 'bad' : e.level === 'warn' ? 'warn' : 'ok'}"></span><span>${esc(e.message)}</span></li>`).join('') || '<li class="muted">rien encore</li>');
+  set('blocks', (p.blocksFound || []).length ? (p.blocksFound).slice(0, OBS ? 7 : 40).map(b => `<div>bloc <b class="hd">${b.height}</b> <span class="muted">trouvé par ${esc(b.address || '?')}</span></div>`).join('') : '<span class="muted">aucun pour l’instant</span>');
 }
 function tickClock() {
   text('clock', new Date().toLocaleTimeString('fr-FR'));
