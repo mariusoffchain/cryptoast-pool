@@ -17,8 +17,8 @@ address controlled by the operator and is paid by hand from the exported ledger.
 | Ledger (`share_ledger`, 5 min buckets, never pruned), exports, kill switch | `src/reward/reward-split.service.ts` |
 | Health, events, Telegram alerts | `src/reward/reward-watchdog.service.ts` |
 | Raw copy of every submitted block | `DB/reward/blocks/*.hex` (+ `.json` with decoded coinbase) |
-| Manual redistribution (Sparrow send-to-many CSV) | `../tools/repartition.py` |
-| Simulated miner (e2e and load tests) | `../tools/sim-miner.js` |
+| Manual redistribution (Sparrow send-to-many CSV) | `tools/repartition.py` |
+| Simulated miner (e2e and load tests) | `tools/sim-miner.js` |
 
 Endpoints (prefix `/api`):
 
@@ -38,7 +38,7 @@ The pool refuses to start if `REWARD_FALLBACK_ADDRESS` is not valid for
 `NETWORK` or does not match `REWARD_FALLBACK_ADDRESS_PIN`.
 
 Tests: `npm test -- src/reward` (unit) and, on regtest,
-`node ../tools/sim-miner.js --addresses ../regtest/miners.txt --clients 3 --diff 0.0005 --duration 40`
+`node tools/sim-miner.js --addresses regtest/miners.txt --clients 3 --diff 0.0005 --duration 40`
 then compare the coinbase of the found block with `DB/reward/blocks/*.json`.
 
 ## Installation
