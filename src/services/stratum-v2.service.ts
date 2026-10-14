@@ -8,6 +8,7 @@ import { BlocksService } from '../ORM/blocks/blocks.service';
 import { ClientStatisticsService } from '../ORM/client-statistics/client-statistics.service';
 import { ClientService } from '../ORM/client/client.service';
 import { StratumV2Client } from '../models/StratumV2Client';
+import { RewardSplitService } from '../reward/reward-split.service';
 import { encodeSv2AuthorityPublicKey } from '../models/sv2/sv2-authority-key';
 import { resolveSv2AuthorityPrivKey, rotatePersistedSv2AuthorityPrivKey } from '../models/sv2/sv2-authority-persist';
 import {
@@ -63,6 +64,7 @@ export class StratumV2Service implements OnModuleInit, OnModuleDestroy {
         private readonly notificationService: NotificationService,
         private readonly blocksService: BlocksService,
         private readonly addressSettingsService: AddressSettingsService,
+        private readonly rewardSplitService: RewardSplitService,
     ) {}
 
     public async onModuleInit(): Promise<void> {
@@ -125,6 +127,7 @@ export class StratumV2Service implements OnModuleInit, OnModuleDestroy {
             this.blocksService,
             this.configService,
             this.addressSettingsService,
+            this.rewardSplitService,
         );
         this.registerClient(client);
         return client;

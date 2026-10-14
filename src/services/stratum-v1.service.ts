@@ -4,6 +4,7 @@ import { Server, Socket } from 'net';
 import { monitorEventLoopDelay } from 'perf_hooks';
 
 import { StratumV1Client } from '../models/StratumV1Client';
+import { RewardSplitService } from '../reward/reward-split.service';
 import { AddressSettingsService } from '../ORM/address-settings/address-settings.service';
 import { BlocksService } from '../ORM/blocks/blocks.service';
 import { ClientStatisticsService } from '../ORM/client-statistics/client-statistics.service';
@@ -46,7 +47,8 @@ export class StratumV1Service implements OnModuleInit {
         private readonly configService: ConfigService,
         private readonly stratumV1JobsService: StratumV1JobsService,
         private readonly addressSettingsService: AddressSettingsService,
-        private readonly externalSharesService: ExternalSharesService
+        private readonly externalSharesService: ExternalSharesService,
+        private readonly rewardSplitService: RewardSplitService
     ) {
 
     }
@@ -98,7 +100,8 @@ export class StratumV1Service implements OnModuleInit {
                 this.blocksService,
                 this.configService,
                 this.addressSettingsService,
-                this.externalSharesService
+                this.externalSharesService,
+                this.rewardSplitService
             );
 
 

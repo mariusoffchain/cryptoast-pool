@@ -34,6 +34,7 @@ import {
 import { NotificationSettingsService } from './services/notification-settings.service';
 import { PoolDigestService } from './services/pool-digest.service';
 import { PoolLogService } from './services/pool-log.service';
+import { RewardModule } from './reward/reward.module';
 
 const ORMModules = [
     ClientStatisticsModule,
@@ -62,6 +63,7 @@ const ORMModules = [
         CacheModule.register(),
         ScheduleModule.forRoot(),
         HttpModule,
+        RewardModule,
         ...ORMModules
     ],
     controllers: [

@@ -1,0 +1,443 @@
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { Repository } from 'typeorm';
+
+import { computeSplit, fallbackOnly, isValidAddressForNetwork, PayoutOutput, RewardNetwork, SplitConfig, SplitResult, validateOutputs } from './reward-split';
+import { ShareLedgerEntity } from './share-ledger.entity';
+
+const BUCKET_MS = 5 * 60 * 1000;
+
+interface LedgerKey {
+    address: string;
+    clientName: string;
+    protocol: string;
+}
+
+interface PendingIncrement extends LedgerKey {
+    bucket: number;
+    weight: number;
+    count: number;
+    firstSeen: number;
+    lastSeen: number;
+}
+
+export interface RewardStatus {
+    enabled: boolean;
+    mode: 'split' | 'fallback' | 'disabled';
+    reason?: string;
+    forced: boolean;
+    network: RewardNetwork;
+    fallbackAddress: string;
+    minOutput: number;
+    maxOutputs: number;
+    windowStart: string | null;
+    windowEnd: string | null;
+    inWindow: boolean;
+    coinbaseValue: number | null;
+    totalWeight: number;
+    participants: number;
+    paidParticipants: number;
+    excludedCount: number;
+    computedAt: string | null;
+    ledgerSha256: string | null;
+}
+
+/**
+ * Keeps the live share ledger, computes the coinbase payout list for every
+ * job and exports snapshots so the split can be verified or redone by hand.
+ *
+ * Any failure inside this service degrades to a single output on the
+ * fallback address. It never throws into the stratum path.
+ */
+@Injectable()
+export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
+
+    public readonly enabled: boolean;
+    private readonly config: SplitConfig;
+    private readonly windowStart: number | null;
+    private readonly windowEnd: number | null;
+    private readonly forceFallbackFile: string;
+    private readonly snapshotDir: string;
+    private readonly exportIntervalMs: number;
+
+    private totals = new Map<string, number>();
+    private workers = new Map<string, PendingIncrement>();
+    private pending = new Map<string, PendingIncrement>();
+    private ledgerVersion = 0;
+
+    private cache: { version: number; coinbaseValue: number; at: number; result: SplitResult } | null = null;
+    private lastResult: SplitResult | null = null;
+    private lastCoinbaseValue: number | null = null;
+    private lastComputedAt: number | null = null;
+    private lastMode: string | null = null;
+    private forcedCache: { at: number; value: boolean } = { at: 0, value: false };
+
+    private timers: NodeJS.Timeout[] = [];
+
+    constructor(
+        private readonly configService: ConfigService,
+        @InjectRepository(ShareLedgerEntity)
+        private readonly ledgerRepository: Repository<ShareLedgerEntity>,
+    ) {
+        this.enabled = String(this.configService.get('REWARD_SPLIT_ENABLED')).toLowerCase() === 'true';
+        const network = (this.configService.get('NETWORK') || 'mainnet') as RewardNetwork;
+        this.config = {
+            fallbackAddress: this.normalizeAddress(this.configService.get('REWARD_FALLBACK_ADDRESS') || ''),
+            network,
+            minOutput: parseInt(this.configService.get('REWARD_MIN_OUTPUT') || '5000'),
+            maxOutputs: parseInt(this.configService.get('REWARD_MAX_OUTPUTS') || '250'),
+        };
+        this.windowStart = this.parseDate(this.configService.get('REWARD_WINDOW_START'));
+        this.windowEnd = this.parseDate(this.configService.get('REWARD_WINDOW_END'));
+        this.forceFallbackFile = this.configService.get('REWARD_FORCE_FALLBACK_FILE') || './DB/FORCE_FALLBACK';
+        this.snapshotDir = this.configService.get('REWARD_SNAPSHOT_DIR') || './DB/reward';
+        this.exportIntervalMs = parseInt(this.configService.get('REWARD_EXPORT_INTERVAL_SECONDS') || '300') * 1000;
+    }
+
+    async onModuleInit() {
+        if (!this.enabled) {
+            console.log('Reward split disabled (REWARD_SPLIT_ENABLED != true), solo payout per miner');
+            return;
+        }
+        // Refuse to start with a bad fallback: this is a configuration error, not a runtime one.
+        if (!isValidAddressForNetwork(this.config.fallbackAddress, this.config.network)) {
+            throw new Error(`REWARD_FALLBACK_ADDRESS is missing or not a valid ${this.config.network} address`);
+        }
+        const pin = (this.configService.get('REWARD_FALLBACK_ADDRESS_PIN') || '').toLowerCase();
+        if (pin) {
+            const actual = crypto.createHash('sha256').update(this.config.fallbackAddress).digest('hex');
+            if (actual !== pin) {
+                throw new Error(`REWARD_FALLBACK_ADDRESS does not match REWARD_FALLBACK_ADDRESS_PIN (sha256 ${actual})`);
+            }
+        } else {
+            console.warn('REWARD_FALLBACK_ADDRESS_PIN not set: fallback address is not pinned');
+        }
+        fs.mkdirSync(this.snapshotDir, { recursive: true });
+        await this.loadFromDatabase();
+        this.timers.push(setInterval(() => void this.flush(), 10_000));
+        this.timers.push(setInterval(() => void this.exportAll(), this.exportIntervalMs));
+        this.timers.push(setInterval(() => this.writeSnapshot(), 30_000));
+        console.log(`Reward split enabled: fallback ${this.config.fallbackAddress}, min ${this.config.minOutput} sats, max ${this.config.maxOutputs} outputs, window ${this.isoOrNull(this.windowStart)} → ${this.isoOrNull(this.windowEnd)}, ${this.totals.size} addresses loaded`);
+    }
+
+    async onModuleDestroy() {
+        this.timers.forEach(t => clearInterval(t));
+        await this.flush();
+        await this.exportAll();
+    }
+
+    // ---- recording ---------------------------------------------------------
+
+    public recordShare(address: string, clientName: string, protocol: 'v1' | 'v2', difficulty: number): void {
+        if (!this.enabled) {
+            return;
+        }
+        try {
+            const now = Date.now();
+            if (!this.inWindow(now) || !Number.isFinite(difficulty) || difficulty <= 0) {
+                return;
+            }
+            const addr = this.normalizeAddress(address);
+            const name = (clientName || '').slice(0, 128);
+            const bucket = now - (now % BUCKET_MS);
+            const key = `${addr}\u0000${name}\u0000${bucket}`;
+            const inc = this.pending.get(key);
+            if (inc) {
+                inc.weight += difficulty; inc.count += 1; inc.lastSeen = now;
+            } else {
+                this.pending.set(key, { address: addr, clientName: name, protocol, bucket, weight: difficulty, count: 1, firstSeen: now, lastSeen: now });
+            }
+            this.totals.set(addr, (this.totals.get(addr) || 0) + difficulty);
+            const wkey = `${addr}\u0000${name}`;
+            const w = this.workers.get(wkey);
+            if (w) {
+                w.weight += difficulty; w.count += 1; w.lastSeen = now; w.protocol = protocol;
+            } else {
+                this.workers.set(wkey, { address: addr, clientName: name, protocol, bucket: 0, weight: difficulty, count: 1, firstSeen: now, lastSeen: now });
+            }
+            this.ledgerVersion++;
+        } catch (e) {
+            console.error('recordShare failed', e);
+        }
+    }
+
+    // ---- payouts -------------------------------------------------------------
+
+    /**
+     * Coinbase outputs for a job. Always returns a list that passed validateOutputs.
+     * @param minerAddress used only when the split is disabled (solo payout)
+     */
+    public getPayouts(coinbaseValue: number, minerAddress: string): PayoutOutput[] {
+        if (!this.enabled) {
+            return [{ address: minerAddress, value: coinbaseValue }];
+        }
+        let result: SplitResult;
+        try {
+            if (this.isForced()) {
+                result = fallbackOnly(coinbaseValue, this.config, 'forced by FORCE_FALLBACK file');
+            } else if (!this.inWindow(Date.now())) {
+                result = this.totals.size === 0
+                    ? fallbackOnly(coinbaseValue, this.config, 'outside window, no shares')
+                    : this.compute(coinbaseValue);
+            } else {
+                result = this.compute(coinbaseValue);
+            }
+            const check = validateOutputs(result.outputs, coinbaseValue, this.config);
+            if (!check.ok) {
+                result = fallbackOnly(coinbaseValue, this.config, `validation failed: ${check.reason}`);
+            }
+        } catch (e) {
+            console.error('Reward split failed, falling back', e);
+            result = fallbackOnly(coinbaseValue, this.config, `exception: ${(e as Error).message}`);
+        }
+        this.lastResult = result;
+        this.lastCoinbaseValue = coinbaseValue;
+        this.lastComputedAt = Date.now();
+        const modeKey = `${result.mode}:${result.reason || ''}`;
+        if (modeKey !== this.lastMode) {
+            const line = `REWARD MODE ${result.mode.toUpperCase()}${result.reason ? ' (' + result.reason + ')' : ''} outputs=${result.outputs.length} participants=${result.paidParticipants}`;
+            if (result.mode === 'fallback') console.error(line); else console.log(line);
+            this.lastMode = modeKey;
+        }
+        return result.outputs;
+    }
+
+    private compute(coinbaseValue: number): SplitResult {
+        const now = Date.now();
+        if (this.cache && this.cache.coinbaseValue === coinbaseValue && (this.cache.version === this.ledgerVersion || now - this.cache.at < 5_000)) {
+            return this.cache.result;
+        }
+        const result = computeSplit(this.totals, coinbaseValue, this.config);
+        this.cache = { version: this.ledgerVersion, coinbaseValue, at: now, result };
+        return result;
+    }
+
+    private isForced(): boolean {
+        const now = Date.now();
+        if (now - this.forcedCache.at > 1_000) {
+            this.forcedCache = { at: now, value: fs.existsSync(this.forceFallbackFile) };
+        }
+        return this.forcedCache.value;
+    }
+
+    // ---- status / exports ----------------------------------------------------
+
+    public getStatus(): RewardStatus {
+        const r = this.lastResult;
+        return {
+            enabled: this.enabled,
+            mode: !this.enabled ? 'disabled' : (r ? r.mode : 'fallback'),
+            reason: r?.reason,
+            forced: this.enabled && this.isForced(),
+            network: this.config.network,
+            fallbackAddress: this.config.fallbackAddress,
+            minOutput: this.config.minOutput,
+            maxOutputs: this.config.maxOutputs,
+            windowStart: this.isoOrNull(this.windowStart),
+            windowEnd: this.isoOrNull(this.windowEnd),
+            inWindow: this.inWindow(Date.now()),
+            coinbaseValue: this.lastCoinbaseValue,
+            totalWeight: r ? r.totalWeight : this.sumTotals(),
+            participants: this.totals.size,
+            paidParticipants: r ? r.paidParticipants : 0,
+            excludedCount: r ? r.excluded.length : 0,
+            computedAt: this.isoOrNull(this.lastComputedAt),
+            ledgerSha256: this.enabled ? this.ledgerHash() : null,
+        };
+    }
+
+    public getOutputs(truncate: boolean): { address: string; value: number; sharePercent: number }[] {
+        const r = this.lastResult;
+        if (!r || !this.lastCoinbaseValue) {
+            return [];
+        }
+        return r.outputs.map(o => ({
+            address: truncate ? this.truncate(o.address) : o.address,
+            value: o.value,
+            sharePercent: Math.round((o.value / this.lastCoinbaseValue) * 10000) / 100,
+        }));
+    }
+
+    public getAddressStatus(address: string) {
+        const addr = this.normalizeAddress(address);
+        const weight = this.totals.get(addr) || 0;
+        const total = this.sumTotals();
+        const out = this.lastResult?.outputs.find(o => o.address === addr);
+        const excluded = this.lastResult?.excluded.find(e => e.address === addr);
+        const workers = [...this.workers.values()].filter(w => w.address === addr).map(w => ({ clientName: w.clientName, protocol: w.protocol, weight: w.weight, count: w.count, firstSeen: new Date(w.firstSeen).toISOString(), lastSeen: new Date(w.lastSeen).toISOString() }));
+        return {
+            address: addr,
+            known: weight > 0,
+            weight,
+            sharePercent: total > 0 ? Math.round((weight / total) * 10000) / 100 : 0,
+            projectedValue: out ? out.value : 0,
+            excludedReason: excluded?.reason || null,
+            owed: excluded?.owed || 0,
+            workers,
+        };
+    }
+
+    public getTopAddresses(limit: number, truncate: boolean) {
+        const total = this.sumTotals();
+        return [...this.totals.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, limit)
+            .map(([address, weight]) => ({ address: truncate ? this.truncate(address) : address, weight, sharePercent: total > 0 ? Math.round((weight / total) * 10000) / 100 : 0 }));
+    }
+
+    private writeSnapshot(): void {
+        if (!this.enabled || !this.lastResult || !this.lastCoinbaseValue) {
+            return;
+        }
+        try {
+            const snapshot = {
+                time: new Date().toISOString(),
+                network: this.config.network,
+                mode: this.lastResult.mode,
+                reason: this.lastResult.reason || null,
+                coinbaseValue: this.lastCoinbaseValue,
+                fallbackAddress: this.config.fallbackAddress,
+                minOutput: this.config.minOutput,
+                maxOutputs: this.config.maxOutputs,
+                windowStart: this.isoOrNull(this.windowStart),
+                windowEnd: this.isoOrNull(this.windowEnd),
+                totalWeight: this.lastResult.totalWeight,
+                participants: this.totals.size,
+                paidParticipants: this.lastResult.paidParticipants,
+                outputs: this.lastResult.outputs,
+                excluded: this.lastResult.excluded,
+                ledgerSha256: this.ledgerHash(),
+            };
+            const json = JSON.stringify(snapshot);
+            const current = path.join(this.snapshotDir, 'current.json');
+            fs.writeFileSync(current + '.tmp', json);
+            fs.renameSync(current + '.tmp', current);
+            const day = snapshot.time.slice(0, 10).replace(/-/g, '');
+            fs.appendFileSync(path.join(this.snapshotDir, `snapshots-${day}.ndjson`), json + '\n');
+        } catch (e) {
+            console.error('writeSnapshot failed', e);
+        }
+    }
+
+    public async exportAll(): Promise<void> {
+        if (!this.enabled) {
+            return;
+        }
+        try {
+            await this.flush();
+            const rows = [...this.workers.values()].sort((a, b) => b.weight - a.weight);
+            const csv = ['address,clientName,protocol,weight,count,firstSeen,lastSeen']
+                .concat(rows.map(w => [w.address, JSON.stringify(w.clientName), w.protocol, w.weight, w.count, new Date(w.firstSeen).toISOString(), new Date(w.lastSeen).toISOString()].join(',')))
+                .join('\n') + '\n';
+            const file = path.join(this.snapshotDir, 'ledger.csv');
+            fs.writeFileSync(file + '.tmp', csv);
+            fs.renameSync(file + '.tmp', file);
+            const totals = [...this.totals.entries()].sort((a, b) => b[1] - a[1]).map(([address, weight]) => ({ address, weight }));
+            const totalsFile = path.join(this.snapshotDir, 'totals.json');
+            fs.writeFileSync(totalsFile + '.tmp', JSON.stringify({ time: new Date().toISOString(), ledgerSha256: this.ledgerHash(), totals }));
+            fs.renameSync(totalsFile + '.tmp', totalsFile);
+            this.writeSnapshot();
+        } catch (e) {
+            console.error('exportAll failed', e);
+        }
+    }
+
+    // ---- persistence ---------------------------------------------------------
+
+    private async loadFromDatabase(): Promise<void> {
+        const rows = await this.ledgerRepository.find();
+        for (const row of rows) {
+            if (!this.inWindow(row.bucket) && !this.inWindow(row.lastSeen)) {
+                continue;
+            }
+            this.totals.set(row.address, (this.totals.get(row.address) || 0) + row.weight);
+            const wkey = `${row.address}\u0000${row.clientName}`;
+            const w = this.workers.get(wkey);
+            if (w) {
+                w.weight += row.weight; w.count += row.count;
+                w.firstSeen = Math.min(w.firstSeen, row.firstSeen); w.lastSeen = Math.max(w.lastSeen, row.lastSeen);
+            } else {
+                this.workers.set(wkey, { address: row.address, clientName: row.clientName, protocol: row.protocol, bucket: 0, weight: row.weight, count: row.count, firstSeen: row.firstSeen, lastSeen: row.lastSeen });
+            }
+        }
+        this.ledgerVersion++;
+    }
+
+    private flushing = false;
+    public async flush(): Promise<void> {
+        if (!this.enabled || this.flushing || this.pending.size === 0) {
+            return;
+        }
+        this.flushing = true;
+        const batch = this.pending;
+        this.pending = new Map();
+        try {
+            for (const inc of batch.values()) {
+                await this.ledgerRepository.query(
+                    `INSERT INTO share_ledger (address, clientName, bucket, protocol, weight, count, firstSeen, lastSeen)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     ON CONFLICT(address, clientName, bucket) DO UPDATE SET
+                       weight = weight + excluded.weight,
+                       count = count + excluded.count,
+                       protocol = excluded.protocol,
+                       lastSeen = MAX(lastSeen, excluded.lastSeen)`,
+                    [inc.address, inc.clientName, inc.bucket, inc.protocol, inc.weight, inc.count, inc.firstSeen, inc.lastSeen],
+                );
+            }
+        } catch (e) {
+            console.error('share ledger flush failed, re-queueing', e);
+            for (const [k, inc] of batch) {
+                const cur = this.pending.get(k);
+                if (cur) { cur.weight += inc.weight; cur.count += inc.count; } else { this.pending.set(k, inc); }
+            }
+        } finally {
+            this.flushing = false;
+        }
+    }
+
+    // ---- helpers -------------------------------------------------------------
+
+    private inWindow(t: number): boolean {
+        if (this.windowStart != null && t < this.windowStart) return false;
+        if (this.windowEnd != null && t > this.windowEnd) return false;
+        return true;
+    }
+
+    private parseDate(v: string | undefined): number | null {
+        if (!v) return null;
+        const t = Date.parse(v);
+        if (Number.isNaN(t)) throw new Error(`Invalid date in reward window config: ${v}`);
+        return t;
+    }
+
+    private isoOrNull(t: number | null): string | null {
+        return t == null ? null : new Date(t).toISOString();
+    }
+
+    private sumTotals(): number {
+        let s = 0;
+        for (const v of this.totals.values()) s += v;
+        return s;
+    }
+
+    private ledgerHash(): string {
+        const h = crypto.createHash('sha256');
+        for (const [address, weight] of [...this.totals.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+            h.update(`${address}:${weight}\n`);
+        }
+        return h.digest('hex');
+    }
+
+    public normalizeAddress(address: string): string {
+        const a = (address || '').trim();
+        return /^(bc1|tb1|bcrt1)/i.test(a) ? a.toLowerCase() : a;
+    }
+
+    private truncate(address: string): string {
+        return address.length <= 12 ? address : `${address.slice(0, 6)}…${address.slice(-4)}`;
+    }
+}

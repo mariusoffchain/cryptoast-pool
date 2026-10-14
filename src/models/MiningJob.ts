@@ -11,7 +11,10 @@ const MAX_BLOCK_WEIGHT = 4000000;
 const MAX_SCRIPT_SIZE = 100; //   https://github.com/bitcoin/bitcoin/blob/ffdc3d6060f6e65e69cf115a13b83e6eb4a0a0a8/src/consensus/tx_check.cpp#L49
 interface AddressObject {
     address: string;
-    percent: number;
+    /** legacy: share of the reward in percent */
+    percent?: number;
+    /** exact output value in sats; when present on every entry, percent is ignored */
+    value?: number;
 }
 export class MiningJob {
 
@@ -212,17 +215,36 @@ export class MiningJob {
         // Add the coinbase input (input with no previous output)
         coinbaseTransaction.addInput(Buffer.alloc(32, 0), 0xffffffff, 0xffffffff);
 
-        // Add an output
-        let rewardBalance = reward;
+        if (addresses.length > 0 && addresses.every(a => typeof a.value === 'number')) {
+            // Exact values (reward split): the sum must match the template, no silent correction.
+            let sum = 0;
+            for (const recipient of addresses) {
+                if (!Number.isInteger(recipient.value) || recipient.value <= 0) {
+                    throw new Error(`Invalid coinbase output value ${recipient.value} for ${recipient.address}`);
+                }
+                const script = this.getPaymentScript(recipient.address);
+                if (script.length === 0) {
+                    throw new Error(`Unsupported address type for coinbase output: ${recipient.address}`);
+                }
+                coinbaseTransaction.addOutput(script, recipient.value);
+                sum += recipient.value;
+            }
+            if (sum !== reward) {
+                throw new Error(`Coinbase outputs sum ${sum} != coinbasevalue ${reward}`);
+            }
+        } else {
+            // Add an output
+            let rewardBalance = reward;
 
-        addresses.forEach(recipientAddress => {
-            const amount = Math.floor((recipientAddress.percent / 100) * reward);
-            rewardBalance -= amount;
-            coinbaseTransaction.addOutput(this.getPaymentScript(recipientAddress.address), amount);
-        })
+            addresses.forEach(recipientAddress => {
+                const amount = Math.floor((recipientAddress.percent / 100) * reward);
+                rewardBalance -= amount;
+                coinbaseTransaction.addOutput(this.getPaymentScript(recipientAddress.address), amount);
+            })
 
-        //Add any remaining sats from the Math.floor
-        coinbaseTransaction.outs[0].value += rewardBalance;
+            //Add any remaining sats from the Math.floor
+            coinbaseTransaction.outs[0].value += rewardBalance;
+        }
 
         const segwitWitnessReservedValue = Buffer.alloc(32, 0);
 

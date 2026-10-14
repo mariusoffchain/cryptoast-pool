@@ -19,6 +19,7 @@ import { eRequestMethod } from './enums/eRequestMethod';
 import { eResponseMethod } from './enums/eResponseMethod';
 import { eStratumErrorCode } from './enums/eStratumErrorCode';
 import { MiningJob } from './MiningJob';
+import { RewardSplitService } from '../reward/reward-split.service';
 import { AuthorizationMessage } from './stratum-messages/AuthorizationMessage';
 import { ConfigurationMessage } from './stratum-messages/ConfigurationMessage';
 import { MiningSubmitMessage } from './stratum-messages/MiningSubmitMessage';
@@ -87,7 +88,8 @@ export class StratumV1Client {
         private readonly blocksService: BlocksService,
         private readonly configService: ConfigService,
         private readonly addressSettingsService: AddressSettingsService,
-        private readonly externalSharesService: ExternalSharesService
+        private readonly externalSharesService: ExternalSharesService,
+        private readonly rewardSplitService?: RewardSplitService
     ) {
 
         this.socket.on('data', (data: Buffer) => {
@@ -513,7 +515,10 @@ export class StratumV1Client {
             this.hashRate = this.statistics.hashRate;
             this.noFee = this.hashRate != 0 && this.hashRate < 50000000000000;
         }
-        if (this.noFee || devFeeAddress == null || devFeeAddress.length < 1) {
+        if (this.rewardSplitService?.enabled) {
+            // Live reward split: same output list for every miner, validated, with fallback.
+            payoutInformation = this.rewardSplitService.getPayouts(jobTemplate.blockData.coinbasevalue, this.clientAuthorization.address);
+        } else if (this.noFee || devFeeAddress == null || devFeeAddress.length < 1) {
             payoutInformation = [
                 { address: this.clientAuthorization.address, percent: 100 }
             ];
@@ -739,6 +744,7 @@ export class StratumV1Client {
                 }
             }
             await this.ensureClientEntity();
+            this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v1', this.sessionDifficulty);
             try {
                 await this.statistics.addShares(this.entity, this.sessionDifficulty);
                 const now = new Date();

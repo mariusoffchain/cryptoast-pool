@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
-import { getAddressInfo } from 'bitcoin-address-validation';
+import { getAddressInfo, validate as validateAddress } from 'bitcoin-address-validation';
+import { RewardSplitService } from '../reward/reward-split.service';
 import * as bitcoinjs from 'bitcoinjs-lib';
 import * as crypto from 'crypto';
 import { Socket } from 'net';
@@ -142,6 +143,7 @@ export class StratumV2Client {
         private readonly blocksService: BlocksService,
         private readonly configService: ConfigService,
         private readonly addressSettingsService: AddressSettingsService,
+        private readonly rewardSplitService?: RewardSplitService,
     ) {
         this.noiseSession = new Sv2NoiseSession(this.stratumV2Service.getNoiseConfig());
         this.statistics = new StratumV1ClientStatistics(this.clientStatisticsService);
@@ -665,6 +667,7 @@ export class StratumV2Client {
         }
 
         await this.ensureClientEntity(channel);
+        this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v2', channel.sessionDifficulty);
         try {
             await this.statistics.addShares(this.entity, channel.sessionDifficulty);
             const now = new Date();
@@ -1025,7 +1028,7 @@ export class StratumV2Client {
         const tipKey = `${jobTemplate.blockData.height}:${jobTemplate.block.prevHash.toString('hex')}`;
         const sendPrevHash = channel.activeTipKey !== tipKey || jobTemplate.blockData.clearJobs;
 
-        const payoutInformation = this.getPayoutInformation();
+        const payoutInformation = this.getPayoutInformation(jobTemplate);
         const miningJob = new MiningJob(
             this.configService,
             this.network,
@@ -1102,7 +1105,7 @@ export class StratumV2Client {
         const tipKey = `${jobTemplate.blockData.height}:${jobTemplate.block.prevHash.toString('hex')}`;
         const sendPrevHash = channel.activeTipKey !== tipKey || jobTemplate.blockData.clearJobs;
 
-        const payoutInformation = this.getPayoutInformation();
+        const payoutInformation = this.getPayoutInformation(jobTemplate);
         const miningJob = new MiningJob(
             this.configService,
             this.network,
@@ -1293,7 +1296,10 @@ export class StratumV2Client {
         }
     }
 
-    private getPayoutInformation(): { address: string; percent: number }[] {
+    private getPayoutInformation(jobTemplate: IJobTemplate): { address: string; percent?: number; value?: number }[] {
+        if (this.rewardSplitService?.enabled) {
+            return this.rewardSplitService.getPayouts(jobTemplate.blockData.coinbasevalue, this.address);
+        }
         const devFeeAddress = this.configService.get('DEV_FEE_ADDRESS');
         const hashRate = this.statistics.hashRate;
         const noFee = hashRate != 0 && hashRate < 50_000_000_000_000;
@@ -1398,9 +1404,9 @@ export class StratumV2Client {
     }
 
     private isValidAddress(address: string): boolean {
+        // Must be a valid address for the configured network, not just well formed.
         try {
-            getAddressInfo(address);
-            return true;
+            return validateAddress(address, this.configService.get('NETWORK'));
         } catch {
             return false;
         }
