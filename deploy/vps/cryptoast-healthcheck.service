@@ -1,0 +1,6 @@
+[Unit]
+Description=Cryptoast external healthcheck (tunnel, pool, aggregator)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cryptoast-healthcheck.sh

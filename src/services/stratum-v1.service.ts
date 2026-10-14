@@ -34,6 +34,8 @@ const DEFAULT_TCP_KEEPALIVE_INITIAL_DELAY_MS = 1000 * 60;
 export class StratumV1Service implements OnModuleInit {
 
     private readonly listeners: StratumListenerState[] = [];
+    /** Live TCP connections on the V1 listeners (for /api/reward/health). */
+    public liveConnections = 0;
     private readonly eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
     private backpressureMonitor: NodeJS.Timeout | null = null;
     private healthyBackpressureChecks = 0;
@@ -84,6 +86,8 @@ export class StratumV1Service implements OnModuleInit {
 
     private createSocketServer(): Server {
         const server = new Server(async (socket: Socket) => {
+            this.liveConnections++;
+            socket.once('close', () => { this.liveConnections--; });
 
             //5 min idle TCP timeout; keepalive detects half-open peers sooner.
             socket.setTimeout(1000 * 60 * 5);

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vérifier mon adresse — Pool Cryptoast</title><link rel="stylesheet" href="/app.css"></head>
+<body>
+<div class="wrap" style="max-width:640px">
+  <h1>Mon adresse est-elle vue par la pool ?</h1>
+  <p class="muted">Entrez l'adresse bitcoin utilisée comme identifiant de votre mineur.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="addr" placeholder="bc1q…" style="flex:1;min-width:240px" autocomplete="off" spellcheck="false"><button class="primary" id="check">Vérifier</button></div>
+  <div id="addr-result" style="margin-top:12px"></div>
+  <p style="margin-top:24px"><a href="/">← Rejoindre la pool</a> · <a href="/dashboard">Dashboard</a></p>
+</div>
+<script src="/common.js"></script>
+<script>
+async function check() {
+  const a = $('addr').value.trim(); const out = $('addr-result'); if (!a) return;
+  out.innerHTML = '<span class="muted">vérification…</span>';
+  try {
+    const res = await fetch('/address/' + encodeURIComponent(a)); const j = await res.json();
+    if (!res.ok) { out.innerHTML = `<div class="callout bad">${esc(j.error || 'erreur')}</div>`; return; }
+    if (!j.known) { out.innerHTML = `<div class="callout"><code>${esc(j.address)}</code> : aucune share acceptée pour l'instant.</div>`; return; }
+    out.innerHTML = `<div class="callout"><b>Vue.</b> ${fmtCompact(j.weight)} de difficulté cumulée, ${j.sharePercent} % de la pool, part projetée ${fmtSats(j.projectedValue)}${j.excludedReason ? ' (sous la part minimale, payé à la main)' : ''}.<br><span class="muted">${j.workers} machine(s), dernière share ${j.lastSeen ? fmtDateTime(j.lastSeen) : '–'}</span></div>`;
+  } catch { out.innerHTML = '<div class="callout bad">impossible de joindre le serveur</div>'; }
+}
+$('check').addEventListener('click', check); $('addr').addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
+const qa = new URLSearchParams(location.search).get('address'); if (qa) { $('addr').value = qa; check(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# ~/cryptoast-live/docker-compose.yml on the Umbrel
+# Host network: the pool binds 3333 (SV1), 4444 (SV2) and 2299 (API) directly on
+# the host and reaches Bitcoin Core on 127.0.0.1 (RPC) and ZMQ. firewall.sh
+# limits those ports to the LAN and the WireGuard peer.
+services:
+  pool:
+    image: cryptoast-pool:live
+    container_name: cryptoast-pool
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    environment:
+      - NODE_ENV=production
+    volumes:
+      - ./DB:/public-pool/DB
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "10"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2299/api/reward/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

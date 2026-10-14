@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rejoindre la pool — Live Cryptoast 24 h</title>
+<meta name="description" content="Réglages pour brancher votre mineur sur la pool publique du live Cryptoast, règle de répartition de la récompense et vérification de votre adresse.">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="stale" class="stale">Données en retard : la pool ne répond plus à l'agrégateur, les chiffres affichés sont anciens.</div>
+<div class="wrap">
+  <header style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+    <div>
+      <h1>Rejoindre la pool du live Cryptoast 24 h</h1>
+      <p class="muted">Minage solo collectif : tout le monde cherche le même bloc, et s'il tombe, la récompense est partagée au prorata du travail de chacun, directement dans le bloc.</p>
+    </div>
+    <div style="text-align:right">
+      <span id="phase" class="badge">…</span>
+      <div id="countdown" class="num muted" style="margin-top:6px">–</div>
+    </div>
+  </header>
+
+  <div class="grid" style="margin-top:16px">
+    <section class="panel">
+      <h2>1. Brancher votre mineur</h2>
+      <div class="kv">
+        <span class="k">Serveur (Stratum V1)</span><code id="sv1">…</code><button class="copy" data-copy="sv1">copier</button>
+        <span class="k">Hôte</span><code id="host">…</code><button class="copy" data-copy="host">copier</button>
+        <span class="k">Port V1</span><code id="sv1port">3333</code><span></span>
+        <span class="k">Identifiant (user)</span><code id="user">&lt;votre adresse bitcoin&gt;.&lt;nom de machine&gt;</code><span></span>
+        <span class="k">Mot de passe</span><code>x</code><span></span>
+        <span class="k">Serveur (Stratum V2)</span><code id="sv2">…</code><button class="copy" data-copy="sv2">copier</button>
+        <span class="k">Clé d'autorité SV2</span><code id="sv2key" style="word-break:break-all">…</code><button class="copy" data-copy="sv2key">copier</button>
+      </div>
+      <div class="callout" style="margin-top:12px">
+        <b>Bitaxe (AxeOS)</b> : Settings → Stratum URL <code id="host2">…</code>, Port <code>3333</code>, User <code>votreadresse.bitaxe1</code>, Password <code>x</code>. Pour le V2, firmware 2.14 ou plus, port <code>4444</code> et la clé d'autorité ci-dessus.<br>
+        <b>NerdMiner, Lucky Miner, Avalon Nano et autres</b> : mêmes réglages, l'URL doit commencer par <code>stratum+tcp://</code> si l'appareil le demande.
+      </div>
+      <p class="muted" style="margin:0">Le nom de machine est libre et n'est jamais affiché. Les shares de toutes vos machines s'additionnent sur l'adresse. La difficulté est ajustée automatiquement à chaque mineur.</p>
+    </section>
+
+    <section class="panel">
+      <h2>2. La règle</h2>
+      <p id="rule">…</p>
+      <ul class="list">
+        <li><b>Adresse</b> : utilisez une adresse <b>dont vous détenez les clés</b> (pas une adresse d'exchange) et <b>ne la changez pas pendant le live</b>. Le paiement, s'il a lieu, arrive dans la transaction coinbase du bloc, dépensable après 100 confirmations.</li>
+        <li><b>Part minimale</b> : <span id="minout">…</span>. En dessous, votre part reste sur l'adresse de repli et vous est payée à la main après le live, à partir du registre.</li>
+        <li><b>Nombre de sorties</b> : au plus <span id="maxout">…</span> adresses dans le bloc. Au-delà, les plus petites parts sont payées à la main de la même façon.</li>
+        <li><b>Adresse de repli</b> (contrôlée par Marius Farashi, Offchain Media) : <code id="fallback" style="word-break:break-all">…</code> <button class="copy" data-copy="fallback">copier</button>. Si la répartition automatique échoue, 100 % de la récompense y arrive et la redistribution est faite à la main selon le même registre.</li>
+      </ul>
+      <p class="muted">Le registre des shares (adresse, difficulté cumulée) est exporté toutes les 5 min avec son empreinte SHA-256, publiée en direct sur le <a href="/dashboard">dashboard</a>. Il sera publié après le live. Aucune garantie de bloc : c'est de la loterie, voir vos chances ci-dessous.</p>
+    </section>
+
+    <section class="panel">
+      <h2>3. Vos chances, honnêtement</h2>
+      <div class="kv">
+        <span class="k">Votre hashrate</span><input type="number" id="myhash" value="1" min="0" step="0.1" style="width:120px"><select id="myunit" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px"><option value="1e9">GH/s</option><option value="1e12" selected>TH/s</option><option value="1e15">PH/s</option></select>
+      </div>
+      <div style="margin-top:10px" class="kv">
+        <span class="k">Seul, sur 24 h</span><b id="p-alone" class="num">–</b><span></span>
+        <span class="k">La pool entière, sur 24 h, au hashrate actuel</span><b id="p-pool" class="num">–</b><span></span>
+        <span class="k">Chances cumulées depuis le début du live</span><b id="p-cum" class="num">–</b><span></span>
+        <span class="k">Temps moyen entre 2 blocs pour la pool</span><b id="p-eta" class="num">–</b><span></span>
+        <span class="k">Difficulté réseau</span><b id="difficulty" class="num">–</b><span></span>
+      </div>
+      <p class="muted" style="margin-top:10px">Calcul : probabilité = 1 − e<sup>−(hashrate × durée) / (difficulté × 2³²)</sup>. Avec la difficulté actuelle, un Bitaxe de 1 TH/s a environ <span id="p-1th">–</span> de chances sur 24 h.</p>
+    </section>
+
+    <section class="panel">
+      <h2>4. Mon adresse est-elle vue ?</h2>
+      <p class="muted">Dès que votre mineur a envoyé une share acceptée, elle apparaît ici (10 s de délai).</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="text" id="addr" placeholder="bc1q… ou 1… ou 3…" style="flex:1;min-width:240px" autocomplete="off" spellcheck="false">
+        <button class="primary" id="check">Vérifier</button>
+      </div>
+      <div id="addr-result" style="margin-top:12px"></div>
+    </section>
+
+    <section class="panel">
+      <h2>5. En direct</h2>
+      <div class="kv">
+        <span class="k">Mineurs connectés</span><b id="live-miners" class="num">–</b><span></span>
+        <span class="k">Hashrate de la pool</span><b id="live-hash" class="num">–</b><span></span>
+        <span class="k">Adresses qui ont contribué</span><b id="live-addr" class="num">–</b><span></span>
+        <span class="k">Meilleure share du live</span><b id="live-best" class="num">–</b><span></span>
+        <span class="k">Mode de répartition</span><b id="live-mode">–</b><span></span>
+        <span class="k">État de la pool</span><b id="live-state">–</b><span></span>
+      </div>
+      <p style="margin-top:12px"><a href="/dashboard">Dashboard complet →</a></p>
+    </section>
+
+    <section class="panel">
+      <h2>6. À savoir</h2>
+      <ul class="list">
+        <li>Les sats reçus sont un revenu de minage. Leur traitement fiscal dépend de votre situation ; Cryptoast et Offchain Media ne donnent pas de conseil fiscal.</li>
+        <li>La pool tourne sur un nœud Bitcoin personnel, relayée par un serveur public. Si elle tombe, votre mineur se reconnecte seul ; les shares déjà acceptées sont conservées.</li>
+        <li>Le code est un fork de <a href="https://github.com/KevinGuest/lido" rel="noopener">Lido</a> (lui-même fork de Public Pool), modifié pour la répartition. Il sera publié avec le registre.</li>
+        <li>Pour vérifier le bloc s'il tombe : la coinbase contient toutes les sorties listées sur le dashboard, visibles sur n'importe quel explorateur.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="footer">Pool publique du live Cryptoast 24 h, opérée par Marius Farashi (Offchain Media). Données rafraîchies toutes les 10 s. <a href="/dashboard">Dashboard</a> · <a href="/obs">Vue OBS</a></div>
+</div>
+<script src="/common.js"></script>
+<script>
+let D = null;
+function renderIndex(d) {
+  D = d;
+  const c = d.connect || {}, r = d.rule || {}, rw = d.reward, m = d.miners || {}, n = d.network || {}, ch = d.chances || {}, l = d.live || {};
+  text('sv1', c.sv1 || '–'); text('sv2', c.sv2 || '–'); text('host', c.host || '–'); text('host2', c.host || '–');
+  text('sv2key', c.sv2AuthorityPublicKey || (c.sv2Enabled ? '…' : 'SV2 désactivé'));
+  text('rule', r.text || '');
+  text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
+  text('maxout', r.maxOutputs ?? '–');
+  text('fallback', r.fallbackAddress || '–');
+  const phase = $('phase');
+  phase.textContent = l.phase === 'live' ? 'LIVE EN COURS' : l.phase === 'before' ? 'Avant le live' : 'Live terminé';
+  phase.className = 'badge ' + (l.phase === 'live' ? 'ok' : l.phase === 'before' ? 'info' : 'warn');
+  text('countdown', l.phase === 'before' ? `début dans ${fmtDuration((Date.parse(l.start) - Date.now()) / 1000)} (${fmtDateTime(l.start)})` : l.phase === 'live' ? `temps restant ${fmtDuration(l.remainingSeconds)}` : `terminé le ${fmtDateTime(l.end)}`);
+  text('live-miners', `${m.live ?? '–'} (${m.liveV1 ?? 0} V1, ${m.liveV2 ?? 0} V2)`);
+  text('live-hash', fmtHash(m.hashRate));
+  text('live-addr', rw ? rw.participants : '–');
+  text('live-best', ch.bestShare ? `${fmtCompact(ch.bestShare)} (${ch.bestShareRatio >= 1 ? 'un bloc' : fmtPct(ch.bestShareRatio, 6) + ' du bloc'})` : '–');
+  set('live-mode', rw ? `<span class="badge ${rw.mode === 'split' ? 'ok' : rw.mode === 'fallback' ? 'warn' : 'info'}">${rw.mode === 'split' ? 'répartition automatique' : rw.mode === 'fallback' ? 'repli (100 % sur l\'adresse de repli)' : rw.mode}</span>` : '–');
+  const st = (d.pool || {}).overall || 'down';
+  set('live-state', `<span class="badge ${st === 'ok' ? 'ok' : st === 'degraded' ? 'warn' : 'bad'}">${st === 'ok' ? 'OK' : st === 'degraded' ? 'dégradé' : st === 'down' ? 'hors service' : st}</span>`);
+  text('difficulty', n.difficulty ? fmtCompact(n.difficulty) : '–');
+  text('p-pool', fmtProb(ch.pFull24h));
+  text('p-cum', fmtProb(ch.pCumulativeSinceStart));
+  text('p-eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–');
+  text('p-1th', n.difficulty ? fmtProb(pBlock(1e12, 86400, n.difficulty)) : '–');
+  renderMine();
+}
+function renderMine() {
+  const diff = D && D.network && D.network.difficulty;
+  const h = parseFloat($('myhash').value) * parseFloat($('myunit').value);
+  const p = pBlock(h, 86400, diff);
+  text('p-alone', diff ? `${fmtProb(p)} (${fmtOdds(p)})` : '–');
+}
+$('myhash').addEventListener('input', renderMine); $('myunit').addEventListener('change', renderMine);
+document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => copyText($(b.dataset.copy).textContent, b)));
+async function check() {
+  const a = $('addr').value.trim();
+  const out = $('addr-result');
+  if (!a) return;
+  out.innerHTML = '<span class="muted">vérification…</span>';
+  try {
+    const res = await fetch('/address/' + encodeURIComponent(a));
+    const j = await res.json();
+    if (!res.ok) { out.innerHTML = `<div class="callout bad">${esc(j.error || 'erreur')}</div>`; return; }
+    if (!j.known) { out.innerHTML = `<div class="callout">Adresse <code>${esc(j.address)}</code> : <b>aucune share acceptée pour l'instant</b>. Vérifiez l'identifiant (adresse.nom), le port, et attendez 1 à 2 min après la connexion.</div>`; return; }
+    out.innerHTML = `<div class="callout"><b>Vue.</b> <code>${esc(j.address)}</code><br>
+      Travail accepté : <b class="num">${fmtCompact(j.weight)}</b> de difficulté cumulée, soit <b class="num">${j.sharePercent} %</b> de la pool.<br>
+      Si le bloc tombait maintenant : <b class="num">${fmtSats(j.projectedValue)}</b>${j.excludedReason ? ` <span class="badge warn">${j.excludedReason === 'below-min-output' ? 'sous la part minimale, payé à la main (' + fmtSats(j.owed) + ')' : esc(j.excludedReason)}</span>` : ''}<br>
+      <span class="muted">${j.workers} machine(s) ${j.protocols.length ? '(' + j.protocols.join(', ') + ')' : ''}, dernière share ${j.lastSeen ? fmtDateTime(j.lastSeen) : '–'}</span></div>`;
+  } catch (e) { out.innerHTML = '<div class="callout bad">impossible de joindre le serveur</div>'; }
+}
+$('check').addEventListener('click', check); $('addr').addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
+const qa = new URLSearchParams(location.search).get('address'); if (qa) { $('addr').value = qa; setTimeout(check, 300); }
+startPolling(renderIndex, 10000);
+</script>
+</body>
+</html>

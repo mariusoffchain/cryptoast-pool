@@ -1,0 +1,52 @@
+# VPS relay for pool.offchain.media
+
+The VPS is a dumb relay: it never holds the pool, the ledger, the fallback
+address or any Bitcoin secret. It owns 1 WireGuard key, 1 TLS certificate and
+the public page.
+
+```
+miners ──3333/4444──▶ HAProxy (TCP) ──WireGuard 10.66.0.1→10.66.0.2──▶ Umbrel pool
+browsers ──443──────▶ nginx ──▶ aggregator :8080 ──WireGuard──▶ Umbrel /api/*
+Umbrel ──rsync over WireGuard (ssh user "exports", rrsync)──▶ /srv/cryptoast/exports
+```
+
+Target: Debian 12, 2 vCPU, 4 GB (Hetzner CX22 or similar). Everything below is
+done by `install.sh` as root; variables are in `/etc/cryptoast/vps.env`.
+
+## Steps
+
+1. Create the VPS with your SSH public key only, note its public IPv4.
+2. DNS: `pool.offchain.media A <IPv4>` with the Cloudflare proxy OFF (grey cloud).
+   Stratum is raw TCP and cannot go through the proxy.
+3. Copy this `deploy/vps` folder to the VPS (`scp -r deploy/vps root@<ip>:/root/vps`).
+4. `cp vps.env.example /etc/cryptoast/vps.env` and fill it in (Umbrel WireGuard pubkey comes from step 5 of `deploy/umbrel/README.md`; you can run install first and add it later).
+5. `bash install.sh` (idempotent, re-run after editing vps.env).
+6. Print the VPS WireGuard public key (`wg show wg0 public-key`) and put it in the Umbrel `wg0.conf`.
+7. Once the tunnel is up: `curl http://10.66.0.2:2299/api/reward/health` from the VPS must answer.
+8. `curl -I https://pool.offchain.media/` → 200, `nc -vz pool.offchain.media 3333` → open.
+
+## What install.sh does
+
+- apt: haproxy, wireguard, nginx, certbot, python3-certbot-nginx, rsync, ufw, nodejs (from NodeSource 22.x), curl, jq
+- ufw: default deny in; allow 22/tcp (rate limited), 80, 443, 3333, 4444/tcp, 51820/udp
+- sysctl: higher `net.core.somaxconn`, `net.ipv4.ip_local_port_range`, file limits for haproxy
+- WireGuard `wg0`: 10.66.0.1/24, peer = Umbrel 10.66.0.2/32, keepalive 25 s
+- HAProxy: `haproxy.cfg` (TCP mode, 20 connections per source IP, 2 000 total, 10 min inactivity)
+- nginx: `nginx-pool.conf` → aggregator on 127.0.0.1:8080, Let's Encrypt via certbot
+- aggregator: `/opt/cryptoast/aggregator` (node, no dependencies), systemd `cryptoast-aggregator.service`
+- healthcheck: `healthcheck.sh` every 60 s (systemd timer), Telegram alert when the pool stops answering or the tunnel drops
+- exports: user `exports`, `/srv/cryptoast/exports`, `rrsync` restricted key (the Umbrel pushes every 5 min)
+
+## Day-2 commands
+
+```bash
+systemctl status haproxy wg-quick@wg0 nginx cryptoast-aggregator cryptoast-healthcheck.timer
+journalctl -u cryptoast-aggregator -f
+echo "show stat" | socat stdio /run/haproxy/admin.sock | cut -d, -f1,2,5,8   # live connections
+wg show                                   # tunnel handshake age
+ls -la /srv/cryptoast/exports/            # ledger copies from the Umbrel
+```
+
+## Teardown (after the live)
+
+`certbot delete`, `ufw disable`, destroy the VPS, remove the DNS record. Nothing of value stays on it except the exports copy: download it first.

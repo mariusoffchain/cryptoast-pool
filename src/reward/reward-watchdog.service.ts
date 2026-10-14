@@ -8,6 +8,8 @@ import { Subscription } from 'rxjs';
 import { ClientService } from '../ORM/client/client.service';
 import { BitcoinRpcService } from '../services/bitcoin-rpc.service';
 import { StratumV1JobsService } from '../services/stratum-v1-jobs.service';
+import { StratumV1Service } from '../services/stratum-v1.service';
+import { StratumV2Service } from '../services/stratum-v2.service';
 import { TelegramService } from '../services/telegram.service';
 import { BlockSubmittedEvent, poolEvents, RewardModeEvent } from './pool-events';
 import { RewardSplitService } from './reward-split.service';
@@ -29,7 +31,7 @@ export interface HealthReport {
     template: { height: number | null; ageSeconds: number | null; coinbaseValue: number | null; networkDifficulty: number | null; refreshedAt: string | null };
     reward: { enabled: boolean; mode: string; reason: string | null; forced: boolean; inWindow: boolean; participants: number; paidParticipants: number };
     exports: { currentAgeSeconds: number | null; ledgerAgeSeconds: number | null };
-    miners: { connected: number; hashRate: number };
+    miners: { connected: number; hashRate: number; liveV1: number; liveV2: number };
     system: { diskFreeMb: number | null; rssMb: number; loadAvg1: number };
 }
 
@@ -78,6 +80,8 @@ export class RewardWatchdogService implements OnModuleInit, OnModuleDestroy {
         private readonly rewardSplitService: RewardSplitService,
         private readonly telegramService: TelegramService,
         private readonly clientService: ClientService,
+        private readonly stratumV1Service: StratumV1Service,
+        private readonly stratumV2Service: StratumV2Service,
     ) {
         this.intervalMs = parseInt(this.configService.get('REWARD_HEALTH_INTERVAL_SECONDS') || '30') * 1000;
         this.templateMaxAgeMs = parseInt(this.configService.get('REWARD_HEALTH_TEMPLATE_MAX_AGE_SECONDS') || '300') * 1000;
@@ -223,7 +227,7 @@ export class RewardWatchdogService implements OnModuleInit, OnModuleDestroy {
             template: { height: this.lastJob?.height ?? null, ageSeconds: templateAge == null ? null : Math.round(templateAge / 1000), coinbaseValue: this.lastJob?.coinbaseValue ?? null, networkDifficulty: this.lastJob?.networkDifficulty ?? null, refreshedAt: this.lastJob ? new Date(this.lastJob.at).toISOString() : null },
             reward: { enabled: reward.enabled, mode: reward.mode, reason: reward.reason || null, forced: reward.forced, inWindow: reward.inWindow, participants: reward.participants, paidParticipants: reward.paidParticipants },
             exports: { currentAgeSeconds: currentAge, ledgerAgeSeconds: ledgerAge },
-            miners: { connected, hashRate },
+            miners: { connected, hashRate, liveV1: this.stratumV1Service.liveConnections, liveV2: this.stratumV2Service.getClientCount() },
             system: { diskFreeMb, rssMb: Math.round(process.memoryUsage().rss / 1_048_576), loadAvg1: Math.round(os.loadavg()[0] * 100) / 100 },
         };
         this.lastReport = report;

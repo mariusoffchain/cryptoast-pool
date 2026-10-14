@@ -141,6 +141,11 @@ export class StratumV2Service implements OnModuleInit, OnModuleDestroy {
         this.clients.delete(client);
     }
 
+    /** Live SV2 clients (for /api/reward/health). */
+    public getClientCount(): number {
+        return this.clients.size;
+    }
+
     public getLatestCanonicalJob(): IJobTemplate | null {
         return this.latestCanonicalJob;
     }

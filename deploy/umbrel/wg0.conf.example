@@ -1,0 +1,12 @@
+# /etc/wireguard/wg0.conf on the Umbrel
+[Interface]
+Address = 10.66.0.2/24
+PrivateKey = <content of /etc/wireguard/privatekey>
+# no ListenPort: the Umbrel initiates (it is behind NAT)
+
+[Peer]
+# VPS relay
+PublicKey = <VPS public key printed by install.sh>
+Endpoint = <VPS public IPv4>:51820
+AllowedIPs = 10.66.0.1/32
+PersistentKeepalive = 25

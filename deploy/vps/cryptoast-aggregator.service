@@ -1,0 +1,20 @@
+[Unit]
+Description=Cryptoast pool aggregator (public JSON + static pages)
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+
+[Service]
+User=cryptoast
+EnvironmentFile=/etc/cryptoast/vps.env
+WorkingDirectory=/opt/cryptoast/aggregator
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/srv/cryptoast/exports
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
