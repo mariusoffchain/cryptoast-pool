@@ -6,6 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Repository } from 'typeorm';
 
+import { poolEvents, RewardModeEvent } from './pool-events';
 import { computeSplit, fallbackOnly, isValidAddressForNetwork, PayoutOutput, RewardNetwork, SplitConfig, SplitResult, validateOutputs } from './reward-split';
 import { ShareLedgerEntity } from './share-ledger.entity';
 
@@ -27,7 +28,8 @@ interface PendingIncrement extends LedgerKey {
 
 export interface RewardStatus {
     enabled: boolean;
-    mode: 'split' | 'fallback' | 'disabled';
+    /** pending = no job computed yet since boot */
+    mode: 'split' | 'fallback' | 'disabled' | 'pending';
     reason?: string;
     forced: boolean;
     network: RewardNetwork;
@@ -201,7 +203,9 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         if (modeKey !== this.lastMode) {
             const line = `REWARD MODE ${result.mode.toUpperCase()}${result.reason ? ' (' + result.reason + ')' : ''} outputs=${result.outputs.length} participants=${result.paidParticipants}`;
             if (result.mode === 'fallback') console.error(line); else console.log(line);
+            const event: RewardModeEvent = { mode: result.mode, reason: result.reason, outputs: result.outputs.length, participants: result.paidParticipants, previousMode: this.lastMode, at: Date.now() };
             this.lastMode = modeKey;
+            try { poolEvents.emit('rewardMode', event); } catch (e) { console.error('rewardMode event failed', e); }
         }
         return result.outputs;
     }
@@ -226,11 +230,16 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
 
     // ---- status / exports ----------------------------------------------------
 
+    /** Export paths and intervals, for the watchdog. */
+    public getExportInfo() {
+        return { snapshotDir: this.snapshotDir, exportIntervalMs: this.exportIntervalMs, snapshotIntervalMs: 30_000 };
+    }
+
     public getStatus(): RewardStatus {
         const r = this.lastResult;
         return {
             enabled: this.enabled,
-            mode: !this.enabled ? 'disabled' : (r ? r.mode : 'fallback'),
+            mode: !this.enabled ? 'disabled' : (r ? r.mode : 'pending'),
             reason: r?.reason,
             forced: this.enabled && this.isForced(),
             network: this.config.network,

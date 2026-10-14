@@ -1,9 +1,13 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
+import { address as bitcoinAddress, Block, networks } from 'bitcoinjs-lib';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { BehaviorSubject, filter, shareReplay } from 'rxjs';
 import * as zmq from 'zeromq';
+
+import { BlockSubmittedEvent, poolEvents } from '../reward/pool-events';
 
 import { RpcBlockService } from '../ORM/rpc-block/rpc-block.service';
 import { IBlockchainInfo } from '../models/bitcoin-rpc/IBlockchainInfo';
@@ -306,6 +310,9 @@ export class BitcoinRpcService implements OnModuleInit {
 
     public async SUBMIT_BLOCK(hexdata: string): Promise<string> {
         let response: string = 'unknown';
+        // Keep a copy of the raw block on disk *before* the RPC call: if the node
+        // hangs or the process dies, the block can still be resubmitted by hand.
+        const archive = this.archiveRawBlock(hexdata);
         try {
             response = await this.callRpc<string>('submitblock', [hexdata]);
             if (response == null) {
@@ -318,8 +325,57 @@ export class BitcoinRpcService implements OnModuleInit {
             response = e;
             console.log(`BLOCK SUBMISSION RESPONSE ERROR: ${e}`);
         }
+        try {
+            if (archive.file) {
+                fs.writeFileSync(archive.file + '.json', JSON.stringify({ time: new Date().toISOString(), hash: archive.hash, height: archive.height, response: String(response), coinbaseOutputs: archive.coinbaseOutputs }));
+            }
+            const event: BlockSubmittedEvent = { hash: archive.hash, height: archive.height, response: String(response), file: archive.file, coinbaseOutputs: archive.coinbaseOutputs, at: Date.now() };
+            poolEvents.emit('blockSubmitted', event);
+        } catch (e) {
+            console.error('block submit event failed', (e as Error).message);
+        }
         return response;
 
+    }
+
+    /** Writes DB/reward/blocks/<time>-<height>-<hash>.hex. Never throws. */
+    private archiveRawBlock(hexdata: string): { file: string | null; hash: string | null; height: number | null; coinbaseOutputs: { address: string | null; value: number }[] } {
+        let hash: string | null = null;
+        let height: number | null = null;
+        const coinbaseOutputs: { address: string | null; value: number }[] = [];
+        try {
+            const block = Block.fromHex(hexdata);
+            hash = block.getId();
+            const netName = String(this.configService.get('NETWORK') || 'mainnet').toLowerCase();
+            const net = netName === 'regtest' ? networks.regtest : netName.startsWith('testnet') || netName === 'signet' ? networks.testnet : networks.bitcoin;
+            for (const out of block.transactions?.[0]?.outs ?? []) {
+                let addr: string | null = null;
+                try { addr = bitcoinAddress.fromOutputScript(out.script, net); } catch { addr = null; }
+                coinbaseOutputs.push({ address: addr, value: Number(out.value) });
+            }
+            // BIP34: coinbase scriptSig starts with the serialized height.
+            const script = block.transactions?.[0]?.ins?.[0]?.script;
+            if (script && script.length > 1) {
+                const n = script[0];
+                if (n >= 1 && n <= 4 && script.length > n) {
+                    height = script.readUIntLE(1, n);
+                }
+            }
+        } catch (e) {
+            console.error('archiveRawBlock: cannot parse block', (e as Error).message);
+        }
+        try {
+            const dir = path.join(this.configService.get('REWARD_SNAPSHOT_DIR') || './DB/reward', 'blocks');
+            fs.mkdirSync(dir, { recursive: true });
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const file = path.join(dir, `${stamp}-${height ?? 'h'}-${hash ?? 'unparsed'}.hex`);
+            fs.writeFileSync(file, hexdata + '\n');
+            console.log(`raw block archived: ${file}`);
+            return { file, hash, height, coinbaseOutputs };
+        } catch (e) {
+            console.error('archiveRawBlock: cannot write file', (e as Error).message);
+            return { file: null, hash, height, coinbaseOutputs };
+        }
     }
 
     private async callRpc<T>(method: string, params: unknown[] = []): Promise<T> {

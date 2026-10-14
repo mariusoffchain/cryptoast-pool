@@ -35,6 +35,8 @@ import { NotificationSettingsService } from './services/notification-settings.se
 import { PoolDigestService } from './services/pool-digest.service';
 import { PoolLogService } from './services/pool-log.service';
 import { RewardModule } from './reward/reward.module';
+import { RewardHealthController } from './reward/reward-health.controller';
+import { RewardWatchdogService } from './reward/reward-watchdog.service';
 
 const ORMModules = [
     ClientStatisticsModule,
@@ -73,6 +75,7 @@ const ORMModules = [
         ExternalShareController,
         NotificationsController,
         LogsController,
+        RewardHealthController,
     ],
     providers: [
         DiscordService,
@@ -88,6 +91,7 @@ const ORMModules = [
         BitcoinAddressValidator,
         StratumV1JobsService,
         ExternalSharesService,
+        RewardWatchdogService,
     ],
 })
 export class AppModule {

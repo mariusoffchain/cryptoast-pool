@@ -4,6 +4,43 @@ NestJS + TypeScript solo Bitcoin stratum mining server. Fork of [Public Pool](ht
 
 Companion dashboard: [`lido-ui`](https://github.com/KevinGuest/lido-ui) · Umbrel app: [`lido-app`](https://github.com/KevinGuest/lido-app)
 
+## Cryptoast live fork (branch `cryptoast`)
+
+This branch adds a coinbase reward split for a public 24 h solo-mining live
+(2026-10-23). 100 % of the coinbase is split pro rata to accepted share
+difficulty; whatever cannot be paid in the coinbase goes to a single fallback
+address controlled by the operator and is paid by hand from the exported ledger.
+
+| Piece | Where |
+| --- | --- |
+| Pure split rule, self-validated before every job | `src/reward/reward-split.ts` (+ `.spec.ts`) |
+| Ledger (`share_ledger`, 5 min buckets, never pruned), exports, kill switch | `src/reward/reward-split.service.ts` |
+| Health, events, Telegram alerts | `src/reward/reward-watchdog.service.ts` |
+| Raw copy of every submitted block | `DB/reward/blocks/*.hex` (+ `.json` with decoded coinbase) |
+| Manual redistribution (Sparrow send-to-many CSV) | `../tools/repartition.py` |
+| Simulated miner (e2e and load tests) | `../tools/sim-miner.js` |
+
+Endpoints (prefix `/api`):
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /reward` | mode, config, projected outputs (addresses truncated unless `REWARD_API_FULL_ADDRESSES=true`) |
+| `GET /reward/top?limit=50` | largest contributors |
+| `GET /reward/address/:address` | "is my address seen?" with per-worker detail |
+| `GET /reward/health` (`?now=1`) | node, template age, reward mode, exports, disk; `overall` ok / degraded / down |
+| `GET /reward/events?limit=100` | startup, mode changes, blocks submitted, health transitions |
+
+Kill switch: create the file `REWARD_FORCE_FALLBACK_FILE` (default `DB/FORCE_FALLBACK`)
+to pay 100 % to the fallback address within 1 s; delete it to resume the split.
+
+Configuration: see the "Cryptoast live" block at the end of `.env.example`.
+The pool refuses to start if `REWARD_FALLBACK_ADDRESS` is not valid for
+`NETWORK` or does not match `REWARD_FALLBACK_ADDRESS_PIN`.
+
+Tests: `npm test -- src/reward` (unit) and, on regtest,
+`node ../tools/sim-miner.js --addresses ../regtest/miners.txt --clients 3 --diff 0.0005 --duration 40`
+then compare the coinbase of the found block with `DB/reward/blocks/*.json`.
+
 ## Installation
 
 ```bash
