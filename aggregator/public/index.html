@@ -174,12 +174,12 @@ function renderIndex(d) {
   text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
   text('maxout', r.maxOutputs ?? '–');
   text('fallback', r.fallbackAddress || '–');
-  if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`);
+  if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
   const ph = $('phase');
   if (l.phase === 'live') badge(ph, 'live', 'Live en cours'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Live terminé');
-  if (l.phase === 'before') { text('countdown', fmtDuration((Date.parse(l.start) - Date.now()) / 1000)); text('countdown-sub', `avant le début, le ${fmtDateTime(l.start)}`); }
-  else if (l.phase === 'live') { text('countdown', fmtDuration(l.remainingSeconds)); text('countdown-sub', `restantes, fin le ${fmtDateTime(l.end)}`); }
-  else { text('countdown', 'Terminé'); text('countdown-sub', `le ${fmtDateTime(l.end)}`); }
+  if (l.phase === 'before') { text('countdown', fmtDuration((Date.parse(l.start) - Date.now()) / 1000)); text('countdown-sub', `avant le début, le ${fmtDateTime(l.start)}, heure de Paris`); }
+  else if (l.phase === 'live') { text('countdown', fmtDuration(l.remainingSeconds)); text('countdown-sub', `restantes, fin le ${fmtDateTime(l.end)}, heure de Paris`); }
+  else { text('countdown', 'Terminé'); text('countdown-sub', `le ${fmtDateTime(l.end)}, heure de Paris`); }
   text('live-miners', m.live ?? '–'); text('live-miners-sub', `${m.liveV1 ?? 0} en V1, ${m.liveV2 ?? 0} en V2`);
   text('live-hash', fmtHash(m.hashRate));
   text('live-addr', rw ? rw.participants : '–');
@@ -211,7 +211,7 @@ async function check() {
     const res = await fetch('/address/' + encodeURIComponent(a));
     const j = await res.json();
     if (!res.ok) { out.innerHTML = `<div class="oc-note bad">${esc(j.error || 'erreur')}</div>`; return; }
-    if (!j.known) { out.innerHTML = `<div class="oc-note"><span class="oc-label muted">Pas encore vue</span><p style="margin:8px 0 0"><code>${esc(j.address)}</code></p><p style="margin:8px 0 0">Aucune share acceptée pour l’instant. Vérifiez l’identifiant (adresse.nom), le port, et attendez 1 à 2 min après la connexion.</p></div>`; return; }
+    if (!j.known) { out.innerHTML = notSeenHtml(j); return; }
     out.innerHTML = `<div class="oc-note orange"><span class="oc-label orange">Vue par la pool</span><p style="margin:8px 0 12px"><code>${esc(j.address)}</code></p>
       <div class="oc-grid c3" style="gap:14px">
         <div class="oc-stat"><span class="oc-label">Part</span><div class="n sm">${j.sharePercent} %</div><div class="sub">de la pool</div></div>

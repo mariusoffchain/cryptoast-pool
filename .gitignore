@@ -49,4 +49,4 @@ CLAUDE.md
 **/AGENTS.md
 **/CLAUDE.md
 # private regtest chain used for local tests
-regtest/data/
+regtest/data*/

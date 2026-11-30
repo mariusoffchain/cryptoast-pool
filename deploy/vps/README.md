@@ -18,8 +18,8 @@ done by `install.sh` as root; variables are in `/etc/cryptoast/vps.env`.
 1. Create the VPS with your SSH public key only, note its public IPv4.
 2. DNS: `pool.offchain.media A <IPv4>` with the Cloudflare proxy OFF (grey cloud).
    Stratum is raw TCP and cannot go through the proxy.
-3. Copy this `deploy/vps` folder to the VPS (`scp -r deploy/vps root@<ip>:/root/vps`).
-4. `cp vps.env.example /etc/cryptoast/vps.env` and fill it in (Umbrel WireGuard pubkey comes from step 5 of `deploy/umbrel/README.md`; you can run install first and add it later).
+3. Copy `deploy/vps` and `aggregator` to the VPS, keeping the layout `install.sh` expects (`rsync -az --relative deploy/vps aggregator root@<ip>:/root/cryptoast-pool/`), then work in `/root/cryptoast-pool/deploy/vps`.
+4. `mkdir -p /etc/cryptoast && cp vps.env.example /etc/cryptoast/vps.env` and fill it in (Umbrel WireGuard pubkey comes from step 5 of `deploy/umbrel/README.md`; you can run install first and add it later).
 5. `bash install.sh` (idempotent, re-run after editing vps.env).
 6. Print the VPS WireGuard public key (`wg show wg0 public-key`) and put it in the Umbrel `wg0.conf`.
 7. Once the tunnel is up: `curl http://10.66.0.2:2299/api/reward/health` from the VPS must answer.

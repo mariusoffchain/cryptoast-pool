@@ -127,7 +127,7 @@ function renderDash(d) {
   LIVE = d.live; const m = d.miners || {}, ch = d.chances || {}, n = d.network || {}, rw = d.reward, p = d.pool || {}, l = d.live || {};
   const test = isTestNetwork(d);
   $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', d.rule.network);
-  if (l.start) text('title-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`);
+  if (l.start) text('title-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
   const ph = $('phase'); if (l.phase === 'live') badge(ph, 'live', 'Live'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Terminé');
   badge($('state'), p.overall === 'ok' ? 'ok' : p.overall === 'degraded' ? 'warn' : 'bad', p.overall === 'ok' ? 'Pool OK' : p.overall === 'degraded' ? 'Pool dégradée' : 'Pool hors service');
   if (rw) badge($('mode'), rw.mode === 'split' ? 'ok' : rw.mode === 'fallback' ? 'warn' : '', rw.mode === 'split' ? 'Répartition auto' : rw.mode === 'fallback' ? 'Repli' : rw.mode === 'pending' ? 'En attente' : rw.mode);
@@ -156,7 +156,7 @@ function renderDash(d) {
   set('blocks', (p.blocksFound || []).length ? (p.blocksFound).slice(0, OBS ? 7 : 40).map(b => `<div>bloc <b class="hd">${b.height}</b> <span class="muted">trouvé par ${esc(b.address || '?')}</span></div>`).join('') : '<span class="muted">aucun pour l’instant</span>');
 }
 function tickClock() {
-  text('clock', new Date().toLocaleTimeString('fr-FR'));
+  text('clock', new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris' }));
   if (!LIVE) return;
   const start = Date.parse(LIVE.start), end = Date.parse(LIVE.end), now = Date.now();
   const pct = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100));

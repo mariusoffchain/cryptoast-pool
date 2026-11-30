@@ -35,7 +35,7 @@ async function check() {
   try {
     const res = await fetch('/address/' + encodeURIComponent(a)); const j = await res.json();
     if (!res.ok) { out.innerHTML = `<div class="oc-note bad">${esc(j.error || 'erreur')}</div>`; return; }
-    if (!j.known) { out.innerHTML = `<div class="oc-note"><span class="oc-label muted">Pas encore vue</span><p style="margin:8px 0 0"><code>${esc(j.address)}</code></p><p style="margin:8px 0 0">Aucune share acceptée pour l’instant. Vérifiez l’identifiant (adresse.nom), le port, et attendez 1 à 2 min après la connexion.</p></div>`; return; }
+    if (!j.known) { out.innerHTML = notSeenHtml(j); return; }
     out.innerHTML = `<div class="oc-note orange"><span class="oc-label orange">Vue par la pool</span><p style="margin:8px 0 12px"><code>${esc(j.address)}</code></p>
       <div class="oc-grid c3" style="gap:14px">
         <div class="oc-stat"><span class="oc-label">Part</span><div class="n sm">${j.sharePercent} %</div><div class="sub">de la pool</div></div>

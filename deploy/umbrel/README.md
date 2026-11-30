@@ -5,7 +5,7 @@ miners reach it through the VPS relay over WireGuard, Marius's own miners use
 the LAN address directly.
 
 Everything here needs `sudo` typed by Marius. Items marked **to verify** are
-assumptions to confirm during the 2026-10-15 session.
+assumptions to confirm during the Umbrel session (planned 2026-12-01).
 
 ## 1. Read the Bitcoin Core app settings
 
@@ -21,11 +21,16 @@ Raise `maxconnections` only if the node has headroom.
 
 ## 2. Docker image
 
+Copy the code from the Mac (no git remote needed), then build on the Umbrel:
+
 ```bash
-git clone <remote>/cryptoast-pool.git ~/cryptoast-pool && cd ~/cryptoast-pool
-git checkout cryptoast
-sudo docker build -t cryptoast-pool:$(git rev-parse --short HEAD) -t cryptoast-pool:live .
+# on the Mac, from the pool/ folder
+rsync -az --delete --exclude node_modules --exclude DB --exclude dist --exclude regtest --exclude .git --exclude .env --exclude '*.log' ./ umbrel:cryptoast-pool/
+# on the Umbrel
+cd ~/cryptoast-pool && sudo docker build -t cryptoast-pool:live .
 ```
+
+With a git remote instead: `git clone <remote>/cryptoast-pool.git ~/cryptoast-pool && cd ~/cryptoast-pool && git checkout cryptoast`.
 
 ## 3. Configuration
 
@@ -91,5 +96,5 @@ crontab -e   # add:  */5 * * * * /home/umbrel/cryptoast-pool/deploy/umbrel/push-
 | Health | `curl -s localhost:2299/api/reward/health \| jq` |
 | Who is seen | `curl -s localhost:2299/api/reward/top?limit=20 \| jq` |
 | Restart | `sudo docker compose restart` (ledger and exports survive, miners reconnect) |
-| Update code | `git pull && sudo docker build -t cryptoast-pool:live . && sudo docker compose up -d` |
+| Update code | rsync from the Mac (step 2), then `sudo docker build -t cryptoast-pool:live . && cd ~/cryptoast-live && sudo docker compose up -d` |
 | Raw block copy | `ls ~/cryptoast-live/DB/reward/blocks/` then `bitcoin-cli submitblock "$(cat file.hex)"` if ever needed |

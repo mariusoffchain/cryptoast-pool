@@ -61,8 +61,8 @@ function fmtOdds(p) {
   const n = 1 / p;
   return n >= 1e6 ? `1 sur ${fmtCompact(n)}` : `1 sur ${Math.round(n).toLocaleString('fr-FR')}`;
 }
-function fmtTime(iso) { try { return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch { return '–'; } }
-function fmtDateTime(iso) { try { return new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return '–'; } }
+function fmtTime(iso) { try { return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Paris' }); } catch { return '–'; } }
+function fmtDateTime(iso) { try { return new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' }); } catch { return '–'; } }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function $(id) { return document.getElementById(id); }
 function set(id, html) { const el = $(id); if (el) el.innerHTML = html; }
@@ -110,4 +110,10 @@ function startPolling(render, intervalMs = 10000) {
   };
   tick();
   setInterval(tick, intervalMs);
+}
+function notSeenHtml(j) {
+  const head = `<span class="oc-label muted">Pas encore vue</span><p style="margin:8px 0 0"><code>${esc(j.address)}</code></p>`;
+  if (j.phase === 'before') return `<div class="oc-note">${head}<p style="margin:8px 0 0">Le compteur démarre le ${fmtDateTime(j.liveStart)}, heure de Paris. Vous pouvez brancher votre mineur avant pour tester vos réglages, mais ses shares ne comptent qu’à partir de cette heure.</p></div>`;
+  if (j.phase === 'after') return `<div class="oc-note">${head}<p style="margin:8px 0 0">Le live est terminé et cette adresse n’a aucune share enregistrée pendant les 24 h.</p></div>`;
+  return `<div class="oc-note">${head}<p style="margin:8px 0 0">Aucune share acceptée pour l’instant. Vérifiez l’identifiant (adresse.nom), le port, et attendez 1 à 2 min après la connexion.</p></div>`;
 }

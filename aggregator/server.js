@@ -22,8 +22,8 @@ const POLL_MS = parseInt(env('AGGREGATOR_POLL_SECONDS', '10')) * 1000;
 const DOMAIN = env('POOL_DOMAIN', 'pool.offchain.media');
 const SV1_PORT = parseInt(env('POOL_SV1_PORT', '3333'));
 const SV2_PORT = parseInt(env('POOL_SV2_PORT', '4444'));
-const LIVE_START = Date.parse(env('LIVE_START', '2026-10-23T10:00:00Z'));
-const LIVE_END = Date.parse(env('LIVE_END', '2026-10-24T10:00:00Z'));
+const LIVE_START = Date.parse(env('LIVE_START', '2026-12-04T18:00:00Z'));
+const LIVE_END = Date.parse(env('LIVE_END', '2026-12-05T18:00:00Z'));
 const EXPORTS_DIR = env('EXPORTS_DIR', '/srv/cryptoast/exports');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TWO32 = 4294967296;
@@ -238,6 +238,8 @@ const server = http.createServer(async (req, res) => {
                 workers: (json.workers || []).length,
                 protocols: [...new Set((json.workers || []).map(w => w.protocol))],
                 lastSeen: (json.workers || []).map(w => w.lastSeen).sort().pop() || null,
+                phase: Date.now() < LIVE_START ? 'before' : Date.now() > LIVE_END ? 'after' : 'live',
+                liveStart: new Date(LIVE_START).toISOString(),
             };
             const body = JSON.stringify(out);
             addressCache.set(key, { at: Date.now(), body, status: 200 });

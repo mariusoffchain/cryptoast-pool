@@ -5,3 +5,9 @@ Dockerfile
 .vscode
 .gitignore
 full-setup/
+.env
+.git
+DB
+dist
+regtest
+*.log
