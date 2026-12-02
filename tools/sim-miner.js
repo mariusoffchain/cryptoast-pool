@@ -8,6 +8,7 @@
  *
  * Usage:
  *   node sim-miner.js --host 127.0.0.1 --port 3333 --address bcrt1q... [--worker w1]
+ *                     [--tls] [--reconnect]
  *                     [--diff 0.001] [--clients 1] [--hashes-per-tick 20000] [--duration 60] [--password x] [--no-suggest]
  *
  * Load mode (many connections, little CPU):
@@ -68,7 +69,7 @@ function swapWords(buf) {
     return out;
 }
 
-const stats = { accepted: 0, rejected: 0, hashes: 0, connected: 0, errors: 0, jobs: 0 };
+const stats = { accepted: 0, rejected: 0, hashes: 0, connected: 0, errors: 0, jobs: 0, reconnects: 0 };
 
 class SimClient {
     constructor(index, address) {
@@ -107,7 +108,17 @@ class SimClient {
         });
         this.socket.on('data', d => this.onData(d));
         this.socket.on('error', e => { stats.errors++; this.log('socket error', e.message); });
-        this.socket.on('close', () => { if (this.running || this.extranonce1) stats.connected--; this.running = false; this.log('closed'); });
+        this.socket.on('close', () => {
+            if (this.running || this.extranonce1) stats.connected--;
+            this.running = false; this.log('closed');
+            // --reconnect: behave like real hardware, come back 5 to 15 s after a drop (endurance tests)
+            if (args.reconnect === 'true') {
+                setTimeout(() => {
+                    this.extranonce1 = null; this.job = null; this.buffer = ''; this.pending.clear();
+                    stats.reconnects++; this.connect();
+                }, 5000 + Math.random() * 10000);
+            }
+        });
     }
 
     send(method, params) {
@@ -224,7 +235,7 @@ for (let i = 0; i < CLIENTS; i++) {
 const started = Date.now();
 const timer = setInterval(() => {
     const s = (Date.now() - started) / 1000;
-    console.log(`t=${s.toFixed(0)}s connected=${stats.connected} accepted=${stats.accepted} rejected=${stats.rejected} errors=${stats.errors} jobs=${stats.jobs} hashrate=${(stats.hashes / s / 1000).toFixed(0)} kH/s`);
+    console.log(`t=${s.toFixed(0)}s connected=${stats.connected} accepted=${stats.accepted} rejected=${stats.rejected} errors=${stats.errors} reconnects=${stats.reconnects} jobs=${stats.jobs} hashrate=${(stats.hashes / s / 1000).toFixed(0)} kH/s`);
 }, 5000);
 
 if (DURATION > 0) {
