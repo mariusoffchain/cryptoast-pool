@@ -269,7 +269,7 @@ function celebrateBlock(b, demo) {
     requestAnimationFrame(roll);
   }
 }
-/** what a block found right now would look like, for the rehearsal button and ?demo=bloc */
+/** what a block found right now would look like, for ?demo=bloc (rehearsal, nothing on the pages links to it) */
 function demoBlock(d) {
   const t = (d && d.template) || {}, rw = (d && d.reward) || {};
   return { height: t.height || 978512, time: new Date().toISOString(), coinbaseValue: t.coinbaseValue || 315662712, paid: rw.paidParticipants || 249 };
