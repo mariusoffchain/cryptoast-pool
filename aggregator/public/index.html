@@ -7,7 +7,7 @@
 <meta name="description" content="Réglages pour brancher votre mineur sur la pool publique du live Cryptoast 24 h, règle de répartition de la récompense dans le bloc et vérification de votre adresse.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;500;700&family=Spectral:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
 <div class="wrap">
 
   <header class="oc-topbar">
-    <a class="oc-logo" href="https://offchain.media" aria-label="Offchain Media"><img src="/logo-offchain.svg" alt="Offchain Media" width="1241" height="266"></a>
+    <a class="oc-brand" href="/">Pool du live <span>24 h</span></a>
     <nav class="oc-nav">
       <a href="/" class="on">Rejoindre</a>
       <a href="/dashboard">Dashboard</a>
@@ -99,7 +99,7 @@
       </div>
       <div class="oc-card">
         <span class="oc-label">Adresse de repli</span>
-        <p>Contrôlée par Marius Farashi (Offchain Media). Si la répartition automatique échoue pour une raison quelconque, 100 % de la récompense y arrive et la redistribution est faite à la main selon le même registre.</p>
+        <p>Contrôlée par Marius Farashi. Si la répartition automatique échoue pour une raison quelconque, 100 % de la récompense y arrive et la redistribution est faite à la main selon le même registre.</p>
         <ul class="oc-rows"><li><span class="k">Adresse</span><span class="v" id="fallback">…</span><button class="oc-cta sm" data-copy="fallback">copier</button></li></ul>
         <p class="muted" style="margin:14px 0 0">Le registre des shares (adresse, difficulté cumulée) est exporté toutes les 5 min avec son empreinte SHA-256, affichée en direct sur le <a href="/dashboard">dashboard</a>. Il est publié après le live.</p>
       </div>
@@ -157,10 +157,9 @@
 
   <footer class="oc-footer">
     <div>
-      <a class="oc-logo" href="https://offchain.media" aria-label="Offchain Media"><img src="/logo-offchain.svg" alt="Offchain Media" width="1241" height="266"></a>
       Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.<br>Données rafraîchies toutes les 10 s.
     </div>
-    <div class="links"><span class="oc-label muted" style="display:block;margin-bottom:10px">Pages</span><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/obs">Vue OBS</a><a href="https://offchain.media">offchain.media</a></div>
+    <div class="links"><span class="oc-label muted" style="display:block;margin-bottom:10px">Pages</span><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/obs">Vue OBS</a></div>
   </footer>
 </div>
 <script src="/common.js"></script>
