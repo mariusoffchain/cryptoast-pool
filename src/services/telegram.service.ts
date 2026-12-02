@@ -39,6 +39,13 @@ export class TelegramService implements OnModuleInit {
             return;
         }
 
+        // Cryptoast live: the /start and /subscribe commands of the Lido bot are not used. With TELEGRAM_POLLING=false
+        // the bot only sends (block found, connection test) and never calls getUpdates.
+        if ((this.configService.get<string>('TELEGRAM_POLLING') || 'true').toLowerCase() === 'false') {
+            console.log('Telegram polling off (TELEGRAM_POLLING=false)');
+            return;
+        }
+
         await this.pollUpdates();
         this.pollingTimer = setInterval(async () => {
             await this.pollUpdates();
@@ -179,7 +186,15 @@ export class TelegramService implements OnModuleInit {
         return lines.join('\n');
     }
 
+    private pollInFlight = false;
+
     private async pollUpdates() {
+        // Never run two getUpdates at once: Telegram answers 409 to the older one, and with a 2 s timer and a slow
+        // answer every poll would then fail for ever (seen on 2026-12-02: 1 failure every 2 s in the log).
+        if (this.pollInFlight) {
+            return;
+        }
+        this.pollInFlight = true;
         try {
             const response = await this.bot.get('getUpdates', {
                 params: {
@@ -194,6 +209,8 @@ export class TelegramService implements OnModuleInit {
             }
         } catch (e) {
             console.error('Telegram polling failed', e.message);
+        } finally {
+            this.pollInFlight = false;
         }
     }
 
