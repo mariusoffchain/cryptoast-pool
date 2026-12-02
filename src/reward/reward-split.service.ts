@@ -120,6 +120,8 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         }
         fs.mkdirSync(this.snapshotDir, { recursive: true });
         await this.loadFromDatabase();
+        // Write the ledger files right away: after a restart the exports must not look stale for a whole interval.
+        void this.exportAll();
         this.timers.push(setInterval(() => void this.flush(), 10_000));
         this.timers.push(setInterval(() => void this.exportAll(), this.exportIntervalMs));
         this.timers.push(setInterval(() => this.writeSnapshot(), 30_000));

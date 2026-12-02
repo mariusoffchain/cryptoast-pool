@@ -39,6 +39,12 @@ function clean(text, max = 40) {
     return String(text || '').replace(/[^\x20-\x7e -ɏ]/g, '').slice(0, max);
 }
 
+// Lido keeps the first token of the miner user agent; a bare version number is not a device name.
+function deviceLabel(userAgent) {
+    const label = clean(userAgent).trim();
+    return !label || label === 'unknown' || /^[\d.]+$/.test(label) ? 'Autre' : label;
+}
+
 async function getJson(pathname, timeoutMs = 5000) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -102,7 +108,7 @@ function build() {
     const liveV1 = health?.miners?.liveV1 ?? null;
     const liveV2 = health?.miners?.liveV2 ?? null;
     const hashRate = Number(pool?.totalHashRate) || workers.reduce((a, w) => a + (Number(w.hashRate) || 0), 0);
-    const devices = (info?.userAgents || []).map(u => ({ device: clean(u.userAgent), count: Number(u.count) || 0, hashRate: Number(u.totalHashRate) || 0, bestDifficulty: Number(u.bestDifficulty) || 0 }))
+    const devices = (info?.userAgents || []).map(u => ({ device: deviceLabel(u.userAgent), count: Number(u.count) || 0, hashRate: Number(u.totalHashRate) || 0, bestDifficulty: Number(u.bestDifficulty) || 0 }))
         .sort((a, b) => b.hashRate - a.hashRate).slice(0, 12);
     const addresses = new Set(workers.map(w => w.address).filter(Boolean));
 
