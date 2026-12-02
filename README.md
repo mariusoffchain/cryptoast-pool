@@ -7,7 +7,7 @@ Companion dashboard: [`lido-ui`](https://github.com/KevinGuest/lido-ui) · Umbre
 ## Cryptoast live fork (branch `cryptoast`)
 
 This branch adds a coinbase reward split for a public 24 h solo-mining live
-(2026-12-04, 19:00 Europe/Paris). 100 % of the coinbase is split pro rata to accepted share
+(2026-12-05, 10:00 Europe/Paris). 100 % of the coinbase is split pro rata to accepted share
 difficulty; whatever cannot be paid in the coinbase goes to a single fallback
 address controlled by the operator and is paid by hand from the exported ledger.
 
