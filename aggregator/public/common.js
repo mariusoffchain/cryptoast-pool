@@ -239,17 +239,13 @@ function confetti(canvas, seconds) {
   };
   requestAnimationFrame(frame);
 }
-/**
- * Full-page announcement of a block found by the pool. `demo` marks a rehearsal started by hand:
- * it says so on screen and leaves no trace.
- */
-function celebrateBlock(b, demo) {
+/** Full-page announcement of a block found by the pool. */
+function celebrateBlock(b) {
   if ($('celebrate')) return;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const o = document.createElement('div');
   o.id = 'celebrate'; o.className = 'celebrate' + (calm ? ' calm' : ''); o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Bloc trouvé par la pool');
   o.innerHTML = `<canvas aria-hidden="true"></canvas><div class="cel-box">
-    ${demo ? '<span class="oc-badge warn">Démonstration : aucun bloc n’a été trouvé</span>' : ''}
     <div class="cel-title">Bloc trouvé</div>
     <div class="cel-height num" id="cel-height">${Number(b.height).toLocaleString('fr-FR')}</div>
     <p class="cel-sub">La pool vient de miner le bloc ${Number(b.height).toLocaleString('fr-FR')} de Bitcoin. ${blockSentence(b)}</p>
@@ -269,18 +265,11 @@ function celebrateBlock(b, demo) {
     requestAnimationFrame(roll);
   }
 }
-/** what a block found right now would look like, for ?demo=bloc (rehearsal, nothing on the pages links to it) */
-function demoBlock(d) {
-  const t = (d && d.template) || {}, rw = (d && d.reward) || {};
-  return { height: t.height || 978512, time: new Date().toISOString(), coinbaseValue: t.coinbaseValue || 315662712, paid: rw.paidParticipants || 249 };
-}
-let demoPlayed = false;
 /**
  * Called at every refresh, on every page. A block found during the live plays the announcement once per
  * browser while it is fresh, then leaves a bar across the top of the page for good.
  */
 function renderBlockBar(d) {
-  if (!demoPlayed && new URLSearchParams(location.search).get('demo') === 'bloc') { demoPlayed = true; celebrateBlock(demoBlock(d), true); }
   const b = ((d.pool || {}).blocksFound || []).find(x => x.inLive);
   let el = $('blockbar');
   if (!b) { if (el) el.remove(); return; }
@@ -289,7 +278,7 @@ function renderBlockBar(d) {
   document.title = document.title.startsWith('Bloc trouvé') ? document.title : `Bloc trouvé · ${document.title}`;
   const fresh = Date.now() - Date.parse(b.time) < 30 * 60_000;
   let seen = false; try { seen = localStorage.getItem('bloc-' + b.height) === '1'; } catch {}
-  if (fresh && !seen) { try { localStorage.setItem('bloc-' + b.height, '1'); } catch {} celebrateBlock(b, false); }
+  if (fresh && !seen) { try { localStorage.setItem('bloc-' + b.height, '1'); } catch {} celebrateBlock(b); }
 }
 /** HTML of the result for one address, from the /address/<a> answer */
 function addressHtml(j) {

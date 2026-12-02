@@ -136,7 +136,6 @@ button.oc-cta { font-family: var(--hd); }
 .cel-height { font-family: var(--hd); font-weight: 800; font-size: clamp(2.2rem, 9vw, 6rem); line-height: 1.1; letter-spacing: -.03em; color: var(--orange); margin-top: 8px; animation: cel-up .6s ease-out .5s both; }
 .cel-sub { font-size: clamp(1rem, 2.4vw, 1.3rem); color: var(--fg-85); margin: 18px auto 0; max-width: 36rem; animation: cel-up .6s ease-out .9s both; }
 .cel-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; margin-top: 26px; animation: cel-up .6s ease-out 1.2s both; }
-.cel-box .oc-badge { margin-bottom: 18px; }
 @keyframes cel-bg { 0% { background: #ff815e; } 35% { background: #ff815e; } 100% { background: rgba(17,17,17,.97); } }
 @keyframes cel-pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes cel-up { 0% { transform: translateY(18px); opacity: 0; } 100% { transform: none; opacity: 1; } }

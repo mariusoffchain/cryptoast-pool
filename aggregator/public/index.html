@@ -187,7 +187,7 @@ function renderHome(d) {
   const fb = ((d.pool || {}).blocksFound || []).find(x => x.inLive);
   set('bloc', fb ? `<div class="found-card"><div><h2>Un bloc a été trouvé.</h2><p>La pool a miné le bloc ${Number(fb.height).toLocaleString('fr-FR')} le ${fmtDateTime(fb.time)}, heure de Paris. ${blockSentence(fb)}</p></div>
     <div class="acts"><a class="oc-cta" href="/verifier">Voir ma part</a><a class="oc-cta" href="https://mempool.space/block/${Number(fb.height)}" rel="noopener">Voir le bloc</a><button class="oc-cta" type="button" id="replay">Revoir l’annonce</button></div></div>` : '');
-  if (fb) $('replay').addEventListener('click', () => celebrateBlock(fb, false));
+  if (fb) $('replay').addEventListener('click', () => celebrateBlock(fb));
   tick();
 }
 function tick() {
