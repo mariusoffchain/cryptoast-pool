@@ -14,6 +14,8 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 ReadOnlyPaths=/srv/cryptoast/exports
+# charts and counters survive a restart of the aggregator: /var/lib/cryptoast/aggregator-state.json
+StateDirectory=cryptoast
 PrivateTmp=true
 
 [Install]

@@ -106,6 +106,8 @@ systemctl daemon-reload
 systemctl enable -q haproxy
 haproxy_apply
 
+# JSON, CSS and JS are compressed (nginx only compresses HTML by default)
+echo "gzip_types application/json text/css text/javascript image/svg+xml; gzip_min_length 512;" > /etc/nginx/conf.d/cryptoast-gzip.conf
 echo "== aggregator"
 install -d /opt/cryptoast/aggregator
 cp -r "$HERE/../../aggregator/." /opt/cryptoast/aggregator/

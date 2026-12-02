@@ -3,13 +3,14 @@
  * Cryptoast live aggregator.
  *
  * Runs on the VPS, polls the pool on the Umbrel through the WireGuard tunnel
- * every AGGREGATOR_POLL_SECONDS, computes everything the public page and the
- * dashboard need, and serves it as /data.json plus the static files in public/.
+ * every AGGREGATOR_POLL_SECONDS, computes everything the public pages need,
+ * and serves it as JSON plus the static files in public/.
  * The public never talks to the Umbrel directly. No npm dependencies.
  *
  * Env (see deploy/vps/vps.env.example): POOL_UPSTREAM, POOL_API_PORT,
  * AGGREGATOR_PORT, AGGREGATOR_POLL_SECONDS, POOL_DOMAIN, POOL_SV1_PORT,
- * POOL_SV2_PORT, LIVE_START, LIVE_END, EXPORTS_DIR (optional).
+ * POOL_SV2_PORT, LIVE_START, LIVE_END, EXPORTS_DIR, STATE_DIR,
+ * TWITCH_CHANNEL, X_LIVE_URL (all optional).
  */
 const http = require('node:http');
 const fs = require('node:fs');
@@ -27,6 +28,10 @@ const SV2_PUBLIC = env('SV2_PUBLIC', 'false') === 'true'; // SV2 port open on th
 const LIVE_START = Date.parse(env('LIVE_START', '2026-12-05T09:00:00Z'));
 const LIVE_END = Date.parse(env('LIVE_END', '2026-12-06T09:00:00Z'));
 const EXPORTS_DIR = env('EXPORTS_DIR', '/srv/cryptoast/exports');
+const STATE_FILE = path.join(env('STATE_DIR', '/var/lib/cryptoast'), 'aggregator-state.json');
+const TWITCH_CHANNEL = env('TWITCH_CHANNEL', '').replace(/[^a-zA-Z0-9_]/g, '');
+const X_LIVE_URL = /^https:\/\/(x|twitter)\.com\//.test(env('X_LIVE_URL', '')) ? env('X_LIVE_URL', '') : '';
+const PLAYER_LEAD_MS = 30 * 60_000; // the video player is shown from 30 min before the live to 30 min after
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TWO32 = 4294967296;
 
@@ -38,7 +43,7 @@ function truncate(address) {
 }
 
 function clean(text, max = 40) {
-    return String(text || '').replace(/[^\x20-\x7e -ɏ]/g, '').slice(0, max);
+    return String(text || '').replace(/[^\x20-\x7e\u00a0-\u024f\u2019\u2026]/g, '').slice(0, max);
 }
 
 // Lido keeps the first token of the miner user agent; a bare version number is not a device name.
@@ -64,13 +69,56 @@ function fmtProbability(p) {
     return Math.min(1, p);
 }
 
+// The pool writes its events for the operator. Outside the window an empty ledger is expected, not an error.
+function publicEvent(e) {
+    const idle = e.kind === 'rewardMode' && /outside window, no shares/.test(e.message || '');
+    const message = clean(e.message, 200).replace('REPLI (outside window, no shares)', 'compteur à l’arrêt hors du live');
+    return { time: e.time, kind: e.kind, level: idle ? 'info' : e.level, message };
+}
+
+function phaseAt(now) {
+    return now < LIVE_START ? 'before' : now > LIVE_END ? 'after' : 'live';
+}
+
 // ---------------------------------------------------------------- state
 
 const sources = {}; // name -> { data, at, error }
-const history = []; // 1 point per minute: { t, hashRate, miners, weight, bestShare }
+let history = []; // 1 point per minute: { t, hashRate, miners, weight, bestShare, participants, pCum }
 let lastHistoryMinute = 0;
+let ledgerLog = []; // 1 entry per 5 min while shares are counted: { t, sha, participants, weight }
+let baseline = null; // share counters of the pool when the window opened: { windowStart, accepted, rejected }
+let liveBest = null; // best share seen inside the window: { windowStart, value, at, address, device }
+const sessionBest = new Map(); // sessionId -> best difficulty already known for that session
 let data = null;
+let dataJson = JSON.stringify({ upstream: { ok: false }, time: new Date().toISOString() });
+let outputsJson = JSON.stringify({ outputs: [], top: [] });
 let lastGoodAt = 0;
+
+function loadState() {
+    try {
+        const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+        const cut = Date.now() - 48 * 3600_000;
+        if (Array.isArray(s.history)) history = s.history.filter(p => p && p.t > cut);
+        if (Array.isArray(s.ledgerLog)) ledgerLog = s.ledgerLog.filter(e => e && e.t >= LIVE_START - 3600_000);
+        if (s.baseline && s.baseline.windowStart === LIVE_START) baseline = s.baseline;
+        if (s.liveBest && s.liveBest.windowStart === LIVE_START) liveBest = s.liveBest;
+        console.log(`state restored: ${history.length} history points, ${ledgerLog.length} ledger entries`);
+    } catch (e) {
+        if (e.code !== 'ENOENT') console.error('state not restored:', e.message);
+    }
+}
+
+let stateWarned = false;
+function saveState() {
+    const body = JSON.stringify({ savedAt: new Date().toISOString(), history, ledgerLog, baseline, liveBest });
+    fs.writeFile(STATE_FILE + '.tmp', body, err => {
+        if (err) {
+            if (!stateWarned) { stateWarned = true; console.error(`state not saved (${err.message}): charts restart empty after a restart`); }
+            return;
+        }
+        fs.rename(STATE_FILE + '.tmp', STATE_FILE, () => {});
+    });
+}
 
 async function pull(name, pathname) {
     try {
@@ -85,7 +133,7 @@ async function pull(name, pathname) {
 async function poll() {
     await Promise.all([
         pull('reward', '/api/reward'),
-        pull('top', '/api/reward/top?limit=25'),
+        pull('top', '/api/reward/top?limit=500'),
         pull('health', '/api/reward/health'),
         pull('events', '/api/reward/events?limit=60'),
         pull('pool', '/api/pool'),
@@ -95,6 +143,31 @@ async function poll() {
         pull('client', '/api/client'),
     ]);
     data = build();
+    dataJson = JSON.stringify(data);
+}
+
+/**
+ * Best share of the live. The pool only keeps an all-time best, which includes the
+ * rehearsals, so the aggregator watches each session: a best difficulty that rises
+ * while the window is open happened inside the window.
+ */
+function trackLiveBest(workers, now) {
+    const inWindow = now >= LIVE_START && now <= LIVE_END;
+    const seen = new Set();
+    for (const w of workers) {
+        const id = w.sessionId;
+        const best = Number(w.bestDifficulty) || 0;
+        if (!id) continue;
+        seen.add(id);
+        const known = sessionBest.get(id);
+        const startedInWindow = Date.parse(w.startTime) >= LIVE_START;
+        const isNewRecord = known === undefined ? startedInWindow : best > known;
+        sessionBest.set(id, Math.max(best, known || 0));
+        if (inWindow && isNewRecord && best > ((liveBest && liveBest.value) || 0)) {
+            liveBest = { windowStart: LIVE_START, value: best, at: now, address: truncate(w.address), device: deviceLabel(w.userAgent) };
+        }
+    }
+    for (const id of sessionBest.keys()) if (!seen.has(id)) sessionBest.delete(id);
 }
 
 function build() {
@@ -104,6 +177,7 @@ function build() {
     const errors = Object.fromEntries(Object.entries(sources).filter(([, v]) => v.error).map(([k, v]) => [k, v.error]));
     const upstreamOk = !!(sources.health && !sources.health.error);
     if (upstreamOk) lastGoodAt = now;
+    const phase = phaseAt(now);
 
     // --- miners
     const workers = Array.isArray(client?.workers) ? client.workers : [];
@@ -113,37 +187,62 @@ function build() {
     const devices = (info?.userAgents || []).map(u => ({ device: deviceLabel(u.userAgent), count: Number(u.count) || 0, hashRate: Number(u.totalHashRate) || 0, bestDifficulty: Number(u.bestDifficulty) || 0 }))
         .sort((a, b) => b.hashRate - a.hashRate).slice(0, 12);
     const addresses = new Set(workers.map(w => w.address).filter(Boolean));
+    if (!sources.client?.error) trackLiveBest(workers, now);
 
     // --- network, difficulty, chances
     const difficulty = Number(network?.difficulty) || null;
     const height = network?.height ?? pool?.blockHeight ?? null;
-    const bestShare = Number(info?.bestDifficulty) || 0;
     const totalWeight = Number(reward?.totalWeight) || 0;
     const remainingMs = Math.max(0, LIVE_END - now);
-    const phase = now < LIVE_START ? 'before' : now > LIVE_END ? 'after' : 'live';
     const expectedBlockSeconds = difficulty && hashRate > 0 ? (difficulty * TWO32) / hashRate : null;
     const pRemaining = difficulty && hashRate > 0 ? fmtProbability(1 - Math.exp(-(hashRate * (remainingMs / 1000)) / (difficulty * TWO32))) : 0;
     const pCumulative = difficulty ? fmtProbability(1 - Math.exp(-totalWeight / difficulty)) : 0;
     const pFull24h = difficulty && hashRate > 0 ? fmtProbability(1 - Math.exp(-(hashRate * 86400) / (difficulty * TWO32))) : 0;
+    // before the live there is no live record yet: show the best share of the pool since it started (rehearsals)
+    const bestShare = phase === 'before' ? (Number(info?.bestDifficulty) || 0) : ((liveBest && liveBest.value) || 0);
 
     // --- best shares ranking (no worker names, truncated addresses)
     const bestWorkers = workers
-        .map(w => ({ address: truncate(w.address), bestDifficulty: Number(w.bestDifficulty) || 0, protocol: w.protocol === 'sv2' ? 'sv2' : 'sv1', hashRate: Number(w.hashRate) || 0 }))
+        .map(w => ({ address: truncate(w.address), bestDifficulty: Number(w.bestDifficulty) || 0, protocol: w.protocol === 'sv2' ? 'sv2' : 'sv1', hashRate: Number(w.hashRate) || 0, device: deviceLabel(w.userAgent) }))
         .filter(w => w.bestDifficulty > 0)
         .sort((a, b) => b.bestDifficulty - a.bestDifficulty)
         .slice(0, 10);
 
-    // --- history (1 point per minute)
+    // --- shares counted by the pool: since the window opened once it has, since the pool started before
+    let accepted = info?.sharesAccepted ?? null, rejected = info?.sharesRejected ?? null, sharesScope = 'pool';
+    if (phase !== 'before' && accepted != null) {
+        if (!baseline || baseline.windowStart !== LIVE_START || accepted < baseline.accepted) baseline = { windowStart: LIVE_START, accepted, rejected: rejected || 0, at: now };
+        accepted -= baseline.accepted; rejected = Math.max(0, (rejected || 0) - baseline.rejected); sharesScope = 'live';
+    }
+
+    // --- history (1 point per minute) and ledger fingerprints (1 per 5 min while shares are counted)
     const minute = Math.floor(now / 60000);
     if (upstreamOk && minute !== lastHistoryMinute) {
         lastHistoryMinute = minute;
-        history.push({ t: minute * 60000, hashRate, miners: (liveV1 || 0) + (liveV2 || 0), weight: totalWeight, bestShare });
+        history.push({ t: minute * 60000, hashRate, miners: (liveV1 || 0) + (liveV2 || 0), weight: totalWeight, bestShare, participants: reward?.participants ?? 0, pCum: pCumulative });
         if (history.length > 2880) history.splice(0, history.length - 2880);
+        const slot = Math.floor(now / 300_000) * 300_000;
+        if (reward?.ledgerSha256 && totalWeight > 0 && (!ledgerLog.length || ledgerLog[ledgerLog.length - 1].t < slot)) {
+            ledgerLog.push({ t: slot, sha: reward.ledgerSha256, participants: reward.participants, weight: totalWeight });
+            if (ledgerLog.length > 400) ledgerLog.splice(0, ledgerLog.length - 400);
+        }
+        saveState();
     }
 
     // --- blocks found by the pool (ever)
     const blocksFound = (Array.isArray(pool?.blocksFound) ? pool.blocksFound : []).slice(-10).reverse()
         .map(b => ({ height: b.height, address: truncate(b.minerAddress) }));
+
+    // --- block being mined: subsidy from the height, fees are the rest of the coinbase value
+    const templateHeight = health?.template?.height ?? null;
+    const coinbaseValue = reward?.coinbaseValue ?? health?.template?.coinbaseValue ?? null;
+    const subsidy = templateHeight != null ? Math.floor(50e8 / 2 ** Math.floor(templateHeight / 210000)) : null;
+
+    // --- outputs of the coinbase if the block fell now (the full list goes to /outputs.json)
+    const fallbackShort = truncate(reward?.fallbackAddress);
+    const outputs = (reward?.outputs || []).slice(0, 300).map(o => ({ address: o.address, value: o.value, sharePercent: o.sharePercent, fallback: o.address === fallbackShort || o.address === reward?.fallbackAddress }));
+    const top = (S('top') || []).slice(0, 25).map(t => ({ address: t.address, weight: t.weight, sharePercent: t.sharePercent }));
+    outputsJson = JSON.stringify({ time: new Date(now).toISOString(), computedAt: reward?.computedAt || null, mode: reward?.mode || null, coinbaseValue, outputs, top });
 
     return {
         time: new Date(now).toISOString(),
@@ -153,6 +252,8 @@ function build() {
             start: new Date(LIVE_START).toISOString(), end: new Date(LIVE_END).toISOString(), phase,
             elapsedSeconds: Math.max(0, Math.min(now, LIVE_END) - LIVE_START) / 1000 | 0,
             remainingSeconds: remainingMs / 1000 | 0,
+            twitchChannel: TWITCH_CHANNEL || null, xUrl: X_LIVE_URL || null,
+            playerOn: !!TWITCH_CHANNEL && now >= LIVE_START - PLAYER_LEAD_MS && now <= LIVE_END + PLAYER_LEAD_MS,
         },
         connect: {
             host: DOMAIN, sv1: `stratum+tcp://${DOMAIN}:${SV1_PORT}`, sv1Port: SV1_PORT,
@@ -173,8 +274,9 @@ function build() {
             inWindow: reward.inWindow, coinbaseValue: reward.coinbaseValue, totalWeight,
             participants: reward.participants, paidParticipants: reward.paidParticipants, excludedCount: reward.excludedCount,
             computedAt: reward.computedAt, ledgerSha256: reward.ledgerSha256,
-            outputs: (reward.outputs || []).slice(0, 300).map(o => ({ address: o.address, value: o.value, sharePercent: o.sharePercent })),
-            top: (S('top') || []).map(t => ({ address: t.address, weight: t.weight, sharePercent: t.sharePercent })),
+            outputsCount: outputs.length, outputs: outputs.slice(0, 12), top: top.slice(0, 10),
+            fallbackValue: outputs.filter(o => o.fallback).reduce((a, o) => a + o.value, 0),
+            ledgerLog: ledgerLog.slice(-8).reverse().map(e => ({ time: new Date(e.t).toISOString(), sha: e.sha, participants: e.participants, weight: e.weight })),
         } : null,
         miners: {
             liveV1, liveV2, live: (liveV1 || 0) + (liveV2 || 0), workers: workers.length, addresses: addresses.size,
@@ -183,23 +285,44 @@ function build() {
         network: {
             height, difficulty, networkHashRate: Number(network?.networkhashps) || null,
             headers: network?.headers ?? null, ibd: network?.initialblockdownload ?? null,
+            mempoolTx: network?.pooledtx ?? null,
             retarget: network?.difficultyAdjustment ? { progressPercent: network.difficultyAdjustment.progressPercent, remainingBlocks: network.difficultyAdjustment.remainingBlocks, difficultyChange: network.difficultyAdjustment.difficultyChange } : null,
+        },
+        template: {
+            height: templateHeight, ageSeconds: health?.template?.ageSeconds ?? null, refreshedAt: health?.template?.refreshedAt || null,
+            coinbaseValue, subsidy, fees: coinbaseValue != null && subsidy != null ? Math.max(0, coinbaseValue - subsidy) : null,
         },
         chances: {
             expectedBlockSeconds, pRemainingWindow: pRemaining, pCumulativeSinceStart: pCumulative, pFull24h,
-            bestShare, bestShareRatio: difficulty ? bestShare / difficulty : null, bestSharePercentOfBlock: difficulty ? (bestShare / difficulty) * 100 : null,
+            expectedBlocks: difficulty ? totalWeight / difficulty : null,
+            bestShare, bestShareScope: phase === 'before' ? 'pool' : 'live',
+            bestShareAt: phase !== 'before' && liveBest ? new Date(liveBest.at).toISOString() : null,
+            bestShareAddress: phase !== 'before' && liveBest ? liveBest.address : null,
+            bestShareDevice: phase !== 'before' && liveBest ? liveBest.device : null,
+            bestShareRatio: difficulty ? bestShare / difficulty : null, bestSharePercentOfBlock: difficulty ? (bestShare / difficulty) * 100 : null,
         },
         pool: {
             overall: health?.overall || (upstreamOk ? 'unknown' : 'down'),
             checks: health?.checks || null, uptimeSeconds: health?.uptimeSeconds ?? null,
-            template: health?.template || null, node: health?.node || null, system: health?.system || null,
+            node: health?.node || null, system: health?.system || null,
             exportsAgeSeconds: health?.exports?.currentAgeSeconds ?? null,
-            sharesAccepted: info?.sharesAccepted ?? null, sharesRejected: info?.sharesRejected ?? null,
+            sharesAccepted: accepted, sharesRejected: rejected, sharesScope,
             blocksFound,
         },
-        events: (S('events') || []).slice(0, 60).map(e => ({ time: e.time, kind: e.kind, level: e.level, message: clean(e.message, 200) })),
-        history: history.slice(-360),
+        events: (S('events') || []).slice(0, 60).map(publicEvent),
+        history: history.slice(-60),
     };
+}
+
+/** Chart data: the last 24 h before the live, the window itself once it has opened. At most 300 points. */
+function chartHistory() {
+    const now = Date.now();
+    const from = now < LIVE_START ? now - 24 * 3600_000 : LIVE_START - PLAYER_LEAD_MS;
+    const to = now < LIVE_START ? now : LIVE_END + PLAYER_LEAD_MS;
+    const points = history.filter(p => p.t >= from && p.t <= to);
+    const step = Math.max(1, Math.ceil(points.length / 300));
+    const sampled = points.filter((_, i) => i % step === 0 || i === points.length - 1);
+    return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), stepMinutes: step, points: sampled };
 }
 
 // ---------------------------------------------------------------- http
@@ -222,38 +345,67 @@ function serveStatic(res, file) {
     });
 }
 
+/** Everything the "Mon adresse" page shows for one address. Worker names never leave the pool. */
+async function addressStatus(addr) {
+    const [json, live] = await Promise.all([
+        getJson('/api/reward/address/' + encodeURIComponent(addr)),
+        getJson('/api/client/' + encodeURIComponent(addr)).catch(() => null),
+    ]);
+    const counted = json.workers || [];
+    const sessions = Array.isArray(live?.workers) ? live.workers : [];
+    // rank among the addresses of the ledger; the pool sends the 500 largest
+    const top = sources.top?.data || [];
+    const reward = sources.reward?.data || null;
+    const above = json.weight > 0 ? top.filter(t => t.weight > json.weight).length : null;
+    const difficulty = Number(sources.network?.data?.difficulty) || null;
+    const bestDifficulty = Number(live?.bestDifficulty) || 0;
+    const now = Date.now();
+    return {
+        address: json.address, known: json.known, weight: json.weight, sharePercent: json.sharePercent,
+        shareExact: reward?.totalWeight > 0 ? json.weight / reward.totalWeight : 0,
+        projectedValue: json.projectedValue, excludedReason: json.excludedReason, owed: json.owed,
+        coinbaseValue: reward?.coinbaseValue ?? null, minOutputSats: reward?.minOutput ?? null,
+        rank: above == null ? null : above + 1, rankCapped: above != null && above >= top.length && top.length >= 500,
+        participants: reward?.participants ?? null,
+        workers: counted.length,
+        sharesCounted: counted.reduce((a, w) => a + (Number(w.count) || 0), 0),
+        protocols: [...new Set(counted.map(w => w.protocol))],
+        firstSeen: counted.map(w => w.firstSeen).sort()[0] || null,
+        lastSeen: counted.map(w => w.lastSeen).sort().pop() || null,
+        connected: {
+            workers: sessions.length,
+            hashRate: sessions.reduce((a, w) => a + (Number(w.hashRate) || 0), 0),
+            since: sessions.map(w => w.startTime).filter(Boolean).sort()[0] || null,
+            lastSeen: sessions.map(w => w.lastSeen).filter(Boolean).sort().pop() || null,
+        },
+        bestDifficulty, bestRatio: difficulty && bestDifficulty ? bestDifficulty / difficulty : null,
+        phase: phaseAt(now), liveStart: new Date(LIVE_START).toISOString(), liveEnd: new Date(LIVE_END).toISOString(),
+        time: new Date(now).toISOString(),
+    };
+}
+
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed', 'text/plain');
 
-    if (p === '/data.json') return send(res, 200, JSON.stringify(data || { upstream: { ok: false }, time: new Date().toISOString() }));
-    if (p === '/history.json') return send(res, 200, JSON.stringify(history));
+    if (p === '/data.json') return send(res, 200, dataJson);
+    if (p === '/outputs.json') return send(res, 200, outputsJson);
+    if (p === '/history.json') return send(res, 200, JSON.stringify(chartHistory()));
     if (p === '/healthz') return send(res, data && data.upstream.ok ? 200 : 503, JSON.stringify({ ok: !!(data && data.upstream.ok), ageSeconds: data?.ageSeconds ?? null }));
 
     if (p.startsWith('/address/')) {
         const addr = decodeURIComponent(p.slice(9)).trim();
         if (!/^[a-zA-Z0-9]{20,90}$/.test(addr)) return send(res, 400, JSON.stringify({ error: 'adresse mal formée' }));
         const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-        const last = ipLast.get(ip) || 0;
-        if (Date.now() - last < 1000) return send(res, 429, JSON.stringify({ error: 'trop de requêtes, réessayez dans 1 s' }));
-        ipLast.set(ip, Date.now());
         const key = addr.toLowerCase();
         const cached = addressCache.get(key);
         if (cached && Date.now() - cached.at < 10_000) return send(res, cached.status, cached.body);
+        const last = ipLast.get(ip) || 0;
+        if (Date.now() - last < 1000) return send(res, 429, JSON.stringify({ error: 'trop de requêtes, réessayez dans 1 s' }));
+        ipLast.set(ip, Date.now());
         try {
-            const json = await getJson('/api/reward/address/' + encodeURIComponent(addr));
-            // never leak worker names: keep counts and totals only
-            const out = {
-                address: json.address, known: json.known, weight: json.weight, sharePercent: json.sharePercent,
-                projectedValue: json.projectedValue, excludedReason: json.excludedReason, owed: json.owed,
-                workers: (json.workers || []).length,
-                protocols: [...new Set((json.workers || []).map(w => w.protocol))],
-                lastSeen: (json.workers || []).map(w => w.lastSeen).sort().pop() || null,
-                phase: Date.now() < LIVE_START ? 'before' : Date.now() > LIVE_END ? 'after' : 'live',
-                liveStart: new Date(LIVE_START).toISOString(),
-            };
-            const body = JSON.stringify(out);
+            const body = JSON.stringify(await addressStatus(addr));
             addressCache.set(key, { at: Date.now(), body, status: 200 });
             return send(res, 200, body);
         } catch (e) {
@@ -268,15 +420,21 @@ const server = http.createServer(async (req, res) => {
         return fs.readFile(path.join(EXPORTS_DIR, 'public', name), (err, buf) => err ? send(res, 404, 'not found', 'text/plain') : send(res, 200, buf, MIME[path.extname(name)] || 'application/octet-stream'));
     }
 
-    if (p === '/' || p === '/index.html') return serveStatic(res, 'index.html');
-    if (p === '/dashboard' || p === '/obs') return serveStatic(res, 'dashboard.html');
+    if (p === '/' || p === '/index.html' || p === '/live') return serveStatic(res, 'index.html');
+    if (p === '/rejoindre' || p === '/join') return serveStatic(res, 'rejoindre.html');
+    if (p === '/dashboard') return serveStatic(res, 'dashboard.html');
     if (p === '/verifier' || p === '/verify') return serveStatic(res, 'verifier.html');
     return serveStatic(res, p.slice(1));
 });
 
-// periodic cleanup of the per-IP map
-setInterval(() => { const cut = Date.now() - 60_000; for (const [ip, t] of ipLast) if (t < cut) ipLast.delete(ip); }, 60_000).unref();
+// periodic cleanup of the per-IP map and of the address cache
+setInterval(() => {
+    const cut = Date.now() - 60_000;
+    for (const [ip, t] of ipLast) if (t < cut) ipLast.delete(ip);
+    for (const [k, v] of addressCache) if (v.at < cut) addressCache.delete(k);
+}, 60_000).unref();
 
+loadState();
 poll().finally(() => {
     setInterval(() => void poll(), POLL_MS);
     server.listen(PORT, '127.0.0.1', () => console.log(`aggregator listening on 127.0.0.1:${PORT}, upstream ${UPSTREAM}, poll ${POLL_MS / 1000} s`));

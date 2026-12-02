@@ -6,6 +6,8 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 cp -r "$HERE/../../aggregator/." /opt/cryptoast/aggregator/
 chown -R cryptoast:cryptoast /opt/cryptoast
+cp "$HERE/cryptoast-aggregator.service" /etc/systemd/system/
+systemctl daemon-reload
 systemctl restart cryptoast-aggregator
 sleep 2
 systemctl is-active cryptoast-aggregator

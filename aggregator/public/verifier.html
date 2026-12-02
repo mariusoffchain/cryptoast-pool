@@ -3,50 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mon adresse — Live Cryptoast 24 h</title>
+<title>Mon adresse · Pool du live Cryptoast 24 h</title>
+<meta name="description" content="Vérifiez que la pool du live Cryptoast 24 h voit votre mineur : part, rang, travail compté et montant reçu si le bloc tombait maintenant.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<div class="wrap" style="max-width:760px">
+<div class="wrap" style="max-width:860px">
   <header class="oc-topbar">
     <a class="oc-brand" href="/">Pool du live <span>24 h</span></a>
-    <nav class="oc-nav"><a href="/">Rejoindre</a><a href="/dashboard">Dashboard</a><a href="/verifier" class="on">Mon adresse</a></nav>
+    <nav class="oc-nav"><a href="/">Le live</a><a href="/rejoindre">Rejoindre</a><a href="/dashboard">Dashboard</a><a href="/verifier" class="on">Mon adresse</a></nav>
   </header>
-  <section style="padding-top:40px">
+  <section style="padding-top:34px">
     <span class="oc-label orange">Live Cryptoast · 24 h</span>
     <h1 style="margin-top:12px">Mon adresse est-elle vue ?</h1>
-    <p class="oc-lede">Entrez l’adresse bitcoin utilisée comme identifiant de votre mineur. Elle apparaît dès la première share acceptée, avec 10 s de délai.</p>
+    <p class="oc-lede">Entrez l’adresse bitcoin utilisée comme identifiant de votre mineur. La page affiche ce que la pool a compté pour elle et se met à jour toute seule.</p>
     <div class="oc-field" style="margin-top:24px">
       <div class="grow"><input class="oc-input mono" type="text" id="addr" placeholder="bc1q… ou 1… ou 3…" autocomplete="off" spellcheck="false" aria-label="Adresse bitcoin"></div>
       <button class="oc-cta orange" id="check">Vérifier</button>
     </div>
-    <div id="addr-result" style="margin-top:20px"></div>
+    <p class="muted small" style="margin:14px 0 0">Pas encore de mineur branché ? Voir un exemple :
+      <button class="oc-cta sm ex" data-example="bloc">une part dans le bloc</button>
+      <button class="oc-cta sm ex" data-example="petite">une part trop petite</button>
+      <button class="oc-cta sm ex" data-example="avant">un mineur branché avant le live</button>
+    </p>
+    <div id="addr-result" style="margin-top:22px"></div>
   </section>
-  <footer class="oc-footer"><div>Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.</div><div class="links"><a href="/">Rejoindre la pool</a><a href="/dashboard">Dashboard</a></div></footer>
+  <section class="oc-section">
+    <div class="oc-section-head"><span class="oc-label">Lire le résultat</span></div>
+    <ul class="oc-list">
+      <li><b>Votre part</b> est votre travail compté divisé par celui de toute la pool. Elle bouge sans cesse, parce que les autres mineurs travaillent aussi.</li>
+      <li><b>Dans le bloc</b> veut dire que votre adresse a sa propre sortie dans la transaction coinbase. Si le bloc tombe, le réseau Bitcoin vous paie, dépensable après 100 confirmations.</li>
+      <li><b>Sous la part minimale</b> : votre part est regroupée avec les autres petites parts et versée à <a href="https://opensats.org/" rel="noopener">OpenSats</a>. Elle entre dans le bloc dès qu’elle dépasse le seuil.</li>
+      <li><b>Hors des sorties du bloc</b> : le bloc est plein d’adresses. Votre part est payée à la main après le live, à cette même adresse.</li>
+      <li>Seules les shares reçues pendant les 24 h du live comptent. Le nom de vos machines n’est jamais affiché.</li>
+    </ul>
+  </section>
+  <footer class="oc-footer"><div>Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.</div><div class="links"><a href="/">Le live</a><a href="/rejoindre">Rejoindre</a><a href="/dashboard">Dashboard</a></div></footer>
 </div>
 <script src="/common.js"></script>
 <script>
-async function check() {
-  const a = $('addr').value.trim(); const out = $('addr-result'); if (!a) return;
-  out.innerHTML = '<p class="muted">vérification…</p>';
-  try {
-    const res = await fetch('/address/' + encodeURIComponent(a)); const j = await res.json();
-    if (!res.ok) { out.innerHTML = `<div class="oc-note bad">${esc(j.error || 'erreur')}</div>`; return; }
-    if (!j.known) { out.innerHTML = notSeenHtml(j); return; }
-    out.innerHTML = `<div class="oc-note orange"><span class="oc-label orange">Vue par la pool</span><p style="margin:8px 0 12px"><code>${esc(j.address)}</code></p>
-      <div class="oc-grid c3" style="gap:14px">
-        <div class="oc-stat"><span class="oc-label">Part</span><div class="n sm">${j.sharePercent} %</div><div class="sub">de la pool</div></div>
-        <div class="oc-stat"><span class="oc-label">Travail</span><div class="n sm">${fmtCompact(j.weight)}</div><div class="sub">difficulté cumulée</div></div>
-        <div class="oc-stat"><span class="oc-label">Si le bloc tombait</span><div class="n sm">${fmtSats(j.projectedValue)}</div><div class="sub">${j.excludedReason ? (j.excludedReason === 'below-min-output' ? 'sous la part minimale, versé à OpenSats (' + fmtSats(j.owed) + ')' : j.excludedReason === 'over-max-outputs' ? 'hors des sorties du bloc, payé à la main (' + fmtSats(j.owed) + ')' : esc(j.excludedReason)) : 'dans la coinbase'}</div></div>
-      </div>
-      <p class="muted" style="margin:12px 0 0">${j.workers} machine(s)${j.protocols && j.protocols.length ? ' en ' + j.protocols.join(', ').toUpperCase() : ''}, dernière share ${j.lastSeen ? fmtDateTime(j.lastSeen) : '–'}</p></div>`;
-  } catch { out.innerHTML = '<div class="oc-note bad">impossible de joindre le serveur</div>'; }
-}
-$('check').addEventListener('click', check); $('addr').addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
-const qa = new URLSearchParams(location.search).get('address'); if (qa) { $('addr').value = qa; check(); }
+setupAddressCheck('addr', 'check', 'addr-result', 'button.ex');
 </script>
 </body>
 </html>

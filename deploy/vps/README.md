@@ -73,3 +73,28 @@ ssh root@<ip> bash /root/cryptoast-pool/deploy/vps/update-aggregator.sh
 `install.sh` now reloads HAProxy and updates WireGuard in place when they already
 run (checked on 2026-12-02: a connected miner kept its session through a re-run).
 Test of the TLS port: `node tools/sim-miner.js --host <domain> --port 3443 --tls --address <addr> --diff 0.0005 --duration 25`.
+
+## Public site (2026-12-02)
+
+The aggregator serves 4 pages and the JSON they read. Nothing else is public.
+
+| Path | What it shows |
+| --- | --- |
+| `/` | home page: Twitch player (loaded from 30 min before the live to 30 min after, when `TWITCH_CHANNEL` is set), countdown, chances, main figures |
+| `/rejoindre` | settings to copy into a miner, the rule, the calculator |
+| `/dashboard` | charts, every coinbase output, ledger fingerprints, block template, state of the node |
+| `/verifier` | one address: share, rank, amount, live sessions; `?exemple=bloc`, `petite` or `avant` shows made-up figures |
+| `/data.json` | figures refreshed at each poll (10 s) |
+| `/outputs.json` | every coinbase output if the block fell now, truncated addresses |
+| `/history.json` | chart points: last 24 h before the live, the window once it is open, at most 300 points |
+| `/address/<address>` | what `/verifier` shows, cached 10 s per address |
+
+The charts, the share counters taken when the window opens, the best share of the
+live and the ledger fingerprints are kept in `/var/lib/cryptoast/aggregator-state.json`
+(systemd `StateDirectory`), so `update-aggregator.sh` can be run during the live
+without emptying the charts. If the file cannot be written the aggregator still
+runs, the charts just restart empty.
+
+The best share of the live is tracked by the aggregator, session by session, because
+the pool only keeps an all-time best that includes the rehearsals. A session opened
+before the window only counts once its best difficulty rises during the window.

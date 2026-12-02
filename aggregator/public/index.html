@@ -3,12 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rejoindre la pool — Live Cryptoast 24 h</title>
-<meta name="description" content="Réglages pour brancher votre mineur sur la pool publique du live Cryptoast 24 h, règle de répartition de la récompense dans le bloc et vérification de votre adresse.">
+<title>Le live · Pool du live Cryptoast 24 h</title>
+<meta name="description" content="24 h de minage Bitcoin en direct avec la pool publique du live Cryptoast. Le direct, le temps restant, les chances de trouver un bloc et les chiffres de la pool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
+<style>
+  .live-head { padding: 30px 0 22px; max-width: 54rem; }
+  .live-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(290px, 1fr); gap: var(--gap); align-items: stretch; }
+  .player { position: relative; aspect-ratio: 16 / 9; background: var(--card); border-radius: var(--r); overflow: hidden; }
+  .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .poster { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: clamp(20px, 5vw, 56px); }
+  .poster .big { font-family: var(--hd); font-weight: 800; font-size: clamp(2.6rem, 8vw, 5.4rem); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  .poster .sub { color: var(--fg-85); font-size: 1.05rem; max-width: 34rem; }
+  .watch { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .side { display: flex; flex-direction: column; gap: 18px; }
+  .side .oc-card { flex: 1; }
+  .strip { margin-top: var(--gap); }
+  .doors a.oc-card { display: block; color: var(--fg); transition: background .15s; }
+  .doors a.oc-card:hover { background: #262626; text-decoration: none; }
+  .doors h3 { margin-bottom: 8px; }
+  .doors p { margin: 0; color: var(--fg-62); }
+  .doors .oc-more { display: inline-block; margin-top: 14px; }
+  @media (max-width: 900px) { .live-grid { grid-template-columns: 1fr; } .side { flex-direction: row; } }
+  @media (max-width: 640px) { .side { flex-direction: column; } .live-head { padding-top: 20px; } }
+</style>
 </head>
 <body>
 <div id="stale" class="stale">Données en retard : la pool ne répond plus, les chiffres affichés sont anciens</div>
@@ -17,7 +37,8 @@
   <header class="oc-topbar">
     <a class="oc-brand" href="/">Pool du live <span>24 h</span></a>
     <nav class="oc-nav">
-      <a href="/" class="on">Rejoindre</a>
+      <a href="/" class="on">Le live</a>
+      <a href="/rejoindre">Rejoindre</a>
       <a href="/dashboard">Dashboard</a>
       <a href="/verifier">Mon adresse</a>
       <span id="phase" class="oc-badge">…</span>
@@ -26,212 +47,160 @@
 
   <div id="testnet" class="oc-note test" style="display:none">Pool branchée sur un réseau de test (<span id="testnet-name"></span>) : les chiffres de difficulté, de chances et de récompense ne veulent rien dire tant que la pool n’est pas sur mainnet.</div>
 
-  <section class="oc-hero">
-    <div>
-      <span class="oc-label orange" id="hero-label">Live Cryptoast · 24 h</span>
-      <h1 style="margin-top:14px">Minons un bloc<br>ensemble.</h1>
-      <p class="oc-lede">Pendant 24 h, tous les mineurs branchés sur cette pool cherchent le même bloc Bitcoin. S’il tombe, la récompense est partagée au prorata du travail de chacun, directement dans le bloc, sans intermédiaire.</p>
-      <blockquote class="oc-quote"><span id="rule">…</span><cite class="oc-label muted">La règle, telle que codée dans la pool</cite></blockquote>
-    </div>
-    <aside class="oc-card fill">
-      <span class="oc-label">État du live</span>
-      <div class="oc-stat"><div class="n" id="countdown">–</div><div class="sub" id="countdown-sub">–</div></div>
-      <div class="oc-grid c2 keep2" style="margin-top:22px;gap:16px">
-        <div class="oc-stat"><span class="oc-label">Mineurs</span><div class="n sm" id="live-miners">–</div><div class="sub" id="live-miners-sub"></div></div>
-        <div class="oc-stat"><span class="oc-label">Hashrate</span><div class="n sm" id="live-hash">–</div><div class="sub">de la pool</div></div>
-        <div class="oc-stat"><span class="oc-label">Adresses</span><div class="n sm" id="live-addr">–</div><div class="sub">ont contribué</div></div>
-        <div class="oc-stat"><span class="oc-label">Chances</span><div class="n sm" id="live-pcum">–</div><div class="sub">cumulées depuis le début</div></div>
-      </div>
-      <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <span id="live-mode" class="oc-badge">…</span>
-        <span id="live-state" class="oc-badge">…</span>
-      </div>
-      <p style="margin:18px 0 0"><a class="oc-more" href="/dashboard">Dashboard complet →</a></p>
-    </aside>
-  </section>
+  <div class="live-head">
+    <span class="oc-label orange" id="hero-label">Live Cryptoast · 24 h</span>
+    <h1 style="margin-top:12px">24 h pour miner un bloc Bitcoin.</h1>
+    <p class="oc-lede">Pendant 24 h, en direct, tous les mineurs branchés sur cette pool cherchent le même bloc. S’il tombe, la récompense est partagée dans le bloc lui-même, au prorata du travail de chacun.</p>
+  </div>
 
-  <section class="oc-section" id="brancher">
-    <div class="oc-section-head"><span class="oc-label"><span class="n">01</span>Brancher votre mineur</span></div>
-    <div class="oc-grid c2">
-      <div>
-        <ul class="oc-rows">
-          <li id="row-sv2"><span class="k">Stratum V2, chiffré</span><span class="v" id="sv2">…</span><button class="oc-cta sm" data-copy="sv2">copier</button></li>
-          <li id="row-sv2key"><span class="k">Clé d’autorité V2</span><span class="v" id="sv2key">…</span><button class="oc-cta sm" data-copy="sv2key">copier</button></li>
-          <li id="row-tls"><span class="k">Stratum V1 chiffré (TLS)</span><span class="v" id="sv1tls">…</span><button class="oc-cta sm" data-copy="sv1tls">copier</button></li>
-          <li><span class="k">Stratum V1 simple</span><span class="v" id="sv1">…</span><button class="oc-cta sm" data-copy="sv1">copier</button></li>
-          <li><span class="k">Hôte</span><span class="v" id="host">…</span><button class="oc-cta sm" data-copy="host">copier</button></li>
-          <li><span class="k">Ports</span><span class="v" id="ports">3333</span><span></span></li>
-          <li><span class="k">Identifiant</span><span class="v" id="user">&lt;votre adresse bitcoin&gt;.&lt;nom de machine&gt;</span><span></span></li>
-          <li><span class="k">Mot de passe</span><span class="v">x</span><span></span></li>
-          <li><span class="k">Appareil lent</span><span class="v tx">Si votre appareil ne propose pas sa difficulté et n’envoie aucune share en 3 min, mettez <code>d=100</code> en mot de passe (la pool ajuste ensuite d’elle-même).</span><span></span></li>
-        </ul>
-        <p class="muted" style="margin-top:14px">Prenez la 1re ligne que votre appareil accepte. Le Stratum V1 simple fonctionne partout mais n’est pas chiffré : quelqu’un placé sur le trajet réseau pourrait détourner votre puissance de calcul, jamais vos bitcoins.</p>
-        <p class="muted" style="margin-top:14px">Le nom de machine est libre et n’est jamais affiché. Les shares de toutes vos machines s’additionnent sur l’adresse. La difficulté est ajustée automatiquement à chaque mineur.</p>
-      </div>
-      <div class="oc-card">
-        <span class="oc-label">Bitaxe (AxeOS)</span>
-        <ol class="oc-steps">
-          <li>Ouvrir l’interface du Bitaxe, onglet <b>Settings</b>.</li>
-          <li><b>Stratum URL</b> : <code id="host2">…</code>, <b>Port</b> : <code>3333</code>.</li>
-          <li><b>Stratum User</b> : <code>votreadresse.bitaxe1</code>, <b>Password</b> : <code>x</code>.</li>
-          <li><b>Save</b> puis <b>Restart</b>. Votre adresse apparaît sur cette page après 1 à 2 min.</li>
-          <li id="axe-tls">Liaison chiffrée : port <code id="tlsport2">3443</code> et option <b>TLS</b> activée, si votre firmware la propose.</li>
-          <li id="axe-sv2">En Stratum V2 (firmware 2.14 ou plus) : port <code id="sv2port2">4444</code> et la clé d’autorité ci-contre.</li>
-        </ol>
-        <p style="margin:16px 0 0"><b>NerdMiner, Lucky Miner, Avalon Nano et autres</b> : mêmes réglages. Si l’appareil demande une URL complète, copiez une des lignes ci-contre en entier, préfixe compris (<code>stratum+tcp://</code>, pas <code>https://</code>).</p>
-        <p style="margin:16px 0 0"><b>Braiins OS, Braiins Mini Miner</b> : collez la ligne Stratum V2 entière dans le champ de la pool, la clé est déjà dedans.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="oc-section" id="regle">
-    <div class="oc-section-head"><span class="oc-label"><span class="n">02</span>La règle de partage</span></div>
-    <div class="oc-grid c2">
-      <div>
-        <h2>1 % des shares, 1 % de la récompense.</h2>
-        <p>Pas de prime au trouveur, pas de commission. Le partage est écrit dans la transaction coinbase du bloc lui-même. Si le bloc tombe, vous êtes payé par le réseau Bitcoin, pas par nous. Il y a 3 exceptions, décrites ici : une part trop petite, un bloc déjà plein d’adresses, et le mode repli.</p>
-        <ul class="oc-list">
-          <li><b>Votre adresse</b> doit être une adresse dont vous détenez les clés, jamais une adresse d’exchange. Ne la changez pas pendant le live. Le paiement, s’il a lieu, est dépensable après 100 confirmations.</li>
-          <li><b>Part minimale</b> : <span id="minout">…</span>. En dessous, les parts sont regroupées et versées à <a href="https://opensats.org/" rel="noopener">OpenSats</a>, qui finance les contributeurs de Bitcoin et du logiciel libre. La transaction du don est publiée avec le registre.</li>
-          <li><b>Au plus <span id="maxout">…</span> adresses</b> dans le bloc. Au-delà, les plus petites parts sont payées à la main après le live, depuis l’adresse de repli, à l’adresse de minage inscrite au registre.</li>
-          <li><b>Aucune garantie</b>. C’est une loterie, vos chances sont calculées en direct ci-dessous.</li>
-        </ul>
-      </div>
-      <div class="oc-card">
-        <span class="oc-label">Adresse de repli</span>
-        <p>Contrôlée par Marius Farashi. Si la répartition automatique échoue pour une raison quelconque, 100 % de la récompense y arrive et la redistribution est faite à la main selon le même registre.</p>
-        <ul class="oc-rows"><li><span class="k">Adresse</span><span class="v" id="fallback">…</span><button class="oc-cta sm" data-copy="fallback">copier</button></li></ul>
-        <p class="muted" style="margin:14px 0 0">Le registre des shares (adresse, difficulté cumulée) est exporté toutes les 5 min avec son empreinte SHA-256, affichée en direct sur le <a href="/dashboard">dashboard</a>. Il est publié après le live, adresses tronquées.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="oc-section" id="chances">
-    <div class="oc-section-head"><span class="oc-label"><span class="n">03</span>Vos chances, honnêtement</span></div>
-    <div class="oc-grid c2" style="align-items:start">
-      <div class="oc-card">
-        <span class="oc-label">Calculez pour votre machine</span>
-        <div class="oc-field">
-          <div class="grow"><label class="oc-label muted" for="myhash" style="display:block;margin-bottom:4px">Votre hashrate</label><input class="oc-input num" type="number" id="myhash" value="1" min="0" step="0.1" inputmode="decimal"></div>
-          <div style="width:120px"><label class="oc-label muted" for="myunit" style="display:block;margin-bottom:4px">Unité</label><select class="oc-input" id="myunit"><option value="1e9">GH/s</option><option value="1e12" selected>TH/s</option><option value="1e15">PH/s</option></select></div>
-        </div>
-        <div class="oc-stat" style="margin-top:22px"><span class="oc-label">Seul, sur 24 h</span><div class="n" id="p-alone">–</div><div class="sub" id="p-alone-sub"></div></div>
-        <p class="muted" style="margin:18px 0 0">Probabilité = 1 − e<sup>−(hashrate × durée) / (difficulté × 2³²)</sup>. Un Bitaxe de 1 TH/s a environ <b id="p-1th">–</b> de chances sur 24 h.</p>
-      </div>
-      <div class="oc-grid c2">
-        <div class="oc-stat oc-card"><span class="oc-label">La pool, sur 24 h</span><div class="n" id="p-pool">–</div><div class="sub">au hashrate actuel</div></div>
-        <div class="oc-stat oc-card"><span class="oc-label">Cumulées</span><div class="n" id="p-cum">–</div><div class="sub">depuis le début du live</div></div>
-        <div class="oc-stat oc-card"><span class="oc-label">1 bloc tous les</span><div class="n" id="p-eta">–</div><div class="sub">en moyenne, pour la pool</div></div>
-        <div class="oc-stat oc-card"><span class="oc-label">Difficulté réseau</span><div class="n" id="difficulty">–</div><div class="sub" id="height-sub">–</div></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="oc-section" id="verifier">
-    <div class="oc-section-head"><span class="oc-label"><span class="n">04</span>Mon adresse est-elle vue ?</span></div>
-    <div class="oc-grid c2" style="align-items:start">
-      <div>
-        <p>Dès que votre mineur a envoyé une share acceptée, votre adresse apparaît ici, avec 10 s de délai. Entrez l’adresse utilisée comme identifiant.</p>
-        <div class="oc-field">
-          <div class="grow"><input class="oc-input mono" type="text" id="addr" placeholder="bc1q… ou 1… ou 3…" autocomplete="off" spellcheck="false" aria-label="Adresse bitcoin"></div>
-          <button class="oc-cta orange" id="check">Vérifier</button>
+  <section class="live-grid">
+    <div class="player" id="player">
+      <div class="poster" id="poster">
+        <span class="oc-label orange" id="poster-label">Le direct</span>
+        <div class="big" id="poster-big">–</div>
+        <div class="sub" id="poster-sub">–</div>
+        <div class="watch">
+          <a class="oc-cta orange" href="/rejoindre">Brancher mon mineur</a>
+          <a class="oc-cta" id="poster-twitch" href="#" rel="noopener" style="display:none">Chaîne Twitch</a>
+          <a class="oc-cta" id="poster-x" href="#" rel="noopener" style="display:none">Compte X</a>
         </div>
       </div>
-      <div id="addr-result"></div>
+    </div>
+    <div class="side">
+      <div class="oc-card oc-stat">
+        <span class="oc-label" id="count-label">Temps restant</span>
+        <div class="n" id="countdown">–</div>
+        <div class="sub" id="countdown-sub">–</div>
+        <div class="oc-bar" style="margin-top:16px"><span id="progress"></span></div>
+        <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+          <span id="live-mode" class="oc-badge">…</span>
+          <span id="live-state" class="oc-badge">…</span>
+        </div>
+      </div>
+      <div class="oc-card oc-stat">
+        <span class="oc-label">Chances de trouver le bloc</span>
+        <div class="n" id="p-main">–</div>
+        <div class="sub" id="p-main-sub">–</div>
+        <div class="sub" id="p-cum-sub" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </section>
+  <div class="watch" id="watch-links" style="display:none">
+    <a class="oc-more" id="link-twitch" href="#" rel="noopener" style="display:none">Ouvrir le direct sur Twitch →</a>
+    <a class="oc-more" id="link-x" href="#" rel="noopener" style="display:none">Suivre sur X →</a>
+  </div>
+
+  <section class="oc-grid c4 strip">
+    <div class="oc-card oc-stat"><span class="oc-label">Mineurs connectés</span><div class="n" id="live-miners">–</div><div class="sub" id="live-miners-sub">–</div></div>
+    <div class="oc-card oc-stat"><span class="oc-label">Hashrate de la pool</span><div class="n" id="live-hash">–</div><div class="sub" id="live-hash-sub">–</div></div>
+    <div class="oc-card oc-stat"><span class="oc-label">Meilleure share</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div></div>
+    <div class="oc-card oc-stat"><span class="oc-label">Récompense en jeu</span><div class="n" id="prize">–</div><div class="sub" id="prize-sub">–</div></div>
+  </section>
+
+  <section class="oc-section">
+    <div class="oc-section-head"><span class="oc-label">Le défi</span></div>
+    <div class="oc-grid c3">
+      <div class="oc-card">
+        <h3>Le pari</h3>
+        <p style="margin:10px 0 0">Le réseau Bitcoin trouve 1 bloc toutes les 10 min environ, presque toujours dans des fermes industrielles. Ici, des machines de salon, qui tiennent dans la main ou sur une étagère, tentent leur chance ensemble pendant 24 h.</p>
+      </div>
+      <div class="oc-card">
+        <h3>Les chances</h3>
+        <p style="margin:10px 0 0">C’est une loterie. Au hashrate actuel, la pool a <b id="t-p24">–</b> de chances de trouver un bloc en 24 h, soit <b id="t-odds">–</b>. Le plus probable est qu’aucun bloc ne tombe. Chaque mineur en plus améliore le chiffre.</p>
+      </div>
+      <div class="oc-card">
+        <h3>Le partage</h3>
+        <p style="margin:10px 0 0">1 % des shares, 1 % de la récompense. Pas de prime au trouveur, pas de commission. Le partage est écrit dans le bloc. Le réseau Bitcoin paie directement les adresses, sans passer par nous, sauf 3 exceptions décrites sur la page <a href="/rejoindre#regle">Rejoindre</a>.</p>
+      </div>
     </div>
   </section>
 
-  <section class="oc-section" id="savoir">
-    <div class="oc-section-head"><span class="oc-label"><span class="n">05</span>À savoir</span></div>
-    <div class="oc-grid c2">
-      <ul class="oc-list" style="margin:0">
-        <li>Les sats reçus sont un revenu de minage. Leur traitement fiscal dépend de votre situation. Cryptoast et Offchain Media ne donnent pas de conseil fiscal.</li>
-        <li>La pool tourne sur un nœud Bitcoin personnel, relayée par un serveur public. Si elle tombe, votre mineur se reconnecte seul et les shares déjà acceptées sont conservées.</li>
-      </ul>
-      <ul class="oc-list" style="margin:0">
-        <li>Le code est un fork de <a href="https://github.com/KevinGuest/lido" rel="noopener">Lido</a>, lui-même fork de Public Pool, modifié pour la répartition. Il est publié avec le registre.</li>
-        <li>Si le bloc tombe, la coinbase contient toutes les sorties listées sur le dashboard, vérifiables sur n’importe quel explorateur.</li>
-      </ul>
+  <section class="oc-section doors">
+    <div class="oc-section-head"><span class="oc-label">Participer et vérifier</span></div>
+    <div class="oc-grid c3">
+      <a class="oc-card" href="/rejoindre"><h3>Rejoindre</h3><p>Les réglages à copier dans votre Bitaxe, NerdMiner ou autre mineur, et la règle complète.</p><span class="oc-more">Brancher un mineur →</span></a>
+      <a class="oc-card" href="/dashboard"><h3>Dashboard</h3><p>Tout ce que fait la pool, en direct. Courbes, répartition du bloc, registre des shares, état du nœud.</p><span class="oc-more">Tout voir →</span></a>
+      <a class="oc-card" href="/verifier"><h3>Mon adresse</h3><p>Votre part, votre rang et ce que vous recevriez si le bloc tombait maintenant.</p><span class="oc-more">Vérifier ma part →</span></a>
+    </div>
+  </section>
+
+  <section class="oc-section">
+    <div class="oc-section-head"><span class="oc-label">En ce moment</span></div>
+    <div class="oc-grid c2" style="align-items:start">
+      <div class="oc-card"><span class="oc-label">Appareils branchés</span>
+        <table class="oc-table" id="dev-table"></table>
+        <p class="muted small" id="dev-sub" style="margin:10px 0 0"></p>
+      </div>
+      <div class="oc-card"><span class="oc-label">Les plus grosses parts</span>
+        <table class="oc-table" id="top-table"></table>
+        <p class="muted small" id="top-sub" style="margin:10px 0 0"></p>
+      </div>
     </div>
   </section>
 
   <footer class="oc-footer">
-    <div>
-      Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.<br>Données rafraîchies toutes les 10 s.
-    </div>
-    <div class="links"><span class="oc-label muted" style="display:block;margin-bottom:10px">Pages</span><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/obs">Vue OBS</a></div>
+    <div>Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.<br>Données rafraîchies toutes les 10 s.</div>
+    <div class="links"><a href="/rejoindre">Rejoindre</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a></div>
   </footer>
 </div>
 <script src="/common.js"></script>
 <script>
-let D = null;
-function badge(el, cls, label) { el.className = 'oc-badge ' + cls; el.textContent = label; }
-function renderIndex(d) {
-  D = d;
-  const c = d.connect || {}, r = d.rule || {}, rw = d.reward, m = d.miners || {}, n = d.network || {}, ch = d.chances || {}, l = d.live || {};
+let LIVE = null, playerShown = false;
+function showPlayer(l) {
+  // the Twitch player is only loaded around the live, never before: the page stays free of third-party content until then
+  const force = new URLSearchParams(location.search).get('direct') === '1';
+  if (playerShown || !l.twitchChannel || !(l.playerOn || force)) return;
+  playerShown = true;
+  const f = document.createElement('iframe');
+  f.src = `https://player.twitch.tv/?channel=${encodeURIComponent(l.twitchChannel)}&parent=${encodeURIComponent(location.hostname)}&muted=true`;
+  f.allowFullscreen = true; f.title = 'Le live Cryptoast en direct sur Twitch'; f.allow = 'autoplay; fullscreen';
+  $('poster').style.display = 'none'; $('player').appendChild(f);
+}
+function renderHome(d) {
+  LIVE = d.live; const l = d.live || {}, m = d.miners || {}, n = d.network || {}, ch = d.chances || {}, rw = d.reward, r = d.rule || {}, t = d.template || {};
   const test = isTestNetwork(d);
   $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', r.network);
-  text('sv1', c.sv1 || '–'); text('sv2', c.sv2 || '–'); text('host', c.host || '–'); text('host2', c.host || '–');
-  text('sv2key', c.sv2AuthorityPublicKey || '…'); text('sv1tls', c.sv1Tls || '–');
-  // only show the ways in that are really open on the relay
-  for (const id of ['row-sv2', 'row-sv2key', 'axe-sv2']) $(id).style.display = c.sv2Enabled ? '' : 'none';
-  for (const id of ['row-tls', 'axe-tls']) $(id).style.display = c.sv1Tls ? '' : 'none';
-  text('ports', [c.sv2Enabled ? `${c.sv2Port} (V2)` : null, c.sv1Tls ? `${c.sv1TlsPort} (V1 chiffré)` : null, `${c.sv1Port || 3333} (V1 simple)`].filter(Boolean).join(', '));
-  if (c.sv1TlsPort) text('tlsport2', c.sv1TlsPort); if (c.sv2Port) text('sv2port2', c.sv2Port);
-  text('rule', r.text || '');
-  text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
-  text('maxout', r.maxOutputs ?? '–');
-  text('fallback', r.fallbackAddress || '–');
-  if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
-  const ph = $('phase');
-  if (l.phase === 'live') badge(ph, 'live', 'Live en cours'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Live terminé');
-  if (l.phase === 'before') { text('countdown', fmtDuration((Date.parse(l.start) - Date.now()) / 1000)); text('countdown-sub', `avant le début, le ${fmtDateTime(l.start)}, heure de Paris`); }
-  else if (l.phase === 'live') { text('countdown', fmtDuration(l.remainingSeconds)); text('countdown-sub', `restantes, fin le ${fmtDateTime(l.end)}, heure de Paris`); }
-  else { text('countdown', 'Terminé'); text('countdown-sub', `le ${fmtDateTime(l.end)}, heure de Paris`); }
-  text('live-miners', m.live ?? '–'); text('live-miners-sub', `${m.liveV1 ?? 0} en V1, ${m.liveV2 ?? 0} en V2`);
-  text('live-hash', fmtHash(m.hashRate));
-  text('live-addr', rw ? rw.participants : '–');
-  text('live-pcum', fmtProb(ch.pCumulativeSinceStart));
-  if (rw) badge($('live-mode'), rw.mode === 'split' ? 'ok' : rw.mode === 'fallback' ? 'warn' : '', rw.mode === 'split' ? 'Répartition automatique' : rw.mode === 'fallback' ? 'Mode repli' : rw.mode === 'pending' ? 'Démarrage en cours' : rw.mode);
-  const st = (d.pool || {}).overall || 'down';
-  badge($('live-state'), st === 'ok' ? 'ok' : st === 'degraded' ? 'warn' : 'bad', st === 'ok' ? 'Pool OK' : st === 'degraded' ? 'Pool dégradée' : 'Pool hors service');
-  text('difficulty', n.difficulty ? fmtCompact(n.difficulty) : '–'); text('height-sub', n.height ? `bloc ${n.height.toLocaleString('fr-FR')}` : '–');
-  text('p-pool', fmtProb(ch.pFull24h));
-  text('p-cum', fmtProb(ch.pCumulativeSinceStart));
-  text('p-eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–');
-  text('p-1th', n.difficulty ? fmtProb(pBlock(1e12, 86400, n.difficulty)) : '–');
-  renderMine();
+  renderPhaseBadge(l);
+  if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${fmtDay(l.start)}`);
+  const tw = l.twitchChannel ? `https://www.twitch.tv/${l.twitchChannel}` : null;
+  for (const [id, href] of [['poster-twitch', tw], ['link-twitch', tw], ['poster-x', l.xUrl], ['link-x', l.xUrl]]) { $(id).style.display = href ? '' : 'none'; if (href) $(id).href = href; }
+  $('watch-links').style.display = (tw || l.xUrl) && l.phase !== 'before' ? 'flex' : 'none';
+  showPlayer(l);
+  renderStateBadges(d, 'live-state', 'live-mode');
+  text('live-miners', m.live ?? '–'); text('live-miners-sub', `${pl(rw ? rw.participants : 0, 'adresse')} au registre`);
+  text('live-hash', fmtHash(m.hashRate)); text('live-hash-sub', n.networkHashRate > 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du hashrate mondial` : '–');
+  const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', ch.bestShareScope === 'pool' && ch.bestShare > 0 ? `${bs.sub}, pendant les essais` : bs.sub);
+  text('prize', t.coinbaseValue ? (t.coinbaseValue / 1e8).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' BTC' : '–');
+  text('prize-sub', t.subsidy != null && t.fees != null ? `${fmtBtc(t.subsidy)} de subvention et ${fmtSats(t.fees)} de frais, bloc ${Number(t.height).toLocaleString('fr-FR')}` : '–');
+  text('p-main', fmtProb(l.phase === 'live' ? ch.pRemainingWindow : ch.pFull24h));
+  text('p-main-sub', l.phase === 'live' ? `sur le temps restant, soit ${fmtOdds(ch.pRemainingWindow)}` : l.phase === 'before' ? `sur 24 h au hashrate actuel, soit ${fmtOdds(ch.pFull24h)}` : 'sur 24 h au hashrate actuel');
+  text('p-cum-sub', l.phase === 'before' ? '' : `Chances cumulées depuis le début : ${fmtProb(ch.pCumulativeSinceStart)}`);
+  text('t-p24', fmtProb(ch.pFull24h)); text('t-odds', ch.pFull24h > 0 ? fmtOdds(ch.pFull24h) : '–');
+  const dev = m.devices || [];
+  set('dev-table', dev.length ? `<tr><th>appareil</th><th class="r">nombre</th><th class="r">hashrate</th></tr>` + dev.slice(0, 6).map(x => `<tr><td>${esc(x.device)}</td><td class="r num">${x.count}</td><td class="r num">${fmtHash(x.hashRate)}</td></tr>`).join('') : '');
+  text('dev-sub', dev.length ? `${m.liveV1 ?? 0} en Stratum V1, ${m.liveV2 ?? 0} en Stratum V2. Le nom est celui que l’appareil annonce à la pool.` : 'Aucun mineur connecté pour l’instant.');
+  const top = (rw && rw.top) || [];
+  set('top-table', top.length ? `<tr><th>#</th><th>adresse</th><th class="r">part</th></tr>` + top.slice(0, 6).map((o, i) => `<tr><td class="muted">${i + 1}</td><td class="mono">${esc(o.address)}</td><td class="r num">${fmtSharePercent(o.sharePercent)}</td></tr>`).join('') : '');
+  text('top-sub', top.length ? `${pl(rw.participants, 'adresse')} au registre, ${rw.paidParticipants} dans le bloc s’il tombait maintenant.` : l.phase === 'before' ? 'Le registre est vide, le compteur démarre avec le live.' : 'Aucune share comptée pour l’instant.');
+  tick();
 }
-function renderMine() {
-  const diff = D && D.network && D.network.difficulty;
-  const h = parseFloat($('myhash').value) * parseFloat($('myunit').value);
-  const p = pBlock(h, 86400, diff);
-  text('p-alone', diff ? fmtProb(p) : '–'); text('p-alone-sub', diff && p > 0 ? `soit ${fmtOdds(p)}` : '');
+function tick() {
+  const l = LIVE; if (!l) return;
+  const start = Date.parse(l.start), end = Date.parse(l.end), now = Date.now();
+  $('progress').style.width = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100)) + '%';
+  if (now < start) {
+    text('count-label', 'Début dans'); text('countdown', fmtDuration((start - now) / 1000)); text('countdown-sub', `${fmtDay(l.start)} à ${fmtHour(start)}, heure de Paris`);
+    text('poster-label', 'Le direct commence dans'); text('poster-big', fmtDuration((start - now) / 1000)); text('poster-sub', `Rendez-vous ${fmtDay(l.start)} à ${fmtHour(start)}, heure de Paris. Le direct s’affichera ici. Vous pouvez déjà brancher votre mineur pour tester vos réglages.`);
+  } else if (now < end) {
+    text('count-label', 'Temps restant'); text('countdown', fmtDuration((end - now) / 1000)); text('countdown-sub', `fin ${fmtDay(l.end)} à ${fmtHour(end)}, heure de Paris`);
+    text('poster-label', 'Le live est en cours'); text('poster-big', fmtDuration((end - now) / 1000)); text('poster-sub', 'Temps restant pour trouver le bloc.');
+  } else {
+    text('count-label', 'Live terminé'); text('countdown', '24 h'); text('countdown-sub', `terminé ${fmtDay(l.end)} à ${fmtHour(end)}, heure de Paris`);
+    text('poster-label', 'Le live est terminé'); text('poster-big', 'Merci.'); text('poster-sub', 'Les 24 h sont écoulées. Le registre des shares est publié après le live.');
+  }
 }
-$('myhash').addEventListener('input', renderMine); $('myunit').addEventListener('change', renderMine);
-document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText($(b.dataset.copy).textContent, b)));
-async function check() {
-  const a = $('addr').value.trim();
-  const out = $('addr-result');
-  if (!a) return;
-  out.innerHTML = '<p class="muted">vérification…</p>';
-  try {
-    const res = await fetch('/address/' + encodeURIComponent(a));
-    const j = await res.json();
-    if (!res.ok) { out.innerHTML = `<div class="oc-note bad">${esc(j.error || 'erreur')}</div>`; return; }
-    if (!j.known) { out.innerHTML = notSeenHtml(j); return; }
-    out.innerHTML = `<div class="oc-note orange"><span class="oc-label orange">Vue par la pool</span><p style="margin:8px 0 12px"><code>${esc(j.address)}</code></p>
-      <div class="oc-grid c3" style="gap:14px">
-        <div class="oc-stat"><span class="oc-label">Part</span><div class="n sm">${j.sharePercent} %</div><div class="sub">de la pool</div></div>
-        <div class="oc-stat"><span class="oc-label">Travail</span><div class="n sm">${fmtCompact(j.weight)}</div><div class="sub">difficulté cumulée</div></div>
-        <div class="oc-stat"><span class="oc-label">Si le bloc tombait</span><div class="n sm">${fmtSats(j.projectedValue)}</div><div class="sub">${j.excludedReason ? (j.excludedReason === 'below-min-output' ? 'sous la part minimale, versé à OpenSats (' + fmtSats(j.owed) + ')' : j.excludedReason === 'over-max-outputs' ? 'hors des sorties du bloc, payé à la main (' + fmtSats(j.owed) + ')' : esc(j.excludedReason)) : 'dans la coinbase'}</div></div>
-      </div>
-      <p class="muted" style="margin:12px 0 0">${j.workers} machine(s)${j.protocols && j.protocols.length ? ' en ' + j.protocols.join(', ').toUpperCase() : ''}, dernière share ${j.lastSeen ? fmtDateTime(j.lastSeen) : '–'}</p></div>`;
-  } catch (e) { out.innerHTML = '<div class="oc-note bad">impossible de joindre le serveur</div>'; }
-}
-$('check').addEventListener('click', check); $('addr').addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
-const qa = new URLSearchParams(location.search).get('address'); if (qa) { $('addr').value = qa; setTimeout(check, 300); }
-startPolling(renderIndex, 10000);
+setInterval(tick, 1000);
+startPolling(renderHome, 10000);
 </script>
 </body>
 </html>

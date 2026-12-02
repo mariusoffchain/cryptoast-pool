@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard — Live Cryptoast 24 h</title>
+<title>Dashboard · Pool du live Cryptoast 24 h</title>
+<meta name="description" content="Tout ce que fait la pool du live Cryptoast 24 h, en direct : mineurs, hashrate, chances, répartition du bloc, registre des shares et état du nœud.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -26,25 +27,19 @@
   .feed .t { color: var(--fg-62); font-family: var(--hd); font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .checks { display: grid; gap: 6px; font-size: .95rem; }
   .checks .d { color: var(--fg-62); }
-  .spark { margin-top: 10px; height: 54px; }
-  .spark svg { display: block; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .tabs .oc-cta.on { background: var(--orange); color: #111; }
+  .scroll { max-height: 430px; overflow: auto; margin-top: 10px; }
+  .scroll table th { position: sticky; top: 0; background: var(--card); }
+  .hash { font-size: .8rem; overflow-wrap: anywhere; }
+  .log { margin-top: 10px; font-size: .85rem; display: grid; gap: 4px; }
+  .log div { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
+  .log code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-top { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 4px; }
+  .card-top .oc-label { color: var(--orange); font-size: 14px; }
+  .card-top .oc-input { width: 240px; padding: 7px 12px; font-size: .9rem; }
   @media (max-width: 1100px) { .c3, .c4 { grid-column: span 6; } .c8 { grid-column: span 12; } }
-  @media (max-width: 640px) { .c3, .c4, .c6, .c8 { grid-column: span 12; } .clock { text-align: left; } .badges { justify-content: flex-start; } }
-  /* OBS : cadre fixe 1920 × 1080, sans défilement, 3 rangées de cartes à hauteur égale, contenu tronqué plutôt que débordant */
-  body.obs { overflow: hidden; }
-  body.obs .wrap { max-width: none; width: 1920px; height: 1080px; padding: 6px 26px 12px; font-size: 1.02rem; display: flex; flex-direction: column; }
-  body.obs .head { padding: 8px 0 10px; }
-  body.obs .head h1 { font-size: 2.3rem; }
-  body.obs .clock { font-size: 2.3rem; }
-  body.obs .dash { flex: 1; min-height: 0; margin-top: 14px; gap: 14px; grid-template-rows: repeat(3, minmax(0, 1fr)); }
-  body.obs .oc-card { padding: 12px 16px; overflow: hidden; min-height: 0; }
-  body.obs .oc-stat .n { font-size: 2.7rem; }
-  body.obs .spark { height: 44px; }
-  body.obs .oc-table td, body.obs .oc-table th { padding-top: 4px; padding-bottom: 4px; }
-  body.obs .feed li { padding: 4px 0; }
-  body.obs .kv { gap: 5px 14px; }
-  body.obs .oc-footer, body.obs .oc-nav, body.obs .oc-topbar { display: none; }
-  body.obs #testnet { display: none !important; }
+  @media (max-width: 640px) { .c3, .c4, .c6, .c8 { grid-column: span 12; } .clock { text-align: left; } .badges { justify-content: flex-start; } .card-top .oc-input { width: 100%; } }
 </style>
 </head>
 <body>
@@ -52,14 +47,14 @@
 <div class="wrap">
   <header class="oc-topbar">
     <a class="oc-brand" href="/">Pool du live <span>24 h</span></a>
-    <nav class="oc-nav"><a href="/">Rejoindre</a><a href="/dashboard" class="on">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/obs">Vue OBS</a></nav>
+    <nav class="oc-nav"><a href="/">Le live</a><a href="/rejoindre">Rejoindre</a><a href="/dashboard" class="on">Dashboard</a><a href="/verifier">Mon adresse</a></nav>
   </header>
   <div id="testnet" class="oc-note test" style="display:none">Réseau de test (<span id="testnet-name"></span>) : difficulté, chances et récompense ne sont pas représentatives.</div>
 
   <div class="head">
     <div>
       <span class="oc-label orange" id="title-label">Live Cryptoast · 24 h</span>
-      <h1 style="margin-top:8px">Pool publique, en direct.</h1>
+      <h1 style="margin-top:8px">La pool, en direct.</h1>
     </div>
     <div>
       <div class="badges"><span id="phase" class="oc-badge">…</span><span id="state" class="oc-badge">…</span><span id="mode" class="oc-badge">…</span></div>
@@ -70,104 +65,182 @@
   <div class="oc-bar"><span id="progress"></span></div>
 
   <div class="dash">
-    <section class="oc-card c3 oc-stat"><span class="oc-label">Mineurs connectés</span><div class="n" id="miners">–</div><div class="sub" id="miners-sub">–</div><div class="sub" id="devices"></div></section>
-    <section class="oc-card c3 oc-stat"><span class="oc-label">Hashrate de la pool</span><div class="n" id="hash">–</div><div class="sub" id="hash-sub">–</div><div class="spark" id="spark"></div></section>
-    <section class="oc-card c3 oc-stat"><span class="oc-label">Meilleure share du live</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div><table class="oc-table" style="margin-top:10px" id="best-table"></table></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Mineurs connectés</span><div class="n" id="miners">–</div><div class="sub" id="miners-sub">–</div><div class="sub" id="miners-sub2"></div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Hashrate de la pool</span><div class="n" id="hash">–</div><div class="sub" id="hash-sub">–</div><div class="sub" id="hash-sub2"></div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label" id="best-label">Meilleure share du live</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div><div class="sub" id="best-sub2"></div></section>
     <section class="oc-card c3"><span class="oc-label">Chances de bloc</span>
       <div class="kv">
         <span class="k">Cumulées depuis le début</span><b id="p-cum">–</b>
         <span class="k">Sur le temps restant</span><b id="p-rem">–</b>
-        <span class="k">Sur 24 h au hashrate actuel</span><b id="p-24">–</b>
-        <span class="k">1 bloc en moyenne tous les</span><b id="eta">–</b>
-        <span class="k">Part du hashrate mondial</span><b id="share-net">–</b>
+        <span class="k">Sur 24 h, hashrate actuel</span><b id="p-24">–</b>
+        <span class="k">1 bloc tous les</span><b id="eta">–</b>
+        <span class="k">Travail fourni, en part de bloc</span><b id="work-ratio">–</b>
       </div>
     </section>
 
-    <section class="oc-card c6"><span class="oc-label">Répartition si le bloc tombe maintenant</span>
-      <div class="muted small" id="split-sub">–</div>
-      <table class="oc-table" id="split-table" style="margin-top:8px"></table>
+    <section class="oc-card c8">
+      <div class="card-top"><span class="oc-label">Courbes</span>
+        <div class="tabs" id="tabs">
+          <button class="oc-cta sm on" data-key="hashRate">Hashrate</button>
+          <button class="oc-cta sm" data-key="miners">Mineurs</button>
+          <button class="oc-cta sm" data-key="participants">Adresses</button>
+          <button class="oc-cta sm" data-key="pCum">Chances cumulées</button>
+          <button class="oc-cta sm" data-key="bestShare">Meilleure share</button>
+        </div>
+      </div>
+      <div id="chart"></div>
+      <div class="muted small" id="chart-sub"></div>
     </section>
-    <section class="oc-card c3"><span class="oc-label">Réseau Bitcoin</span>
+    <section class="oc-card c4"><span class="oc-label">Appareils et meilleures shares</span>
+      <table class="oc-table" id="dev-table"></table>
+      <table class="oc-table" id="best-table" style="margin-top:14px"></table>
+    </section>
+
+    <section class="oc-card c8">
+      <div class="card-top"><span class="oc-label">Répartition si le bloc tombe maintenant</span>
+        <input class="oc-input mono" id="filter" type="text" placeholder="Filtrer par adresse" autocomplete="off" spellcheck="false" aria-label="Filtrer les sorties par adresse">
+      </div>
+      <div class="muted small" id="split-sub">–</div>
+      <div class="scroll"><table class="oc-table" id="split-table"></table></div>
+    </section>
+    <section class="oc-card c4"><span class="oc-label">Le bloc en jeu</span>
+      <div class="kv">
+        <span class="k">Bloc cherché</span><b id="t-height">–</b>
+        <span class="k">Récompense totale</span><b id="t-value">–</b>
+        <span class="k">Subvention</span><b id="t-subsidy">–</b>
+        <span class="k">Frais de transaction</span><b id="t-fees">–</b>
+        <span class="k">Modèle de bloc rafraîchi</span><b id="t-age">–</b>
+        <span class="k">Sorties dans la coinbase</span><b id="t-outputs">–</b>
+        <span class="k">Part minimale</span><b id="t-min">–</b>
+        <span class="k">Adresse de repli</span><b id="t-fallback">–</b>
+      </div>
+      <p class="muted small" style="margin:12px 0 0">L’adresse de repli reçoit les parts sous la part minimale, versées ensuite à OpenSats, les parts au-delà du plafond d’adresses, payées à la main, et les arrondis.</p>
+    </section>
+
+    <section class="oc-card c4"><span class="oc-label">Registre des shares</span>
+      <div class="kv">
+        <span class="k">Adresses au registre</span><b id="sh-addr">–</b>
+        <span class="k">Travail cumulé</span><b id="sh-weight">–</b>
+        <span class="k">Shares acceptées</span><b id="sh-acc">–</b>
+        <span class="k">Shares rejetées</span><b id="sh-rej">–</b>
+      </div>
+      <div class="muted small" id="sh-scope" style="margin-top:6px"></div>
+      <div class="muted small" style="margin-top:12px">Empreinte SHA-256 du registre, en ce moment</div>
+      <code id="ledger" class="hash">–</code>
+      <div class="log" id="ledger-log"></div>
+    </section>
+    <section class="oc-card c4"><span class="oc-label">Réseau Bitcoin</span>
       <div class="kv">
         <span class="k">Hauteur</span><b id="height">–</b>
         <span class="k">Difficulté</span><b id="diff">–</b>
         <span class="k">Hashrate mondial</span><b id="nethash">–</b>
-        <span class="k">Récompense du bloc</span><b id="coinbase">–</b>
+        <span class="k">Part de la pool</span><b id="share-net">–</b>
+        <span class="k">Transactions en attente</span><b id="mempool">–</b>
         <span class="k">Prochain ajustement</span><b id="retarget">–</b>
       </div>
     </section>
-    <section class="oc-card c3"><span class="oc-label">État de la pool</span>
+    <section class="oc-card c4"><span class="oc-label">État de la pool</span>
       <div class="checks" id="checks">–</div>
       <div class="muted small" id="state-sub" style="margin-top:10px">–</div>
     </section>
 
-    <section class="oc-card c6"><span class="oc-label">Fil d’événements</span><ul class="feed" id="feed"></ul></section>
-    <section class="oc-card c3"><span class="oc-label">Shares</span>
-      <div class="kv">
-        <span class="k">Acceptées</span><b id="sh-acc">–</b>
-        <span class="k">Rejetées</span><b id="sh-rej">–</b>
-        <span class="k">Adresses contributrices</span><b id="sh-addr">–</b>
-        <span class="k">Travail cumulé</span><b id="sh-weight">–</b>
-      </div>
-      <div class="muted small" style="margin-top:10px">Empreinte SHA-256 du registre</div>
-      <code id="ledger" style="font-size:.8rem;overflow-wrap:anywhere">–</code>
+    <section class="oc-card c8"><span class="oc-label">Fil d’événements</span><ul class="feed" id="feed"></ul></section>
+    <section class="oc-card c4"><span class="oc-label">Blocs trouvés</span><div id="blocks" class="muted">aucun pour l’instant</div>
+      <span class="oc-label" style="display:block;margin:20px 0 10px;color:var(--orange);font-size:14px">Vérifier vous-même</span>
+      <ul class="oc-list" style="margin:0;font-size:.95rem">
+        <li><a href="/verifier">Mon adresse</a> donne votre travail compté, votre part et votre rang.</li>
+        <li>Si le bloc tombe, sa coinbase contient les sorties listées ici. Elles se lisent sur n’importe quel explorateur.</li>
+        <li>Le registre est publié après le live avec son empreinte, adresses tronquées.</li>
+      </ul>
     </section>
-    <section class="oc-card c3"><span class="oc-label">Blocs trouvés</span><div id="blocks" class="muted">aucun pour l’instant</div></section>
   </div>
 
-  <footer class="oc-footer"><div>Mise à jour toutes les 10 s. Adresses tronquées, noms de machines jamais affichés. Empreinte SHA-256 du registre publiée en direct, registre publié après le live, adresses tronquées.</div><div class="links"><a href="/">Rejoindre la pool</a></div></footer>
+  <footer class="oc-footer"><div>Mise à jour toutes les 10 s, courbes toutes les minutes. Adresses tronquées, noms de machines jamais affichés.</div><div class="links"><a href="/">Le live</a><a href="/rejoindre">Rejoindre</a><a href="/verifier">Mon adresse</a></div></footer>
 </div>
 <script src="/common.js"></script>
 <script>
-const OBS = location.pathname === '/obs' || new URLSearchParams(location.search).get('obs') === '1';
-if (OBS) document.body.classList.add('obs');
-let LIVE = null;
-function badge(el, cls, label) { el.className = 'oc-badge ' + cls; el.textContent = label; }
+let LIVE = null, HIST = null, OUT = null, chartKey = 'hashRate';
+const CHARTS = {
+  hashRate: [fmtHash, 'Hashrate de la pool, 1 relevé par minute.'],
+  miners: [v => `${Math.round(v)} mineurs`, 'Mineurs connectés au même moment.'],
+  participants: [v => `${Math.round(v)} adresses`, 'Adresses ayant au moins 1 share comptée au registre.'],
+  pCum: [fmtProb, 'Probabilité d’avoir déjà trouvé 1 bloc avec le travail fourni depuis le début.'],
+  bestShare: [fmtCompact, 'Meilleure share relevée, en difficulté. Un bloc demande la difficulté du réseau.'],
+};
+function renderChart() {
+  if (!HIST) return;
+  const [fmt, sub] = CHARTS[chartKey];
+  drawChart($('chart'), HIST.points, chartKey, fmt, { from: Date.parse(HIST.from), to: Date.parse(HIST.to) });
+  text('chart-sub', sub);
+}
+async function loadHistory() { try { HIST = await (await fetch('/history.json', { cache: 'no-store' })).json(); renderChart(); } catch {} }
+async function loadOutputs() { try { OUT = await (await fetch('/outputs.json', { cache: 'no-store' })).json(); renderOutputs(); } catch {} }
+function renderOutputs() {
+  if (!OUT) return;
+  const q = $('filter').value.trim().toLowerCase();
+  const match = a => { if (!q) return true; const s = String(a).toLowerCase(), [head, tail] = s.split('…'); return s.includes(q) || (tail !== undefined && q.startsWith(head) && q.endsWith(tail)); };
+  const rows = (OUT.outputs || []).map((o, i) => ({ ...o, i })).filter(o => match(o.address));
+  set('split-table', `<tr><th>#</th><th>adresse</th><th class="r">part</th><th class="r">montant</th></tr>` + (rows.map(o => `<tr><td class="muted">${o.i + 1}</td><td class="mono">${esc(o.address)}${o.fallback ? ' <span class="oc-badge">repli</span>' : ''}</td><td class="r num">${fmtSharePercent(o.sharePercent)}</td><td class="r num">${fmtSats(o.value)}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">Aucune sortie pour cette adresse. Une part sous la part minimale n’a pas de sortie, voir Mon adresse.</td></tr>`));
+}
 function renderDash(d) {
-  LIVE = d.live; const m = d.miners || {}, ch = d.chances || {}, n = d.network || {}, rw = d.reward, p = d.pool || {}, l = d.live || {};
+  LIVE = d.live; const m = d.miners || {}, ch = d.chances || {}, n = d.network || {}, rw = d.reward, p = d.pool || {}, l = d.live || {}, t = d.template || {}, r = d.rule || {};
   const test = isTestNetwork(d);
-  $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', d.rule.network);
-  if (l.start) text('title-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
-  const ph = $('phase'); if (l.phase === 'live') badge(ph, 'live', 'Live'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Terminé');
-  badge($('state'), p.overall === 'ok' ? 'ok' : p.overall === 'degraded' ? 'warn' : 'bad', p.overall === 'ok' ? 'Pool OK' : p.overall === 'degraded' ? 'Pool dégradée' : 'Pool hors service');
-  if (rw) badge($('mode'), rw.mode === 'split' ? 'ok' : rw.mode === 'fallback' ? 'warn' : '', rw.mode === 'split' ? 'Répartition auto' : rw.mode === 'fallback' ? 'Repli' : rw.mode === 'pending' ? 'En attente' : rw.mode);
-  text('miners', m.live ?? '–'); text('miners-sub', `${m.liveV1 ?? 0} en V1 · ${m.liveV2 ?? 0} en V2 · ${m.addresses ?? 0} adresses actives`);
-  set('devices', (m.devices || []).slice(0, OBS ? 4 : 8).map(x => `${esc(x.device)} ×${x.count} (${fmtHash(x.hashRate)})`).join(' · '));
-  text('hash', fmtHash(m.hashRate)); text('hash-sub', n.networkHashRate > 0 && m.hashRate >= 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du réseau` : '–');
-  set('spark', sparkline(d.history || [], 'hashRate', 300, 54));
+  $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', r.network);
+  if (l.start) text('title-label', `Live Cryptoast · 24 h · ${fmtDay(l.start)}`);
+  renderPhaseBadge(l); renderStateBadges(d, 'state', 'mode');
+  text('miners', m.live ?? '–'); text('miners-sub', `${m.liveV1 ?? 0} en Stratum V1, ${m.liveV2 ?? 0} en Stratum V2`); text('miners-sub2', `${pl(m.addresses, 'adresse')} connectée${m.addresses > 1 ? 's' : ''}`);
+  text('hash', fmtHash(m.hashRate)); text('hash-sub', n.networkHashRate > 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du hashrate mondial` : '–');
+  text('hash-sub2', m.live > 0 ? `${fmtHash(m.hashRate / m.live)} par mineur en moyenne` : '');
+  text('best-label', ch.bestShareScope === 'pool' ? 'Meilleure share, essais compris' : 'Meilleure share du live');
   const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', bs.sub);
-  set('best-table', (m.bestWorkers || []).slice(0, 5).map((w, i) => `<tr><td class="muted">${i + 1}</td><td class="mono">${esc(w.address || '?')}</td><td class="r num">${fmtCompact(w.bestDifficulty)}</td></tr>`).join(''));
-  text('p-cum', fmtProb(ch.pCumulativeSinceStart)); text('p-rem', fmtProb(ch.pRemainingWindow)); text('p-24', fmtProb(ch.pFull24h));
-  text('eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–'); text('share-net', n.networkHashRate > 0 && m.hashRate >= 0 ? fmtRatio(m.hashRate / n.networkHashRate) : '–');
-  text('height', n.height != null ? n.height.toLocaleString('fr-FR') : '–'); text('diff', n.difficulty ? fmtCompact(n.difficulty) : '–'); text('nethash', fmtHash(n.networkHashRate)); text('coinbase', rw && rw.coinbaseValue ? fmtBtc(rw.coinbaseValue) : '–');
-  text('retarget', n.retarget ? `${n.retarget.remainingBlocks} blocs, ${n.retarget.difficultyChange > 0 ? '+' : ''}${Number(n.retarget.difficultyChange).toFixed(1)} %` : '–');
+  text('best-sub2', ch.bestShareAt ? `à ${fmtTime(ch.bestShareAt)} par ${ch.bestShareAddress || '?'}${ch.bestShareDevice ? ` (${ch.bestShareDevice})` : ''}` : '');
+  text('p-cum', l.phase === 'before' ? '–' : fmtProb(ch.pCumulativeSinceStart)); text('p-rem', l.phase === 'live' ? fmtProb(ch.pRemainingWindow) : '–'); text('p-24', fmtProb(ch.pFull24h));
+  text('eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–'); text('work-ratio', ch.expectedBlocks > 0 ? fmtRatio(ch.expectedBlocks) : '–');
+  set('dev-table', (m.devices || []).length ? `<tr><th>appareil</th><th class="r">nombre</th><th class="r">hashrate</th></tr>` + m.devices.slice(0, 7).map(x => `<tr><td>${esc(x.device)}</td><td class="r num">${x.count}</td><td class="r num">${fmtHash(x.hashRate)}</td></tr>`).join('') : '<tr><td class="muted">Aucun mineur connecté.</td></tr>');
+  set('best-table', (m.bestWorkers || []).length ? `<tr><th>#</th><th>meilleure share par session</th><th class="r">difficulté</th></tr>` + m.bestWorkers.slice(0, 5).map((w, i) => `<tr><td class="muted">${i + 1}</td><td><span class="mono">${esc(w.address || '?')}</span> <span class="muted">${esc(w.device)}</span></td><td class="r num">${fmtCompact(w.bestDifficulty)}</td></tr>`).join('') : '');
+  text('t-height', t.height != null ? Number(t.height).toLocaleString('fr-FR') : '–'); text('t-value', t.coinbaseValue ? fmtBtc(t.coinbaseValue) : '–');
+  text('t-subsidy', t.subsidy != null ? fmtBtc(t.subsidy) : '–'); text('t-fees', t.fees != null ? fmtSats(t.fees) : '–');
+  text('t-age', t.ageSeconds != null ? `il y a ${fmtDuration(t.ageSeconds)}` : '–');
+  text('t-outputs', rw ? `${rw.outputsCount} sur ${r.maxOutputs ?? '–'} au plus` : '–'); text('t-min', r.minOutputSats != null ? fmtSats(r.minOutputSats) : '–');
+  text('t-fallback', rw && rw.outputsCount ? fmtSats(rw.fallbackValue) : '–');
   if (rw) {
-    text('split-sub', `${rw.paidParticipants} adresses payées dans le bloc sur ${rw.participants} vues · ${rw.excludedCount} sous le seuil · calcul ${rw.computedAt ? fmtTime(rw.computedAt) : '–'}${rw.reason ? ' · ' + esc(rw.reason) : ''}`);
-    const max = OBS ? 7 : 12;
-    const rows = (rw.outputs || []).slice(0, max).map((o, i) => `<tr><td class="muted">${i + 1}</td><td class="mono">${esc(o.address)}</td><td class="r num">${o.sharePercent} %</td><td class="r num">${fmtBtc(o.value)}</td></tr>`).join('');
-    set('split-table', `<tr><th>#</th><th>adresse</th><th class="r">part</th><th class="r">montant</th></tr>${rows}${rw.outputs && rw.outputs.length > max ? `<tr><td colspan="4" class="muted">… ${rw.outputs.length - max} autres sorties</td></tr>` : ''}`);
+    text('split-sub', `${pl(rw.paidParticipants, 'adresse')} dans le bloc sur ${rw.participants} au registre, ${rw.excludedCount} hors du bloc. Calculé à ${rw.computedAt ? fmtTime(rw.computedAt) : '–'}.${rw.mode === 'fallback' ? ' Aucune share comptée : tout irait à l’adresse de repli.' : ''}`);
     text('sh-addr', rw.participants); text('sh-weight', fmtCompact(rw.totalWeight)); text('ledger', rw.ledgerSha256 || '–');
+    set('ledger-log', (rw.ledgerLog || []).length ? `<span class="muted">Empreintes relevées toutes les 5 min</span>` + rw.ledgerLog.map(e => `<div><span class="muted num">${fmtHour(Date.parse(e.time))}</span><code title="${esc(e.sha)}">${esc(e.sha)}</code><span class="muted num">${e.participants} adr.</span></div>`).join('') : '');
   }
-  text('sh-acc', p.sharesAccepted != null ? p.sharesAccepted.toLocaleString('fr-FR') : '–'); text('sh-rej', p.sharesRejected != null ? p.sharesRejected.toLocaleString('fr-FR') : '–');
+  const acc = p.sharesAccepted, rej = p.sharesRejected;
+  text('sh-acc', acc != null ? acc.toLocaleString('fr-FR') : '–');
+  text('sh-rej', rej != null ? `${rej.toLocaleString('fr-FR')}${acc + rej > 0 ? ` (${fmtPct(rej / (acc + rej), 1)})` : ''}` : '–');
+  text('sh-scope', p.sharesScope === 'live' ? 'Shares reçues depuis le début du live.' : 'Shares reçues depuis le démarrage de la pool, essais compris. Le compteur repart de 0 au début du live.');
+  text('height', n.height != null ? n.height.toLocaleString('fr-FR') : '–'); text('diff', n.difficulty ? fmtCompact(n.difficulty) : '–'); text('nethash', fmtHash(n.networkHashRate));
+  text('share-net', n.networkHashRate > 0 ? fmtRatio(m.hashRate / n.networkHashRate) : '–'); text('mempool', n.mempoolTx != null ? n.mempoolTx.toLocaleString('fr-FR') : '–');
+  text('retarget', n.retarget ? `${n.retarget.remainingBlocks} blocs, ${n.retarget.difficultyChange > 0 ? '+' : ''}${fr(Number(n.retarget.difficultyChange).toFixed(1))} %` : '–');
   const labels = { rpc: 'RPC du nœud', nodeSync: 'synchronisation', template: 'modèle de bloc', reward: 'répartition', exports: 'exports du registre', disk: 'disque' };
-  set('checks', p.checks ? Object.entries(p.checks).map(([k, c]) => `<div><span class="dot ${c.state}"></span>${labels[k] || k} <span class="d">· ${esc(c.detail)}</span></div>`).join('') : '<span class="muted">pas de rapport</span>');
-  text('state-sub', `tunnel ${d.upstream && d.upstream.ok ? 'OK' : 'COUPÉ'} · pool démarrée depuis ${fmtDuration(p.uptimeSeconds)} · exports il y a ${p.exportsAgeSeconds ?? '–'} s · données ${d.ageSeconds} s`);
-  set('feed', (d.events || []).slice(0, OBS ? 6 : 12).map(e => `<li><span class="t">${fmtTime(e.time)}</span><span class="dot ${e.level === 'error' ? 'bad' : e.level === 'warn' ? 'warn' : 'ok'}"></span><span>${esc(e.message)}</span></li>`).join('') || '<li class="muted">rien encore</li>');
-  set('blocks', (p.blocksFound || []).length ? (p.blocksFound).slice(0, OBS ? 7 : 40).map(b => `<div>bloc <b class="hd">${b.height}</b> <span class="muted">trouvé par ${esc(b.address || '?')}</span></div>`).join('') : '<span class="muted">aucun pour l’instant</span>');
+  set('checks', p.checks ? Object.entries(p.checks).map(([k, c]) => `<div><span class="dot ${k === 'reward' && c.state !== 'ok' && l.phase !== 'live' ? '' : c.state}"></span>${labels[k] || k} <span class="d">· ${esc(k === 'reward' && l.phase !== 'live' && rw && rw.mode === 'fallback' ? 'compteur à l’arrêt hors du live' : c.detail)}</span></div>`).join('') : '<span class="muted">pas de rapport</span>');
+  const sys = p.system || {};
+  text('state-sub', `Tunnel ${d.upstream && d.upstream.ok ? 'en marche' : 'coupé'}. Pool démarrée depuis ${fmtDuration(p.uptimeSeconds)}${sys.rssMb ? `, ${sys.rssMb} Mo de mémoire` : ''}${sys.loadAvg1 != null ? `, charge ${fr(sys.loadAvg1)}` : ''}. Dernier export du registre il y a ${p.exportsAgeSeconds ?? '–'} s, données vieilles de ${d.ageSeconds} s.`);
+  set('feed', (d.events || []).slice(0, 14).map(e => `<li><span class="t">${fmtTime(e.time)}</span><span class="dot ${e.level === 'error' ? 'bad' : e.level === 'warn' ? 'warn' : 'ok'}"></span><span>${esc(e.message)}</span></li>`).join('') || '<li class="muted">rien encore</li>');
+  set('blocks', (p.blocksFound || []).length ? (p.blocksFound).slice(0, 40).map(b => `<div>bloc <b class="hd">${b.height}</b> <span class="muted">trouvé par ${esc(b.address || '?')}</span></div>`).join('') : '<span class="muted">aucun pour l’instant</span>');
 }
 function tickClock() {
   text('clock', new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris' }));
   if (!LIVE) return;
   const start = Date.parse(LIVE.start), end = Date.parse(LIVE.end), now = Date.now();
-  const pct = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100));
-  $('progress').style.width = pct + '%';
+  $('progress').style.width = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100)) + '%';
   const el = $('window');
-  if (now < start) el.textContent = `début dans ${fmtDuration((start - now) / 1000)}`;
-  else if (now < end) el.textContent = `écoulé ${fmtDuration((now - start) / 1000)} · restant ${fmtDuration((end - now) / 1000)}`;
-  else el.textContent = 'live terminé';
+  if (now < start) el.textContent = `heure de Paris · début dans ${fmtDuration((start - now) / 1000)}`;
+  else if (now < end) el.textContent = `heure de Paris · écoulé ${fmtDuration((now - start) / 1000)} · restant ${fmtDuration((end - now) / 1000)}`;
+  else el.textContent = 'heure de Paris · live terminé';
 }
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
+  chartKey = b.dataset.key; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); renderChart();
+}));
+$('filter').addEventListener('input', renderOutputs);
+let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(renderChart, 150); });
 setInterval(tickClock, 1000);
 startPolling(renderDash, 10000);
+loadHistory(); setInterval(loadHistory, 60000);
+loadOutputs(); setInterval(loadOutputs, 30000);
 </script>
 </body>
 </html>

@@ -35,7 +35,7 @@ small, .small { font-size: .9rem; }
 .oc-brand span { color: var(--orange); }
 .oc-nav { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: flex-end; }
 .oc-nav a { font-family: var(--hd); font-weight: 600; font-size: 15px; color: var(--fg-85); padding: 4px 0; }
-.oc-nav a:nth-child(1) { color: var(--orange); } .oc-nav a:nth-child(2) { color: var(--peach); } .oc-nav a:nth-child(3) { color: var(--green); }
+.oc-nav a:nth-child(1) { color: var(--orange); } .oc-nav a:nth-child(2) { color: var(--peach); } .oc-nav a:nth-child(3) { color: var(--green); } .oc-nav a:nth-child(4) { color: var(--fg); }
 .oc-nav a:hover, .oc-nav a.on { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 
 /* étiquettes, têtes de section */
@@ -66,6 +66,8 @@ small, .small { font-size: .9rem; }
 .oc-rows { margin: 0; padding: 4px 20px; list-style: none; background: var(--card); border-radius: var(--r); }
 .oc-rows li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--fg-14); }
 .oc-rows li:last-child { border-bottom: 0; }
+.oc-rows.flat { padding: 0; margin-top: 16px; background: none; border-top: 1px solid var(--fg-14); }
+.oc-rows.flat li { grid-template-columns: 190px minmax(0, 1fr); padding: 10px 0; }
 .oc-rows .k { font-family: var(--hd); font-weight: 600; font-size: 13px; color: var(--fg-62); }
 .oc-rows .v { font-family: var(--mono); font-size: .92rem; color: var(--fg); overflow-wrap: anywhere; min-width: 0; }
 .oc-rows .v.tx { font-family: var(--tx); font-size: .95rem; color: var(--fg-85); }
@@ -108,6 +110,14 @@ select.oc-input option { background: var(--bg); color: var(--fg); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--fg-40); margin-right: 8px; vertical-align: 1px; }
 .dot.ok { background: var(--green); } .dot.warn { background: var(--peach); } .dot.bad { background: var(--red); }
 
+/* résultat d'une adresse, courbes */
+.addr-card { border: 1px solid var(--fg-14); }
+.addr-head { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+.addr-head code { font-size: .95rem; }
+.chart-read { min-height: 1.5em; font-size: .92rem; font-variant-numeric: tabular-nums; }
+.chart-empty { padding: 60px 0; text-align: center; }
+button.oc-cta { font-family: var(--hd); }
+
 /* notes, tableaux, barres */
 .oc-note { border-radius: var(--r-sm); background: var(--card); padding: 14px 18px; margin: 14px 0 0; color: var(--fg-85); }
 .oc-note.orange { background: rgba(255,129,94,.12); }
@@ -135,7 +145,7 @@ table.oc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   .oc-grid.c2, .oc-grid.c3, .oc-grid.c4 { grid-template-columns: 1fr; }
   .oc-grid.keep2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oc-rows { padding: 2px 16px; }
-  .oc-rows li { grid-template-columns: 1fr; gap: 6px; }
+  .oc-rows li, .oc-rows.flat li { grid-template-columns: 1fr; gap: 4px; }
   .oc-rows li .oc-cta { justify-self: start; }
   .oc-card { padding: 18px 16px; }
   .oc-stat .n { font-size: 1.9rem; }

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rejoindre · Pool du live Cryptoast 24 h</title>
+<meta name="description" content="Réglages pour brancher votre mineur sur la pool publique du live Cryptoast 24 h, règle de répartition de la récompense dans le bloc et vérification de votre adresse.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="stale" class="stale">Données en retard : la pool ne répond plus, les chiffres affichés sont anciens</div>
+<div class="wrap">
+
+  <header class="oc-topbar">
+    <a class="oc-brand" href="/">Pool du live <span>24 h</span></a>
+    <nav class="oc-nav">
+      <a href="/">Le live</a>
+      <a href="/rejoindre" class="on">Rejoindre</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/verifier">Mon adresse</a>
+      <span id="phase" class="oc-badge">…</span>
+    </nav>
+  </header>
+
+  <div id="testnet" class="oc-note test" style="display:none">Pool branchée sur un réseau de test (<span id="testnet-name"></span>) : les chiffres de difficulté, de chances et de récompense ne veulent rien dire tant que la pool n’est pas sur mainnet.</div>
+
+  <section class="oc-hero">
+    <div>
+      <span class="oc-label orange" id="hero-label">Live Cryptoast · 24 h</span>
+      <h1 style="margin-top:14px">Minons un bloc<br>ensemble.</h1>
+      <p class="oc-lede">Pendant 24 h, tous les mineurs branchés sur cette pool cherchent le même bloc Bitcoin. S’il tombe, la récompense est partagée au prorata du travail de chacun, directement dans le bloc, sans intermédiaire.</p>
+      <blockquote class="oc-quote"><span id="rule">…</span><cite class="oc-label muted">La règle, telle que codée dans la pool</cite></blockquote>
+    </div>
+    <aside class="oc-card fill">
+      <span class="oc-label">État du live</span>
+      <div class="oc-stat"><div class="n" id="countdown">–</div><div class="sub" id="countdown-sub">–</div></div>
+      <div class="oc-grid c2 keep2" style="margin-top:22px;gap:16px">
+        <div class="oc-stat"><span class="oc-label">Mineurs</span><div class="n sm" id="live-miners">–</div><div class="sub" id="live-miners-sub"></div></div>
+        <div class="oc-stat"><span class="oc-label">Hashrate</span><div class="n sm" id="live-hash">–</div><div class="sub">de la pool</div></div>
+        <div class="oc-stat"><span class="oc-label">Adresses</span><div class="n sm" id="live-addr">–</div><div class="sub">ont contribué</div></div>
+        <div class="oc-stat"><span class="oc-label">Chances</span><div class="n sm" id="live-pcum">–</div><div class="sub">cumulées depuis le début</div></div>
+      </div>
+      <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <span id="live-mode" class="oc-badge">…</span>
+        <span id="live-state" class="oc-badge">…</span>
+      </div>
+      <p style="margin:18px 0 0"><a class="oc-more" href="/">Voir le live →</a></p>
+    </aside>
+  </section>
+
+  <section class="oc-section" id="brancher">
+    <div class="oc-section-head"><span class="oc-label"><span class="n">01</span>Brancher votre mineur</span></div>
+    <div class="oc-grid c2">
+      <div>
+        <ul class="oc-rows">
+          <li id="row-sv2"><span class="k">Stratum V2, chiffré</span><span class="v" id="sv2">…</span><button class="oc-cta sm" data-copy="sv2">copier</button></li>
+          <li id="row-sv2key"><span class="k">Clé d’autorité V2</span><span class="v" id="sv2key">…</span><button class="oc-cta sm" data-copy="sv2key">copier</button></li>
+          <li id="row-tls"><span class="k">Stratum V1 chiffré (TLS)</span><span class="v" id="sv1tls">…</span><button class="oc-cta sm" data-copy="sv1tls">copier</button></li>
+          <li><span class="k">Stratum V1 simple</span><span class="v" id="sv1">…</span><button class="oc-cta sm" data-copy="sv1">copier</button></li>
+          <li><span class="k">Hôte</span><span class="v" id="host">…</span><button class="oc-cta sm" data-copy="host">copier</button></li>
+          <li><span class="k">Ports</span><span class="v" id="ports">3333</span><span></span></li>
+          <li><span class="k">Identifiant</span><span class="v" id="user">&lt;votre adresse bitcoin&gt;.&lt;nom de machine&gt;</span><span></span></li>
+          <li><span class="k">Mot de passe</span><span class="v">x</span><span></span></li>
+          <li><span class="k">Appareil lent</span><span class="v tx">Si votre appareil ne propose pas sa difficulté et n’envoie aucune share en 3 min, mettez <code>d=100</code> en mot de passe (la pool ajuste ensuite d’elle-même).</span><span></span></li>
+        </ul>
+        <p class="muted" style="margin-top:14px">Prenez la 1re ligne que votre appareil accepte. Le Stratum V1 simple fonctionne partout mais n’est pas chiffré : quelqu’un placé sur le trajet réseau pourrait détourner votre puissance de calcul, jamais vos bitcoins.</p>
+        <p class="muted" style="margin-top:14px">Le nom de machine est libre et n’est jamais affiché. Les shares de toutes vos machines s’additionnent sur l’adresse. La difficulté est ajustée automatiquement à chaque mineur.</p>
+      </div>
+      <div class="oc-card">
+        <span class="oc-label">Bitaxe (AxeOS)</span>
+        <ol class="oc-steps">
+          <li>Ouvrir l’interface du Bitaxe, onglet <b>Settings</b>.</li>
+          <li><b>Stratum URL</b> : <code id="host2">…</code>, <b>Port</b> : <code>3333</code>.</li>
+          <li><b>Stratum User</b> : <code>votreadresse.bitaxe1</code>, <b>Password</b> : <code>x</code>.</li>
+          <li><b>Save</b> puis <b>Restart</b>. Votre adresse apparaît sur cette page après 1 à 2 min.</li>
+          <li id="axe-tls">Liaison chiffrée : port <code id="tlsport2">3443</code> et option <b>TLS</b> activée, si votre firmware la propose.</li>
+          <li id="axe-sv2">En Stratum V2 (firmware 2.14 ou plus) : port <code id="sv2port2">4444</code> et la clé d’autorité ci-contre.</li>
+        </ol>
+        <p style="margin:16px 0 0"><b>NerdMiner, Lucky Miner, Avalon Nano et autres</b> : mêmes réglages. Si l’appareil demande une URL complète, copiez une des lignes ci-contre en entier, préfixe compris (<code>stratum+tcp://</code>, pas <code>https://</code>).</p>
+        <p style="margin:16px 0 0"><b>Braiins OS, Braiins Mini Miner</b> : collez la ligne Stratum V2 entière dans le champ de la pool, la clé est déjà dedans.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="oc-section" id="regle">
+    <div class="oc-section-head"><span class="oc-label"><span class="n">02</span>La règle de partage</span></div>
+    <div class="oc-grid c2">
+      <div>
+        <h2>1 % des shares, 1 % de la récompense.</h2>
+        <p>Pas de prime au trouveur, pas de commission. Le partage est écrit dans la transaction coinbase du bloc lui-même. Si le bloc tombe, vous êtes payé par le réseau Bitcoin, pas par nous. Il y a 3 exceptions, décrites ici : une part trop petite, un bloc déjà plein d’adresses, et le mode repli.</p>
+        <ul class="oc-list">
+          <li><b>Votre adresse</b> doit être une adresse dont vous détenez les clés, jamais une adresse d’exchange. Ne la changez pas pendant le live. Le paiement, s’il a lieu, est dépensable après 100 confirmations.</li>
+          <li><b>Part minimale</b> : <span id="minout">…</span>. En dessous, les parts sont regroupées et versées à <a href="https://opensats.org/" rel="noopener">OpenSats</a>, qui finance les contributeurs de Bitcoin et du logiciel libre. La transaction du don est publiée avec le registre.</li>
+          <li><b>Au plus <span id="maxout">…</span> adresses</b> dans le bloc. Au-delà, les plus petites parts sont payées à la main après le live, depuis l’adresse de repli, à l’adresse de minage inscrite au registre.</li>
+          <li><b>Aucune garantie</b>. C’est une loterie, vos chances sont calculées en direct ci-dessous.</li>
+        </ul>
+      </div>
+      <div class="oc-card">
+        <span class="oc-label">Adresse de repli</span>
+        <p>Contrôlée par Marius Farashi. Si la répartition automatique échoue pour une raison quelconque, 100 % de la récompense y arrive et la redistribution est faite à la main selon le même registre.</p>
+        <ul class="oc-rows"><li><span class="k">Adresse</span><span class="v" id="fallback">…</span><button class="oc-cta sm" data-copy="fallback">copier</button></li></ul>
+        <p class="muted" style="margin:14px 0 0">Le registre des shares (adresse, difficulté cumulée) est exporté toutes les 5 min avec son empreinte SHA-256, affichée en direct sur le <a href="/dashboard">dashboard</a>. Il est publié après le live, adresses tronquées.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="oc-section" id="chances">
+    <div class="oc-section-head"><span class="oc-label"><span class="n">03</span>Vos chances, honnêtement</span></div>
+    <div class="oc-grid c2" style="align-items:start">
+      <div class="oc-card">
+        <span class="oc-label">Calculez pour votre machine</span>
+        <div class="oc-field">
+          <div class="grow"><label class="oc-label muted" for="myhash" style="display:block;margin-bottom:4px">Votre hashrate</label><input class="oc-input num" type="number" id="myhash" value="1" min="0" step="0.1" inputmode="decimal"></div>
+          <div style="width:120px"><label class="oc-label muted" for="myunit" style="display:block;margin-bottom:4px">Unité</label><select class="oc-input" id="myunit"><option value="1e9">GH/s</option><option value="1e12" selected>TH/s</option><option value="1e15">PH/s</option></select></div>
+        </div>
+        <div class="oc-stat" style="margin-top:22px"><span class="oc-label">Seul, sur 24 h</span><div class="n" id="p-alone">–</div><div class="sub" id="p-alone-sub"></div></div>
+        <p class="muted" style="margin:18px 0 0">Probabilité = 1 − e<sup>−(hashrate × durée) / (difficulté × 2³²)</sup>. Un Bitaxe de 1 TH/s a environ <b id="p-1th">–</b> de chances sur 24 h.</p>
+      </div>
+      <div class="oc-grid c2">
+        <div class="oc-stat oc-card"><span class="oc-label">La pool, sur 24 h</span><div class="n" id="p-pool">–</div><div class="sub">au hashrate actuel</div></div>
+        <div class="oc-stat oc-card"><span class="oc-label">Cumulées</span><div class="n" id="p-cum">–</div><div class="sub">depuis le début du live</div></div>
+        <div class="oc-stat oc-card"><span class="oc-label">1 bloc tous les</span><div class="n" id="p-eta">–</div><div class="sub">en moyenne, pour la pool</div></div>
+        <div class="oc-stat oc-card"><span class="oc-label">Difficulté réseau</span><div class="n" id="difficulty">–</div><div class="sub" id="height-sub">–</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="oc-section" id="verifier">
+    <div class="oc-section-head"><span class="oc-label"><span class="n">04</span>Mon adresse est-elle vue ?</span></div>
+    <div class="oc-grid c2" style="align-items:start">
+      <div>
+        <p>Entrez l’adresse utilisée comme identifiant. Avant le live, la page dit si votre mineur est bien connecté. Pendant le live, elle donne votre part, votre rang et le montant que vous recevriez.</p>
+        <div class="oc-field">
+          <div class="grow"><input class="oc-input mono" type="text" id="addr" placeholder="bc1q… ou 1… ou 3…" autocomplete="off" spellcheck="false" aria-label="Adresse bitcoin"></div>
+          <button class="oc-cta orange" id="check">Vérifier</button>
+        </div>
+        <p class="muted small" style="margin:14px 0 0"><a href="/verifier?exemple=bloc">Voir un exemple de résultat →</a></p>
+      </div>
+      <div id="addr-result"></div>
+    </div>
+  </section>
+
+  <section class="oc-section" id="savoir">
+    <div class="oc-section-head"><span class="oc-label"><span class="n">05</span>À savoir</span></div>
+    <div class="oc-grid c2">
+      <ul class="oc-list" style="margin:0">
+        <li>Les sats reçus sont un revenu de minage. Leur traitement fiscal dépend de votre situation. Cryptoast et Offchain Media ne donnent pas de conseil fiscal.</li>
+        <li>La pool tourne sur un nœud Bitcoin personnel, relayée par un serveur public. Si elle tombe, votre mineur se reconnecte seul et les shares déjà acceptées sont conservées.</li>
+      </ul>
+      <ul class="oc-list" style="margin:0">
+        <li>Le code est un fork de <a href="https://github.com/KevinGuest/lido" rel="noopener">Lido</a>, lui-même fork de Public Pool, modifié pour la répartition. Il est publié avec le registre.</li>
+        <li>Si le bloc tombe, la coinbase contient toutes les sorties listées sur le dashboard, vérifiables sur n’importe quel explorateur.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="oc-footer">
+    <div>
+      Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.<br>Données rafraîchies toutes les 10 s.
+    </div>
+    <div class="links"><a href="/">Le live</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a></div>
+  </footer>
+</div>
+<script src="/common.js"></script>
+<script>
+let D = null;
+function renderIndex(d) {
+  D = d;
+  const c = d.connect || {}, r = d.rule || {}, rw = d.reward, m = d.miners || {}, n = d.network || {}, ch = d.chances || {}, l = d.live || {};
+  const test = isTestNetwork(d);
+  $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', r.network);
+  text('sv1', c.sv1 || '–'); text('sv2', c.sv2 || '–'); text('host', c.host || '–'); text('host2', c.host || '–');
+  text('sv2key', c.sv2AuthorityPublicKey || '…'); text('sv1tls', c.sv1Tls || '–');
+  // only show the ways in that are really open on the relay
+  for (const id of ['row-sv2', 'row-sv2key', 'axe-sv2']) $(id).style.display = c.sv2Enabled ? '' : 'none';
+  for (const id of ['row-tls', 'axe-tls']) $(id).style.display = c.sv1Tls ? '' : 'none';
+  text('ports', [c.sv2Enabled ? `${c.sv2Port} (V2)` : null, c.sv1Tls ? `${c.sv1TlsPort} (V1 chiffré)` : null, `${c.sv1Port || 3333} (V1 simple)`].filter(Boolean).join(', '));
+  if (c.sv1TlsPort) text('tlsport2', c.sv1TlsPort); if (c.sv2Port) text('sv2port2', c.sv2Port);
+  text('rule', r.text || '');
+  text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
+  text('maxout', r.maxOutputs ?? '–');
+  text('fallback', r.fallbackAddress || '–');
+  if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
+  renderPhaseBadge(l);
+  if (l.phase === 'before') { text('countdown', fmtDuration((Date.parse(l.start) - Date.now()) / 1000)); text('countdown-sub', `avant le début, le ${fmtDateTime(l.start)}, heure de Paris`); }
+  else if (l.phase === 'live') { text('countdown', fmtDuration(l.remainingSeconds)); text('countdown-sub', `restantes, fin le ${fmtDateTime(l.end)}, heure de Paris`); }
+  else { text('countdown', 'Terminé'); text('countdown-sub', `le ${fmtDateTime(l.end)}, heure de Paris`); }
+  text('live-miners', m.live ?? '–'); text('live-miners-sub', `${m.liveV1 ?? 0} en V1, ${m.liveV2 ?? 0} en V2`);
+  text('live-hash', fmtHash(m.hashRate));
+  text('live-addr', rw ? rw.participants : '–');
+  text('live-pcum', fmtProb(ch.pCumulativeSinceStart));
+  renderStateBadges(d, 'live-state', 'live-mode');
+  text('difficulty', n.difficulty ? fmtCompact(n.difficulty) : '–'); text('height-sub', n.height ? `bloc ${n.height.toLocaleString('fr-FR')}` : '–');
+  text('p-pool', fmtProb(ch.pFull24h));
+  text('p-cum', fmtProb(ch.pCumulativeSinceStart));
+  text('p-eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–');
+  text('p-1th', n.difficulty ? fmtProb(pBlock(1e12, 86400, n.difficulty)) : '–');
+  renderMine();
+}
+function renderMine() {
+  const diff = D && D.network && D.network.difficulty;
+  const h = parseFloat($('myhash').value) * parseFloat($('myunit').value);
+  const p = pBlock(h, 86400, diff);
+  text('p-alone', diff ? fmtProb(p) : '–'); text('p-alone-sub', diff && p > 0 ? `soit ${fmtOdds(p)}` : '');
+}
+$('myhash').addEventListener('input', renderMine); $('myunit').addEventListener('change', renderMine);
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText($(b.dataset.copy).textContent, b)));
+setupAddressCheck('addr', 'check', 'addr-result');
+startPolling(renderIndex, 10000);
+</script>
+</body>
+</html>

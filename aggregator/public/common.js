@@ -1,38 +1,43 @@
 // Shared helpers for the public page and the dashboard (vanilla JS, no build step).
 const TWO32 = 4294967296;
+/** decimal comma, as numbers are written in French */
+function fr(s) { return String(s).replace('.', ','); }
 
 function fmtHash(h) {
   if (!Number.isFinite(h) || h <= 0) return '0 H/s';
   const u = ['H/s', 'kH/s', 'MH/s', 'GH/s', 'TH/s', 'PH/s', 'EH/s'];
   let i = 0; while (h >= 1000 && i < u.length - 1) { h /= 1000; i++; }
-  return `${h < 10 ? h.toFixed(2) : h < 100 ? h.toFixed(1) : Math.round(h)} ${u[i]}`;
+  return `${fr(h < 10 ? h.toFixed(2) : h < 100 ? h.toFixed(1) : Math.round(h))} ${u[i]}`;
 }
 function fmtCompact(n) {
   if (!Number.isFinite(n)) return '–';
   if (n === 0) return '0';
-  if (Math.abs(n) < 1) return n.toPrecision(3);
+  if (Math.abs(n) < 1) return fr(n.toPrecision(3));
   const u = ['', 'k', 'M', 'G', 'T', 'P', 'E'];
   let i = 0; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
-  return `${n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.round(n)}${u[i]}`;
+  return `${fr(n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.round(n))}${u[i]}`;
 }
 function fmtBtc(sats) {
   if (!Number.isFinite(sats)) return '–';
-  return (sats / 1e8).toFixed(8).replace(/0+$/, '').replace(/\.$/, '') + ' BTC';
+  return fr((sats / 1e8).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')) + ' BTC';
 }
 function fmtSats(sats) { return Number.isFinite(sats) ? sats.toLocaleString('fr-FR') + ' sats' : '–'; }
-function fmtPct(p, digits = 2) { return Number.isFinite(p) ? `${(p * 100).toFixed(digits)} %` : '–'; }
+function fmtPct(p, digits = 2) { return Number.isFinite(p) ? `${fr((p * 100).toFixed(digits))} %` : '–'; }
+/** a percentage already computed by the pool (2 decimals) */
+function fmtSharePercent(v) { return Number.isFinite(Number(v)) ? `${Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %` : '–'; }
 function fmtProb(p) {
   if (!Number.isFinite(p) || p <= 0) return '0 %';
-  if (p < 1e-6) return `${(p * 100).toExponential(2)} %`;
-  if (p < 0.01) return `${(p * 100).toFixed(4)} %`;
-  return `${(p * 100).toFixed(2)} %`;
+  if (p < 1e-6) return `${fr((p * 100).toFixed(Math.min(14, 1 - Math.floor(Math.log10(p * 100)))))} %`;
+  if (p < 0.01) return `${fr((p * 100).toFixed(4))} %`;
+  return `${fr((p * 100).toFixed(2))} %`;
 }
 function fmtDuration(s) {
   if (!Number.isFinite(s) || s < 0) return '–';
   if (s > 0 && s < 1) return '< 1 s';
   s = Math.round(s);
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  if (d > 365) return `${(d / 365).toFixed(1)} ans`;
+  if (d > 36500) return `${Math.round(d / 365).toLocaleString('fr-FR')} ans`;
+  if (d > 365) return `${fr((d / 365).toFixed(1))} ans`;
   if (d > 0) return `${d} j ${h} h`;
   if (h > 0) return `${h} h ${String(m).padStart(2, '0')} min`;
   if (m > 0) return `${m} min ${String(sec).padStart(2, '0')} s`;
@@ -44,9 +49,9 @@ function fmtRatio(r) {
   if (r >= 1) return '100 %';
   const pct = r * 100;
   if (pct === 0) return '0 %';
-  if (pct >= 1) return `${pct.toFixed(2)} %`;
-  if (pct >= 1e-7) return `${Number(pct.toPrecision(2)).toString().replace('e-', 'e-')} %`;
-  return `${pct.toExponential(1)} %`;
+  if (pct >= 1) return `${fr(pct.toFixed(2))} %`;
+  if (pct >= 1e-7) return `${fr(Number(pct.toPrecision(2)).toFixed(9).replace(/0+$/, ''))} %`;
+  return 'moins de 0,0000001 %';
 }
 /** best share expressed against the block difficulty */
 function fmtBestShare(best, ratio) {
@@ -62,7 +67,7 @@ function fmtOdds(p) {
   return n >= 1e6 ? `1 sur ${fmtCompact(n)}` : `1 sur ${Math.round(n).toLocaleString('fr-FR')}`;
 }
 function fmtTime(iso) { try { return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Paris' }); } catch { return '–'; } }
-function fmtDateTime(iso) { try { return new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' }); } catch { return '–'; } }
+function fmtDateTime(iso) { try { const d = new Date(iso); return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })} à ${fmtHour(d)}`; } catch { return '–'; } }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function $(id) { return document.getElementById(id); }
 function set(id, html) { const el = $(id); if (el) el.innerHTML = html; }
@@ -78,7 +83,7 @@ function sparkline(points, key, width = 300, height = 60) {
   const max = Math.max(...vals) || 1, min = 0;
   const step = width / (vals.length - 1);
   const d = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${(i * step).toFixed(1)},${(height - 4 - ((v - min) / (max - min || 1)) * (height - 8)).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#f7931a" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#ff815e" stroke-width="2"/></svg>`;
 }
 
 /** probability of >= 1 block when hashing at `hashRate` H/s for `seconds` at `difficulty` */
@@ -115,9 +120,180 @@ function startPolling(render, intervalMs = 10000) {
   tick();
   setInterval(tick, intervalMs);
 }
-function notSeenHtml(j) {
-  const head = `<span class="oc-label muted">Pas encore vue</span><p style="margin:8px 0 0"><code>${esc(j.address)}</code></p>`;
-  if (j.phase === 'before') return `<div class="oc-note">${head}<p style="margin:8px 0 0">Le compteur démarre le ${fmtDateTime(j.liveStart)}, heure de Paris. Vous pouvez brancher votre mineur avant pour tester vos réglages, mais ses shares ne comptent qu’à partir de cette heure.</p></div>`;
-  if (j.phase === 'after') return `<div class="oc-note">${head}<p style="margin:8px 0 0">Le live est terminé et cette adresse n’a aucune share enregistrée pendant les 24 h.</p></div>`;
-  return `<div class="oc-note">${head}<p style="margin:8px 0 0">Aucune share acceptée pour l’instant. Vérifiez l’identifiant (adresse.nom), le port, et attendez 1 à 2 min après la connexion.</p></div>`;
+
+/** phase badge and nav state shared by every page */
+function badge(el, cls, label) { if (el) { el.className = 'oc-badge ' + cls; el.textContent = label; } }
+function renderPhaseBadge(l) {
+  const ph = $('phase'); if (!ph || !l) return;
+  if (l.phase === 'live') badge(ph, 'live', 'Live en cours'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Live terminé');
+}
+/** "1 adresse", "2 adresses" */
+function pl(n, word) { return `${Number(n || 0).toLocaleString('fr-FR')} ${word}${n > 1 ? 's' : ''}`; }
+function fmtDay(iso) { try { return new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); } catch { return '–'; } }
+function fmtHour(t) { return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ').replace(/^0/, '').replace(/ h 00$/, ' h'); }
+
+// ---------------------------------------------------------------- chart
+
+function niceMax(v) {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 1.5, 2, 3, 4, 5, 6, 8, 10]) if (v <= m * p) return m * p;
+  return 10 * p;
+}
+/**
+ * Line chart drawn at the real pixel width of `el`. `points` are { t, [key] }, `range` is { from, to } in ms
+ * (the curve fills the axis as the live goes on), `fmt` formats a value for the axis and the readout.
+ */
+function drawChart(el, points, key, fmt, range) {
+  const pts = (points || []).filter(p => Number.isFinite(Number(p[key])));
+  if (pts.length < 2) { el.innerHTML = '<div class="chart-empty muted">Pas encore assez de relevés pour tracer la courbe.</div>'; return; }
+  const W = Math.max(280, el.clientWidth), H = 330, L = 2, R = 2, T = 26, B = 26;
+  const t0 = range ? range.from : pts[0].t, t1 = range ? range.to : pts[pts.length - 1].t, span = Math.max(1, t1 - t0);
+  const max = niceMax(Math.max(...pts.map(p => Number(p[key]))));
+  const x = t => L + ((t - t0) / span) * (W - L - R), y = v => T + (1 - v / max) * (H - T - B);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(Number(p[key])).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(pts[pts.length - 1].t).toFixed(1)},${y(0)} L${x(pts[0].t).toFixed(1)},${y(0)} Z`;
+  let grid = '';
+  for (const f of [0, 0.5, 1]) {
+    grid += `<line x1="${L}" x2="${W - R}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="rgba(255,255,255,.09)"/>`;
+    if (f > 0) grid += `<text x="${L + 2}" y="${y(max * f) - 6}" fill="rgba(255,255,255,.62)" font-size="12">${esc(fmt(max * f))}</text>`;
+  }
+  const hours = span / 3600_000, stepH = [1, 2, 3, 4, 6, 12].find(s => hours / s <= (W < 520 ? 4 : 8)) || 12;
+  let ticks = '';
+  const first = Math.ceil(t0 / (stepH * 3600_000)) * stepH * 3600_000;
+  for (let t = first; t <= t1; t += stepH * 3600_000) {
+    const anchor = x(t) < 30 ? 'start' : x(t) > W - 30 ? 'end' : 'middle';
+    ticks += `<text x="${x(t).toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="rgba(255,255,255,.62)" font-size="12">${esc(fmtHour(t))}</text>`;
+  }
+  el.innerHTML = `<div class="chart-read muted" aria-live="off"></div><svg width="${W}" height="${H}" role="img" style="display:block;touch-action:pan-y">${grid}${ticks}
+    <path d="${area}" fill="rgba(255,129,94,.10)"/><path d="${line}" fill="none" stroke="#ff815e" stroke-width="2" stroke-linejoin="round"/>
+    <line class="cur" y1="${T}" y2="${H - B}" stroke="rgba(255,255,255,.4)" style="display:none"/><circle class="cur" r="4" fill="#ff815e" style="display:none"/></svg>`;
+  const svg = el.querySelector('svg'), read = el.querySelector('.chart-read'), curLine = svg.querySelector('line.cur'), curDot = svg.querySelector('circle.cur');
+  const last = pts[pts.length - 1];
+  const idle = () => { read.textContent = `Dernier relevé, ${fmtHour(last.t)} : ${fmt(Number(last[key]))}`; curLine.style.display = curDot.style.display = 'none'; };
+  idle();
+  svg.addEventListener('pointermove', e => {
+    const px = e.clientX - svg.getBoundingClientRect().left, t = t0 + ((px - L) / (W - L - R)) * span;
+    let best = pts[0]; for (const p of pts) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+    curLine.setAttribute('x1', x(best.t)); curLine.setAttribute('x2', x(best.t)); curDot.setAttribute('cx', x(best.t)); curDot.setAttribute('cy', y(Number(best[key])));
+    curLine.style.display = curDot.style.display = '';
+    read.textContent = `${fmtHour(best.t)} : ${fmt(Number(best[key]))}`;
+  });
+  svg.addEventListener('pointerleave', idle);
+}
+
+// ---------------------------------------------------------------- "Mon adresse"
+
+function addressBadge(j) {
+  if (!j.known) return j.connected && j.connected.workers > 0 ? ['warn', 'Connectée, pas encore comptée'] : ['', 'Pas encore vue'];
+  if (j.excludedReason === 'below-min-output') return ['warn', 'Sous la part minimale'];
+  if (j.excludedReason === 'over-max-outputs') return ['warn', 'Hors des sorties du bloc'];
+  if (j.excludedReason) return ['bad', 'Adresse refusée'];
+  return ['ok', 'Dans le bloc'];
+}
+function addressRows(rows) {
+  return `<ul class="oc-rows flat">${rows.filter(Boolean).map(([k, v]) => `<li><span class="k">${k}</span><span class="v tx">${v}</span></li>`).join('')}</ul>`;
+}
+function liveRows(j) {
+  const c = j.connected || {};
+  return [
+    ['Machines connectées', c.workers > 0 ? `${c.workers} en ce moment` : 'aucune en ce moment'],
+    c.workers > 0 ? ['Hashrate mesuré', fmtHash(c.hashRate)] : null,
+    c.workers > 0 && c.since ? ['Connectée depuis', fmtDateTime(c.since)] : null,
+    j.bestDifficulty > 0 ? ['Meilleure share', `${fmtCompact(j.bestDifficulty)}${j.bestRatio ? `, soit ${fmtRatio(j.bestRatio)} de la difficulté d’un bloc` : ''}`] : null,
+  ];
+}
+/** HTML of the result for one address, from the /address/<a> answer */
+function addressHtml(j) {
+  const [cls, label] = addressBadge(j);
+  const head = `<div class="addr-head"><span class="oc-badge ${cls}">${label}</span><code>${esc(j.address)}</code></div>`;
+  const foot = `<p class="muted small" style="margin:14px 0 0">Relevé à ${fmtTime(j.time)}, heure de Paris. Mise à jour toutes les 10 s.</p>`;
+  if (!j.known) {
+    const c = j.connected || {};
+    let msg;
+    if (c.workers > 0 && j.phase === 'before') msg = `Votre mineur est bien branché, vos réglages sont bons. Le compteur démarre le ${fmtDateTime(j.liveStart)}, heure de Paris. Vos shares compteront à partir de cette heure, sans rien changer.`;
+    else if (c.workers > 0 && j.phase === 'live') msg = 'Votre mineur est connecté mais aucune share n’est encore comptée. Attendez 1 à 2 min.';
+    else if (c.workers > 0) msg = 'Votre mineur est connecté, mais le live est terminé. Ces shares ne comptent plus.';
+    else if (j.phase === 'before') msg = `Aucun mineur connecté avec cette adresse. Vous pouvez brancher le vôtre dès maintenant pour tester vos réglages. Le compteur démarre le ${fmtDateTime(j.liveStart)}, heure de Paris.`;
+    else if (j.phase === 'after') msg = 'Le live est terminé et cette adresse n’a aucune share enregistrée pendant les 24 h.';
+    else msg = 'Aucune share acceptée pour l’instant. Vérifiez l’identifiant (adresse.nom), le port, et attendez 1 à 2 min après la connexion.';
+    return `<div class="oc-card addr-card">${head}<p style="margin:14px 0 0">${msg}</p>${c.workers > 0 ? addressRows(liveRows(j)) : ''}${foot}</div>`;
+  }
+  const below = j.excludedReason === 'below-min-output', over = j.excludedReason === 'over-max-outputs';
+  const amount = j.excludedReason ? j.owed : j.projectedValue;
+  const where = below ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : over ? 'payé à la main après le live, depuis l’adresse de repli' : j.excludedReason ? esc(j.excludedReason) : 'écrit dans le bloc, payé par le réseau Bitcoin';
+  const bar = below && j.minOutputSats ? `<div style="margin-top:18px"><div class="oc-bar"><span style="width:${Math.min(100, (j.owed / j.minOutputSats) * 100).toFixed(1)}%"></span></div>
+    <p class="muted small" style="margin:8px 0 0">Il manque ${fmtSats(Math.max(0, j.minOutputSats - j.owed))} à votre part pour entrer dans le bloc. Elle grandit avec chaque share.</p></div>` : '';
+  return `<div class="oc-card addr-card">${head}
+    <div class="oc-grid c3" style="gap:14px;margin-top:18px">
+      <div class="oc-stat"><span class="oc-label">Votre part</span><div class="n sm">${fmtRatio(j.shareExact)}</div><div class="sub">du travail de la pool</div></div>
+      <div class="oc-stat"><span class="oc-label">Si le bloc tombait maintenant</span><div class="n sm">${fmtSats(amount)}</div><div class="sub">${where}</div></div>
+      <div class="oc-stat"><span class="oc-label">Rang</span><div class="n sm">${j.rank ? (j.rankCapped ? 'au-delà de 500' : j.rank) : '–'}</div><div class="sub">sur ${j.participants ?? '–'} adresses au registre</div></div>
+    </div>${bar}
+    ${addressRows([
+      ['Travail compté', `${fmtCompact(j.weight)} de difficulté cumulée`],
+      ['Shares comptées', `${(j.sharesCounted || 0).toLocaleString('fr-FR')}, sur ${j.workers} machine(s)${j.protocols && j.protocols.length ? ' en ' + j.protocols.map(p => p === 'sv2' ? 'Stratum V2' : 'Stratum V1').join(' et ') : ''}`],
+      j.firstSeen ? ['1re share comptée', fmtDateTime(j.firstSeen)] : null,
+      j.lastSeen ? ['Dernière share comptée', fmtDateTime(j.lastSeen)] : null,
+      ...liveRows(j),
+    ])}${foot}</div>`;
+}
+/** made-up answers, so that anyone can see what the page shows before plugging a miner */
+function addressExample(kind) {
+  const now = Date.now(), iso = ms => new Date(ms).toISOString();
+  const base = { address: 'bc1q…votre adresse', coinbaseValue: 315662712, minOutputSats: 2100, participants: 212, phase: 'live', liveStart: iso(now - 6 * 3600e3), liveEnd: iso(now + 18 * 3600e3), time: iso(now), rankCapped: false };
+  if (kind === 'avant') return { ...base, known: false, weight: 0, phase: 'before', liveStart: iso(now + 36 * 3600e3), connected: { workers: 1, hashRate: 1.21e12, since: iso(now - 25 * 60e3), lastSeen: iso(now - 4e3) }, bestDifficulty: 48200, bestRatio: 48200 / 145e12 };
+  if (kind === 'petite') return { ...base, known: true, weight: 4310, shareExact: 0.0000037, sharePercent: 0, projectedValue: 0, excludedReason: 'below-min-output', owed: 1168, rank: 188, workers: 1, sharesCounted: 912, protocols: ['sv1'], firstSeen: iso(now - 5.6 * 3600e3), lastSeen: iso(now - 31e3), connected: { workers: 1, hashRate: 5.5e7, since: iso(now - 5.7 * 3600e3), lastSeen: iso(now - 31e3) }, bestDifficulty: 921, bestRatio: 921 / 145e12 };
+  return { ...base, known: true, weight: 6.13e9, shareExact: 0.0042, sharePercent: 0.42, projectedValue: 1325783, excludedReason: null, owed: 0, rank: 37, workers: 2, sharesCounted: 18420, protocols: ['sv1', 'sv2'], firstSeen: iso(now - 5.9 * 3600e3), lastSeen: iso(now - 6e3), connected: { workers: 2, hashRate: 2.38e12, since: iso(now - 5.95 * 3600e3), lastSeen: iso(now - 6e3) }, bestDifficulty: 1.92e9, bestRatio: 1.92e9 / 145e12 };
+}
+/**
+ * Wires an address form: `input`, `button`, `out` are element ids. Refreshes every 10 s once an
+ * address is shown, and keeps the address in the URL so the page can be bookmarked.
+ */
+function setupAddressCheck(input, button, out, examples) {
+  let current = null, timer = null;
+  const show = async (quiet) => {
+    if (!current) return;
+    try {
+      const res = await fetch('/address/' + encodeURIComponent(current));
+      const j = await res.json();
+      if (!res.ok) { if (!quiet || res.status !== 429) $(out).innerHTML = `<div class="oc-note bad">${esc(j.error || 'erreur')}</div>`; return; }
+      $(out).innerHTML = addressHtml(j);
+    } catch { if (!quiet) $(out).innerHTML = '<div class="oc-note bad">Impossible de joindre le serveur.</div>'; }
+  };
+  const check = () => {
+    const a = $(input).value.trim(); if (!a) return;
+    current = a; $(out).innerHTML = '<p class="muted">Vérification…</p>';
+    try { history.replaceState(null, '', location.pathname + '?address=' + encodeURIComponent(a) + location.hash); } catch {}
+    clearInterval(timer); timer = setInterval(() => show(true), 10000);
+    show(false);
+  };
+  $(button).addEventListener('click', check);
+  $(input).addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
+  if (examples) document.querySelectorAll(examples).forEach(b => b.addEventListener('click', () => {
+    current = null; clearInterval(timer);
+    $(out).innerHTML = `<div class="oc-note test" style="margin:0 0 12px">Exemple avec des chiffres inventés, pour montrer ce que la page affiche.</div>${addressHtml(addressExample(b.dataset.example))}`;
+  }));
+  const q = new URLSearchParams(location.search);
+  if (q.get('address')) { $(input).value = q.get('address'); check(); }
+  else if (q.get('exemple') && examples) { const b = document.querySelector(`${examples}[data-example="${CSS.escape(q.get('exemple'))}"]`) || document.querySelector(examples); if (b) b.click(); }
+}
+
+/**
+ * Overall state of the pool as shown to the public. Outside the live the counter is off on purpose and
+ * the pool reports that as a warning: it is not a fault, so it does not turn the badge orange.
+ */
+function poolState(d) {
+  const p = d.pool || {}, checks = p.checks || {};
+  let st = p.overall || 'down';
+  if (st === 'degraded' && d.live && d.live.phase !== 'live' && Object.entries(checks).every(([k, c]) => c.state === 'ok' || k === 'reward')) st = 'ok';
+  return st;
+}
+function renderStateBadges(d, stateId, modeId) {
+  const st = poolState(d), rw = d.reward, live = d.live && d.live.phase === 'live';
+  badge($(stateId), st === 'ok' ? 'ok' : st === 'degraded' ? 'warn' : 'bad', st === 'ok' ? 'Pool en marche' : st === 'degraded' ? 'Pool dégradée' : 'Pool hors service');
+  if (!rw) return;
+  if (rw.mode === 'split') badge($(modeId), 'ok', 'Répartition automatique');
+  else if (rw.mode === 'fallback') badge($(modeId), live ? 'warn' : '', live ? 'Mode repli' : 'Compteur à l’arrêt');
+  else badge($(modeId), '', rw.mode === 'pending' ? 'Démarrage en cours' : rw.mode);
 }
