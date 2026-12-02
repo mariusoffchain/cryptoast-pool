@@ -30,7 +30,9 @@ small, .small { font-size: .9rem; }
 
 /* barre haute */
 .oc-topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 0; }
-.oc-brand { font-family: var(--hd); font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; color: var(--fg); white-space: nowrap; }
+.oc-brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--hd); font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; color: var(--fg); white-space: nowrap; }
+.oc-brand img { display: block; flex: none; }
+.oc-brand em { font-style: normal; }
 .oc-brand:hover { text-decoration: none; }
 .oc-brand span { color: var(--orange); }
 .oc-nav { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: flex-end; }
