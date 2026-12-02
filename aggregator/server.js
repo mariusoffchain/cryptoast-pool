@@ -354,6 +354,8 @@ function serveStatic(res, file) {
     if (!abs.startsWith(PUBLIC_DIR)) return send(res, 403, 'forbidden', 'text/plain');
     fs.readFile(abs, (err, buf) => {
         if (err) return send(res, 404, 'not found', 'text/plain');
+        // share cards need absolute addresses: the pages carry a placeholder for the public origin
+        if (abs.endsWith('.html')) buf = Buffer.from(buf.toString('utf8').replaceAll('__ORIGIN__', `https://${DOMAIN}`));
         send(res, 200, buf, MIME[path.extname(abs)] || 'application/octet-stream', { 'Cache-Control': 'public, max-age=30' });
     });
 }
@@ -435,6 +437,7 @@ const server = http.createServer(async (req, res) => {
         return fs.readFile(path.join(EXPORTS_DIR, 'public', name), (err, buf) => err ? send(res, 404, 'not found', 'text/plain') : send(res, 200, buf, MIME[path.extname(name)] || 'application/octet-stream'));
     }
 
+    if (p === '/favicon.ico') return serveStatic(res, 'favicon-32.png');
     if (p === '/' || p === '/index.html' || p === '/live') return serveStatic(res, 'index.html');
     if (p === '/rejoindre' || p === '/join') return serveStatic(res, 'rejoindre.html');
     if (p === '/dashboard') return serveStatic(res, 'dashboard.html');
