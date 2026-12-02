@@ -111,6 +111,7 @@ function startPolling(render, intervalMs = 10000) {
         // jamais jointe : la pool n'est pas encore ouverte, ce n'est pas une panne
         if (d.upstream && !d.upstream.ok && !d.upstream.lastGoodAt) stale.textContent = 'La pool n’est pas encore ouverte. Les réglages ci-dessous seront actifs avant le live.';
       }
+      renderBlockBar(d);
       render(d);
     } catch (e) {
       failures++;
@@ -204,6 +205,19 @@ function liveRows(j) {
     j.bestDifficulty > 0 ? ['Meilleure share', `${fmtCompact(j.bestDifficulty)}${j.bestRatio ? `, soit ${fmtRatio(j.bestRatio)} de la difficulté d’un bloc` : ''}`] : null,
   ];
 }
+/** shown on top of an address when the pool has found a block during the live */
+function blocksNote(j) {
+  const b = (j.blocks || [])[0]; if (!b) return '';
+  return `<div class="oc-note found" style="margin:0 0 16px"><b>La pool a trouvé le bloc ${Number(b.height).toLocaleString('fr-FR')}</b>, le ${fmtDateTime(b.time)}. Si votre adresse était dans le bloc à ce moment-là, votre part figure dans sa transaction coinbase, visible sur un explorateur de blocs et dépensable après 100 confirmations.</div>`;
+}
+/** bar across the top of every page when the pool has found a block during the live */
+function renderBlockBar(d) {
+  const b = ((d.pool || {}).blocksFound || []).find(x => x.inLive);
+  let el = $('blockbar');
+  if (!b) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('a'); el.id = 'blockbar'; el.className = 'blockbar'; el.href = '/dashboard'; document.body.prepend(el); }
+  el.textContent = `Bloc ${Number(b.height).toLocaleString('fr-FR')} trouvé par la pool le ${fmtDateTime(b.time)}. La récompense est partagée dans le bloc.`;
+}
 /** HTML of the result for one address, from the /address/<a> answer */
 function addressHtml(j) {
   const [cls, label] = addressBadge(j);
@@ -218,14 +232,24 @@ function addressHtml(j) {
     else if (j.phase === 'before') msg = `Aucun mineur connecté avec cette adresse. Vous pouvez brancher le vôtre dès maintenant pour tester vos réglages. Le compteur démarre le ${fmtDateTime(j.liveStart)}, heure de Paris.`;
     else if (j.phase === 'after') msg = 'Le live est terminé et cette adresse n’a aucune share enregistrée pendant les 24 h.';
     else msg = 'Aucune share acceptée pour l’instant. Vérifiez l’identifiant (adresse.nom), le port, et attendez 1 à 2 min après la connexion.';
-    return `<div class="oc-card addr-card">${head}<p style="margin:14px 0 0">${msg}</p>${c.workers > 0 ? addressRows(liveRows(j)) : ''}${foot}</div>`;
+    // nothing is counted yet: show what this hashrate would weigh if a block fell, as an estimate
+    let est = '';
+    if (c.workers > 0 && c.hashRate > 0 && j.poolHashRate > 0 && j.coinbaseValue > 0 && j.phase !== 'after') {
+      const share = Math.min(1, c.hashRate / j.poolHashRate), sats = Math.floor(share * j.coinbaseValue), small = j.minOutputSats && sats < j.minOutputSats;
+      est = `<div class="oc-grid c3" style="gap:14px;margin-top:18px">
+        <div class="oc-stat"><span class="oc-label">Part estimée</span><div class="n sm">${fmtRatio(share)}</div><div class="sub">de la puissance de la pool, en ce moment</div></div>
+        <div class="oc-stat"><span class="oc-label">Si la pool minait un bloc</span><div class="n sm">environ ${fmtSats(sats)}</div><div class="sub">${small ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : 'si cette part tenait pendant tout le live'}</div></div>
+        <div class="oc-stat"><span class="oc-label">Récompense du bloc</span><div class="n sm">${fmtBtc(j.coinbaseValue)}</div><div class="sub">partagée entre tous les mineurs</div></div>
+      </div><p class="muted small" style="margin:10px 0 0">Estimation d’après le hashrate mesuré. Le vrai calcul se fait sur les shares comptées pendant le live, et la part baisse quand d’autres mineurs arrivent.</p>`;
+    }
+    return `<div class="oc-card addr-card">${blocksNote(j)}${head}<p style="margin:14px 0 0">${msg}</p>${est}${c.workers > 0 ? addressRows(liveRows(j)) : ''}${foot}</div>`;
   }
   const below = j.excludedReason === 'below-min-output', over = j.excludedReason === 'over-max-outputs';
   const amount = j.excludedReason ? j.owed : j.projectedValue;
   const where = below ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : over ? 'payé à la main après le live, depuis l’adresse de repli' : j.excludedReason ? esc(j.excludedReason) : 'écrit dans le bloc, payé par le réseau Bitcoin';
   const bar = below && j.minOutputSats ? `<div style="margin-top:18px"><div class="oc-bar"><span style="width:${Math.min(100, (j.owed / j.minOutputSats) * 100).toFixed(1)}%"></span></div>
     <p class="muted small" style="margin:8px 0 0">Il manque ${fmtSats(Math.max(0, j.minOutputSats - j.owed))} à votre part pour entrer dans le bloc. Elle grandit avec chaque share.</p></div>` : '';
-  return `<div class="oc-card addr-card">${head}
+  return `<div class="oc-card addr-card">${blocksNote(j)}${head}
     <div class="oc-grid c3" style="gap:14px;margin-top:18px">
       <div class="oc-stat"><span class="oc-label">Votre part</span><div class="n sm">${fmtRatio(j.shareExact)}</div><div class="sub">du travail de la pool</div></div>
       <div class="oc-stat"><span class="oc-label">Si le bloc tombait maintenant</span><div class="n sm">${fmtSats(amount)}</div><div class="sub">${where}</div></div>
@@ -243,7 +267,7 @@ function addressHtml(j) {
 function addressExample(kind) {
   const now = Date.now(), iso = ms => new Date(ms).toISOString();
   const base = { address: 'bc1q…votre adresse', coinbaseValue: 315662712, minOutputSats: 2100, participants: 212, phase: 'live', liveStart: iso(now - 6 * 3600e3), liveEnd: iso(now + 18 * 3600e3), time: iso(now), rankCapped: false };
-  if (kind === 'avant') return { ...base, known: false, weight: 0, phase: 'before', liveStart: iso(now + 36 * 3600e3), connected: { workers: 1, hashRate: 1.21e12, since: iso(now - 25 * 60e3), lastSeen: iso(now - 4e3) }, bestDifficulty: 48200, bestRatio: 48200 / 145e12 };
+  if (kind === 'avant') return { ...base, known: false, weight: 0, poolHashRate: 1.5e14, phase: 'before', liveStart: iso(now + 36 * 3600e3), connected: { workers: 1, hashRate: 1.21e12, since: iso(now - 25 * 60e3), lastSeen: iso(now - 4e3) }, bestDifficulty: 48200, bestRatio: 48200 / 145e12 };
   if (kind === 'petite') return { ...base, known: true, weight: 4310, shareExact: 0.0000037, sharePercent: 0, projectedValue: 0, excludedReason: 'below-min-output', owed: 1168, rank: 188, workers: 1, sharesCounted: 912, protocols: ['sv1'], firstSeen: iso(now - 5.6 * 3600e3), lastSeen: iso(now - 31e3), connected: { workers: 1, hashRate: 5.5e7, since: iso(now - 5.7 * 3600e3), lastSeen: iso(now - 31e3) }, bestDifficulty: 921, bestRatio: 921 / 145e12 };
   return { ...base, known: true, weight: 6.13e9, shareExact: 0.0042, sharePercent: 0.42, projectedValue: 1325783, excludedReason: null, owed: 0, rank: 37, workers: 2, sharesCounted: 18420, protocols: ['sv1', 'sv2'], firstSeen: iso(now - 5.9 * 3600e3), lastSeen: iso(now - 6e3), connected: { workers: 2, hashRate: 2.38e12, since: iso(now - 5.95 * 3600e3), lastSeen: iso(now - 6e3) }, bestDifficulty: 1.92e9, bestRatio: 1.92e9 / 145e12 };
 }

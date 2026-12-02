@@ -88,6 +88,7 @@ let lastHistoryMinute = 0;
 let ledgerLog = []; // 1 entry per 5 min while shares are counted: { t, sha, participants, weight }
 let baseline = null; // share counters of the pool when the window opened: { windowStart, accepted, rejected }
 let liveBest = null; // best share seen inside the window: { windowStart, value, at, address, device }
+let blocks = []; // blocks found by the pool, with the time the aggregator first saw them: { height, at, address }
 const sessionBest = new Map(); // sessionId -> best difficulty already known for that session
 let data = null;
 let dataJson = JSON.stringify({ upstream: { ok: false }, time: new Date().toISOString() });
@@ -102,6 +103,7 @@ function loadState() {
         if (Array.isArray(s.ledgerLog)) ledgerLog = s.ledgerLog.filter(e => e && e.t >= LIVE_START - 3600_000);
         if (s.baseline && s.baseline.windowStart === LIVE_START) baseline = s.baseline;
         if (s.liveBest && s.liveBest.windowStart === LIVE_START) liveBest = s.liveBest;
+        if (Array.isArray(s.blocks)) blocks = s.blocks;
         console.log(`state restored: ${history.length} history points, ${ledgerLog.length} ledger entries`);
     } catch (e) {
         if (e.code !== 'ENOENT') console.error('state not restored:', e.message);
@@ -110,7 +112,7 @@ function loadState() {
 
 let stateWarned = false;
 function saveState() {
-    const body = JSON.stringify({ savedAt: new Date().toISOString(), history, ledgerLog, baseline, liveBest });
+    const body = JSON.stringify({ savedAt: new Date().toISOString(), history, ledgerLog, baseline, liveBest, blocks });
     fs.writeFile(STATE_FILE + '.tmp', body, err => {
         if (err) {
             if (!stateWarned) { stateWarned = true; console.error(`state not saved (${err.message}): charts restart empty after a restart`); }
@@ -229,9 +231,13 @@ function build() {
         saveState();
     }
 
-    // --- blocks found by the pool (ever)
-    const blocksFound = (Array.isArray(pool?.blocksFound) ? pool.blocksFound : []).slice(-10).reverse()
-        .map(b => ({ height: b.height, address: truncate(b.minerAddress) }));
+    // --- blocks found by the pool (ever); the pool gives no time, so the aggregator keeps when it first saw each one
+    let newBlock = false;
+    for (const b of (Array.isArray(pool?.blocksFound) ? pool.blocksFound : [])) {
+        if (b && b.height != null && !blocks.some(x => x.height === b.height)) { blocks.push({ height: b.height, at: now, address: truncate(b.minerAddress) }); newBlock = true; }
+    }
+    if (newBlock) saveState();
+    const blocksFound = blocks.slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), inLive: b.at >= LIVE_START && b.at <= LIVE_END + PLAYER_LEAD_MS }));
 
     // --- block being mined: subsidy from the height, fees are the rest of the coinbase value
     const templateHeight = health?.template?.height ?? null;
@@ -372,6 +378,8 @@ async function addressStatus(addr) {
         protocols: [...new Set(counted.map(w => w.protocol))],
         firstSeen: counted.map(w => w.firstSeen).sort()[0] || null,
         lastSeen: counted.map(w => w.lastSeen).sort().pop() || null,
+        poolHashRate: data?.miners?.hashRate ?? null,
+        blocks: (data?.pool?.blocksFound || []).filter(b => b.inLive),
         connected: {
             workers: sessions.length,
             hashRate: sessions.reduce((a, w) => a + (Number(w.hashRate) || 0), 0),

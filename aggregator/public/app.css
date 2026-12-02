@@ -122,6 +122,9 @@ button.oc-cta { font-family: var(--hd); }
 .oc-note { border-radius: var(--r-sm); background: var(--card); padding: 14px 18px; margin: 14px 0 0; color: var(--fg-85); }
 .oc-note.orange { background: rgba(255,129,94,.12); }
 .oc-note.bad { background: rgba(255,100,100,.14); }
+.oc-note.found { background: rgba(184,255,191,.14); color: var(--fg); }
+.blockbar { display: block; background: var(--green); color: #111; text-align: center; padding: 10px 14px; font-family: var(--hd); font-weight: 700; font-size: 15px; }
+.blockbar:hover { text-decoration: none; }
 .oc-note.test { background: rgba(255,189,130,.14); color: var(--peach); }
 table.oc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .oc-table th { font-family: var(--hd); font-weight: 600; font-size: 12px; color: var(--fg-62); text-align: left; padding: 6px 8px 8px 0; border-bottom: 1px solid var(--fg-24); }
