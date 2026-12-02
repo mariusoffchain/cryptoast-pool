@@ -50,3 +50,14 @@ ls -la /srv/cryptoast/exports/            # ledger copies from the Umbrel
 ## Teardown (after the live)
 
 `certbot delete`, `ufw disable`, destroy the VPS, remove the DNS record. Nothing of value stays on it except the exports copy: download it first.
+
+## Updating while miners are connected
+
+`install.sh` restarts WireGuard and HAProxy: every miner is disconnected for a few
+seconds and reconnects on its own (observed on 2026-12-02 with one machine). Never
+re-run it during the live. For a change of the page or the aggregator only:
+
+```bash
+rsync -az --relative deploy/vps aggregator root@<ip>:/root/cryptoast-pool/
+ssh root@<ip> bash /root/cryptoast-pool/deploy/vps/update-aggregator.sh
+```
