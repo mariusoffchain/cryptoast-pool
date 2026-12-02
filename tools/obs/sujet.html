@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="obs.css">
+<title>Sujet du moment</title>
+<style>html, body { width: 408px; height: 242px; } #s { position: absolute; inset: 0; background: #F6B438; color: #000; font-size: 50px; line-height: 1.08; padding: 26px 24px; overflow: hidden; display: none; }</style>
+<body>
+<div id="s" class="an"></div>
+<script src="obs.js"></script>
+<script>
+onReglages(r => {
+  const t = (r.sujet || '').trim(), e = $('s');
+  e.style.display = t ? 'block' : 'none';
+  e.textContent = t;
+  e.style.fontSize = t.length > 44 ? '36px' : t.length > 28 ? '42px' : '50px';
+});
+startReglages();
+</script>
+</body>

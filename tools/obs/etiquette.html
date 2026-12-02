@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="obs.css">
+<title>Étiquette de nom</title>
+<style>html, body { width: 900px; height: 60px; } #t { position: absolute; left: 0; bottom: 0; }</style>
+<body>
+<div id="t" class="tag" style="display:none"></div>
+<script src="obs.js"></script>
+<script>
+// ?qui=marius|invite1..4   &petit=1 for the small frames
+const QUI = Q.get('qui') || 'marius';
+if (Q.get('petit') === '1') $('t').classList.add('s');
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+onReglages(r => {
+  const nom = (r[QUI] || '').trim(), role = QUI === 'marius' && Q.get('petit') !== '1' ? (r.mariusRole || '').trim() : '';
+  $('t').style.display = nom ? 'inline-block' : 'none';
+  setHtml('t', esc(nom) + (role ? '<i>' + esc(role) + '</i>' : ''));
+});
+startReglages();
+</script>
+</body>

@@ -1,0 +1,20 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; color: #fff; font-family: Sora, 'Helvetica Neue', Arial, sans-serif; }
+body { position: relative; }
+.an { font-family: Anton, Impact, 'Arial Narrow', sans-serif; text-transform: uppercase; font-weight: 400; }
+.j { background: #F6B438; color: #000; padding: 0 .2em; display: inline-block; transform: rotate(-1.5deg); }
+.dg { display: inline-block; width: .5em; text-align: center; }
+.dg.c { width: .26em; }
+.tag { display: inline-block; background: #F6B438; color: #000; font-family: Anton, Impact, sans-serif; text-transform: uppercase; font-size: 34px; line-height: 1; padding: 11px 16px 9px; white-space: nowrap; }
+.tag i { font-style: normal; font-family: Sora, sans-serif; font-weight: 600; font-size: .58em; text-transform: none; margin-left: .7em; }
+.tag.s { font-size: 24px; padding: 8px 11px 6px; }
+
+.band { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; background: #151515; display: flex; align-items: center; padding: 0 36px; gap: 62px; }
+.brand { display: flex; align-items: center; gap: 14px; font-family: Anton, Impact, sans-serif; font-size: 42px; text-transform: uppercase; white-space: nowrap; }
+.brand img { width: 58px; height: 58px; display: block; }
+.cell .l { font-weight: 600; font-size: 19px; line-height: 1; color: #F6B438; white-space: nowrap; }
+.cell .v { font-family: Anton, Impact, sans-serif; font-size: 48px; line-height: 1; text-transform: uppercase; margin-top: 9px; white-space: nowrap; }
+.band .url { margin-left: auto; font-weight: 600; font-size: 26px; white-space: nowrap; }
+.band.found { background: #F6B438; color: #000; }
+.band.found .cell .l { color: #000; }
+.band.found .j { background: #000; color: #F6B438; }

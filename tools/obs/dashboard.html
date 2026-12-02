@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dashboard de la pool</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="obs.css">
+<style>
+html, body { background: #151515 !important; }
+#g { position: absolute; left: 44px; top: 40px; }
+#g .t { font-size: 44px; color: #F6B438; }
+#g .v { font-size: 170px; line-height: 1; margin-top: 6px; white-space: nowrap; }
+#c { position: absolute; left: 44px; top: 330px; }
+#x { position: absolute; left: 44px; top: 868px; width: 1230px; display: flex; justify-content: space-between; font-weight: 600; font-size: 22px; }
+.st { position: absolute; left: 1340px; }
+.st .l { font-weight: 600; font-size: 23px; color: #F6B438; }
+.st .v { font-size: 80px; line-height: 1; margin-top: 8px; white-space: nowrap; }
+.st .v small { font-family: Sora, sans-serif; font-weight: 600; font-size: 24px; text-transform: none; margin-left: 14px; }
+</style>
+<body>
+<div id="g"><div class="an t">Hashrate de la pool</div><div class="an v" id="hash">…</div></div>
+<svg id="c" width="1230" height="520"></svg>
+<div id="x"></div>
+<div class="st" style="top:44px"><div class="l">Mineurs connectés</div><div class="an v" id="mineurs">…</div></div>
+<div class="st" style="top:196px"><div class="l">Récompense en jeu</div><div class="an v" id="recompense">…</div></div>
+<div class="st" style="top:348px"><div class="l" id="l-chances">Chances d'ici la fin</div><div class="an v" id="chances">…</div></div>
+<div class="st" style="top:500px"><div class="l" id="l-share">Meilleure share</div><div class="an v" id="share">…</div></div>
+<script src="obs.js"></script>
+<script>
+const W = 1230, H = 520;
+const hParis = t => new Date(t).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).replace(':', ' h ').replace(/ h 00$/, ' h');
+
+function render(d) {
+  const ok = fresh();
+  setHtml('hash', ok ? fmtHash(d.miners && d.miners.hashRate) : '…');
+  setHtml('mineurs', ok ? fr((d.miners && d.miners.live) || 0) : '…');
+  setHtml('recompense', d.template && d.template.coinbaseValue ? fmtBtc(d.template.coinbaseValue) + ' BTC' : '…');
+  const ch = d.chances || {}, live = liveClock().phase === 'live';
+  const p = live ? ch.pRemainingWindow : ch.pFull24h;
+  setHtml('l-chances', live ? 'Chances d\'ici la fin' : 'Chances sur 24 h, au hashrate actuel');
+  setHtml('chances', p > 0 ? (p >= .5 ? fr(p * 100, 0) + ' %' : '1 sur ' + fr(Math.round(1 / p))) : '…');
+  setHtml('l-share', ch.bestShareScope === 'live' ? 'Meilleure share du live' : 'Meilleure share');
+  setHtml('share', ch.bestShare > 0 ? fmtBig(ch.bestShare) + (ch.bestSharePercentOfBlock > 0 ? '<small>' + fmtPercent(ch.bestSharePercentOfBlock) + ' d\'un bloc</small>' : '') : '…');
+}
+
+async function chart() {
+  try {
+    const r = await fetch(SRC + '/history.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const pts = ((await r.json()).points || []).filter(p => p.hashRate >= 0);
+    if (pts.length < 2) return;
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t, max = Math.max(...pts.map(p => p.hashRate)) * 1.12 || 1;
+    const line = pts.map(p => ((p.t - t0) / (t1 - t0 || 1) * W).toFixed(1) + ',' + (H - 4 - p.hashRate / max * (H - 8)).toFixed(1)).join(' ');
+    $('c').innerHTML = '<polygon points="0,' + H + ' ' + line + ' ' + W + ',' + H + '" fill="#F6B438" opacity=".16"/><polyline points="' + line + '" fill="none" stroke="#F6B438" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>';
+    $('x').innerHTML = [0, .25, .5, .75].map(f => '<span>' + hParis(t0 + (t1 - t0) * f) + '</span>').join('') + '<span>maintenant</span>';
+  } catch (e) { console.warn('history', e.message); }
+}
+onData(render);
+startPolling(10000);
+chart(); setInterval(chart, 60000);
+</script>
+</body>

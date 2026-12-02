@@ -1,0 +1,181 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Habillage : bandeau et annonce de bloc</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="obs.css">
+<style>
+#al { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
+#al.go { visibility: visible; }
+.pan { position: absolute; top: -10%; left: -20%; width: 140%; height: 120%; transform: translateX(-125%) skewX(-12deg); }
+#p1 { background: #151515; }
+#p2 { background: #F6B438; }
+#in { position: absolute; inset: 0; opacity: 0; }
+#fan { position: absolute; left: 210px; top: -210px; width: 1500px; height: 1500px; }
+#cv { position: absolute; inset: 0; }
+#titre { position: absolute; left: 0; right: 0; top: 104px; text-align: center; color: #000; font-size: 356px; line-height: 1; white-space: nowrap; }
+#titre span { display: inline-block; opacity: 0; }
+#num { position: absolute; left: 50%; top: 500px; }
+#num div { background: #151515; color: #fff; font-size: 150px; line-height: 1; padding: 22px 44px 14px; white-space: nowrap; transform: translateX(-50%) translateY(-1000px) rotate(-12deg); }
+.sub { position: absolute; left: 0; right: 0; top: 760px; text-align: center; color: #000; font-weight: 700; font-size: 50px; opacity: 0; }
+#demo { position: absolute; right: 70px; bottom: 70px; background: #151515; color: #F6B438; font-size: 84px; line-height: 1; padding: 20px 30px 12px; transform: rotate(-3deg); display: none; }
+
+@keyframes pan { to { transform: translateX(0) skewX(-12deg); } }
+@keyframes show { to { opacity: 1; } }
+@keyframes hide { to { opacity: 0; } }
+@keyframes slam { 0% { opacity: 0; transform: scale(3.2); } 25% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+@keyframes shake { 0% { transform: translate(0, 0); } 15% { transform: translate(-16px, 12px); } 35% { transform: translate(13px, -10px); } 55% { transform: translate(-8px, 6px); } 75% { transform: translate(5px, -3px); } 100% { transform: translate(0, 0); } }
+@keyframes drop { 0% { transform: translateX(-50%) translateY(-1000px) rotate(-12deg); } 62% { transform: translateX(-50%) translateY(18px) rotate(.5deg); } 82% { transform: translateX(-50%) translateY(-9px) rotate(-2.4deg); } 100% { transform: translateX(-50%) translateY(0) rotate(-1.5deg); } }
+@keyframes up { 0% { opacity: 0; transform: translateY(46px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes spin { to { transform: rotate(1260deg); } }
+@keyframes pulse { 0% { transform: scale(1); } 100% { transform: scale(1.028); } }
+@keyframes out { from { clip-path: polygon(-14% 0, 100% 0, 100% 100%, -26% 100%); } to { clip-path: polygon(114% 0, 100% 0, 100% 100%, 102% 100%); } }
+
+#al.go { animation: out 520ms cubic-bezier(.6, 0, .15, 1) 13500ms forwards; }
+#al.go #p1 { animation: pan 380ms cubic-bezier(.6, 0, .15, 1) 0ms both, hide 1ms linear 700ms forwards; }
+#al.go #p2 { animation: pan 400ms cubic-bezier(.6, 0, .15, 1) 130ms both; }
+#al.go #in { animation: show 1ms linear 430ms both; }
+#al.go #fan { animation: spin 13500ms cubic-bezier(.1, .55, .3, 1) 430ms both; }
+#al.go #sh1 { animation: shake 300ms linear 800ms both; }
+#al.go #sh2 { animation: shake 300ms linear 1120ms both; }
+#al.go #sh3 { animation: shake 260ms linear 1850ms both; }
+#al.go #pu { animation: pulse 700ms ease-in-out 1600ms infinite alternate both; transform-origin: 50% 300px; }
+#al.go #w1 { animation: slam 190ms cubic-bezier(.6, 0, 1, .7) 610ms both; }
+#al.go #w2 { animation: slam 190ms cubic-bezier(.6, 0, 1, .7) 930ms both; }
+#al.go #num div { animation: drop 560ms cubic-bezier(.3, 0, .4, 1) 1500ms both; }
+#al.go #s1 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 2500ms both, hide 260ms linear 7400ms forwards; }
+#al.go #s2 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 7700ms both; }
+</style>
+<body>
+<div class="band" id="band">
+  <div class="brand"><img src="img/favicon.svg" alt=""><span>Live <span class="j">24 h</span></span></div>
+  <div class="cell"><div class="l" id="l-reste">Temps restant</div><div class="v" id="v-reste">--:--:--</div></div>
+  <div class="cell"><div class="l">Hashrate de la pool</div><div class="v" id="v-hash">…</div></div>
+  <div class="cell"><div class="l">Mineurs connectés</div><div class="v" id="v-mineurs">…</div></div>
+  <div class="cell"><div class="l">Bloc en cours</div><div class="v" id="v-bloc">…</div></div>
+  <div class="cell"><div class="l" id="l-trouve">Bloc trouvé</div><div class="v" id="v-trouve">Pas encore</div></div>
+  <div class="url">pool.offchain.media</div>
+</div>
+
+<div id="al">
+  <div class="pan" id="p1"></div>
+  <div class="pan" id="p2"></div>
+  <div id="in">
+    <svg id="fan" viewBox="-50 -50 100 100"></svg>
+    <canvas id="cv" width="1920" height="1080"></canvas>
+    <div id="sh1"><div id="sh2"><div id="sh3"><div id="pu">
+      <div id="titre" class="an"><span id="w1">Bloc</span> <span id="w2">trouvé</span></div>
+      <div id="num"><div class="an">N° <span id="n"></span></div></div>
+      <div class="sub" id="s1"></div>
+      <div class="sub" id="s2">Vérifiez votre part sur pool.offchain.media</div>
+    </div></div></div></div>
+    <div id="demo" class="an">Démonstration</div>
+  </div>
+</div>
+
+<script src="obs.js"></script>
+<script>
+const DEMO = Q.get('demo') === '1';
+const DUREE = 14100;
+
+// ---- bandeau ----
+function renderBand() {
+  const d = POOL.data, c = liveClock();
+  if (c.phase === 'before') { setHtml('l-reste', 'Début dans'); setHtml('v-reste', digits(fmtClock(c.seconds))); }
+  else if (c.phase === 'live') { setHtml('l-reste', 'Temps restant'); setHtml('v-reste', digits(fmtClock(c.seconds))); }
+  else if (c.phase === 'after') { setHtml('l-reste', 'Le défi'); setHtml('v-reste', 'Terminé'); }
+  if (!d) return;
+  const ok = fresh();
+  setHtml('v-hash', ok ? fmtHash(d.miners && d.miners.hashRate) : '…');
+  setHtml('v-mineurs', ok ? fr((d.miners && d.miners.live) || 0) : '…');
+  setHtml('v-bloc', d.template && d.template.height ? fr(d.template.height) : '…');
+  const blocks = DEMO ? [] : foundBlocks();
+  $('band').className = 'band' + (blocks.length ? ' found' : '');
+  if (blocks.length) {
+    setHtml('l-trouve', blocks.length > 1 ? blocks.length + ' blocs trouvés par la pool' : 'Bloc trouvé par la pool');
+    setHtml('v-trouve', 'N° ' + fr(blocks[0].height));
+  } else { setHtml('l-trouve', 'Bloc trouvé'); setHtml('v-trouve', 'Pas encore'); }
+}
+
+// ---- annonce de bloc ----
+$('fan').innerHTML = '<g fill="#EBA42C"><path fill-rule="evenodd" d="M-31,-46 h62 a15,15 0 0 1 15,15 v62 a15,15 0 0 1 -15,15 h-62 a15,15 0 0 1 -15,-15 v-62 a15,15 0 0 1 15,-15 Z M39,0 a39,39 0 1 0 -78,0 a39,39 0 1 0 78,0 Z"/>'
+  + [0, 1, 2, 3, 4, 5, 6].map(i => '<path d="M3,-10 C6,-26 20,-37 33,-19 C22,-22 14,-14 10,-3 Z" transform="rotate(' + (i * 360 / 7).toFixed(2) + ')"/>').join('') + '<circle r="11.5"/></g>';
+const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(21), P = [];
+for (let i = 0; i < 110; i++) {
+  const left = i % 2 === 0;
+  P.push({ burst: true, t0: 800 + R() * 380, x: left ? -20 : 1940, y: 1100, vx: (left ? 1 : -1) * (350 + R() * 1250), vy: -(1300 + R() * 1300), w: 16 + R() * 26, h: 9 + R() * 12, c: R() < .55 ? '#151515' : '#ffffff', r: R() * 6.28, vr: (R() - .5) * 14, f: R() * 6.28, vf: 5 + R() * 9 });
+}
+for (let i = 0; i < 170; i++) {
+  P.push({ t0: 1500 + R() * 9500, x: R() * 1920, y: -50, vy: 330 + R() * 420, sw: 20 + R() * 60, sf: 1 + R() * 2, w: 14 + R() * 24, h: 8 + R() * 12, c: R() < .55 ? '#151515' : '#ffffff', r: R() * 6.28, vr: (R() - .5) * 8, f: R() * 6.28, vf: 4 + R() * 8 });
+}
+const cx = $('cv').getContext('2d');
+function confetti(t) {
+  cx.clearRect(0, 0, 1920, 1080);
+  for (const p of P) {
+    const s = (t - p.t0) / 1000;
+    if (s < 0) continue;
+    let x, y;
+    if (p.burst) { x = p.x + p.vx * s * (1 - Math.min(.5, s * .12)); y = p.y + p.vy * s + 1100 * s * s; }
+    else { x = p.x + Math.sin(s * p.sf + p.f) * p.sw; y = p.y + p.vy * s; }
+    if (y > 1130) continue;
+    cx.save(); cx.translate(x, y); cx.rotate(p.r + p.vr * s); cx.scale(1, Math.cos(p.f + p.vf * s));
+    cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore();
+  }
+}
+let playing = false;
+function drawAlert(b, t) {
+  confetti(t);
+  setHtml('n', digits(fr(Math.round(b.height - 529 * (1 - ease((t - 1500) / 900))))));
+  const btc = fr((b.coinbaseValue || 0) / 1e8 * ease((t - 2500) / 900), 2);
+  const n = b.paid || b.participants || 0;
+  setHtml('s1', b.inLive === false ? btc + ' BTC, trouvé hors des 24 h du défi'
+    : n > 1 ? btc + ' BTC partagés entre ' + fr(n) + ' mineurs' : btc + ' BTC de récompense');
+}
+function playAlert(b) {
+  if (playing) return;
+  playing = true;
+  $('demo').style.display = DEMO ? 'block' : 'none';
+  const al = $('al');
+  al.classList.remove('go'); void al.offsetWidth; al.classList.add('go');
+  try { new Audio('son/alerte.wav').play().catch(() => {}); } catch (e) {}
+  const t0 = performance.now();
+  (function loop() {
+    const t = performance.now() - t0;
+    drawAlert(b, t);
+    if (t < DUREE) requestAnimationFrame(loop);
+    else { al.classList.remove('go'); playing = false; }
+  })();
+}
+
+// A real block plays once per page, and only if it is recent: reopening OBS an hour later does not replay it.
+const seen = new Set();
+let first = true;
+function checkBlocks() {
+  for (const b of foundBlocks()) {
+    if (seen.has(b.height)) continue;
+    seen.add(b.height);
+    const age = now() - Date.parse(b.time || 0);
+    if (age < (first ? 180000 : 3600000)) playAlert(b);
+  }
+  first = false;
+}
+
+if (DEMO) {
+  // Scene « Démonstration » : plays at load with the block being mined, and never turns the band yellow.
+  let done = false;
+  onData(d => {
+    if (done || !d.template) return;
+    done = true;
+    document.fonts.ready.then(() => setTimeout(() => playAlert({ height: d.template.height, coinbaseValue: d.template.coinbaseValue, paid: (d.miners && d.miners.live) || 0, inLive: true }), 600));
+  });
+  // no answer from the site: the demonstration still plays, with round figures
+  setTimeout(() => { if (!done) { done = true; playAlert({ height: 978000, coinbaseValue: 312500000, paid: 0, inLive: true }); } }, 5000);
+} else {
+  onData(checkBlocks);
+}
+onData(renderBand);
+setInterval(renderBand, 250);
+startPolling(10000);
+</script>
+</body>

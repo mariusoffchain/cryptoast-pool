@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="obs.css">
+<title>Avant le début</title>
+<style>
+html, body { background: #151515 !important; }
+#fan { position: absolute; right: -70px; top: 120px; width: 760px; height: 760px; transform: rotate(8deg); }
+#pales { animation: tourne 2.4s linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+#bloc { position: absolute; left: 80px; top: 110px; }
+#t1 { font-size: 84px; }
+#h { font-size: 380px; line-height: 1; margin-top: 6px; }
+#h.long { font-size: 270px; margin-top: 30px; margin-bottom: 56px; }
+#t2 { font-size: 64px; margin-top: 22px; }
+#t3 { font-weight: 600; font-size: 34px; margin-top: 30px; }
+</style>
+<body>
+<svg id="fan" viewBox="-50 -50 100 100"><g fill="#F6B438"><path fill-rule="evenodd" d="M-31,-46 h62 a15,15 0 0 1 15,15 v62 a15,15 0 0 1 -15,15 h-62 a15,15 0 0 1 -15,-15 v-62 a15,15 0 0 1 15,-15 Z M39,0 a39,39 0 1 0 -78,0 a39,39 0 1 0 78,0 Z M-37,-40.6 a3.6,3.6 0 1 0 0,7.2 a3.6,3.6 0 1 0 0,-7.2 Z M37,-40.6 a3.6,3.6 0 1 0 0,7.2 a3.6,3.6 0 1 0 0,-7.2 Z M-37,33.4 a3.6,3.6 0 1 0 0,7.2 a3.6,3.6 0 1 0 0,-7.2 Z M37,33.4 a3.6,3.6 0 1 0 0,7.2 a3.6,3.6 0 1 0 0,-7.2 Z"/><g id="pales"></g><circle r="11.5"/></g></svg>
+<div id="bloc">
+  <div class="an" id="t1">Le live commence dans</div>
+  <div class="an" id="h">--:--</div>
+  <div class="an" id="t2">Minons 1 bloc Bitcoin <span class="j">ensemble</span></div>
+  <div id="t3">Branchez votre machine sur pool.offchain.media</div>
+</div>
+<script src="obs.js"></script>
+<script>
+document.getElementById('pales').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => '<path d="M3,-10 C6,-26 20,-37 33,-19 C22,-22 14,-14 10,-3 Z" transform="rotate(' + (i * 360 / 7).toFixed(2) + ')"/>').join('');
+function render() {
+  const c = liveClock();
+  if (c.phase === 'unknown') return;
+  if (c.phase !== 'before') { setHtml('t1', 'Le défi est lancé'); $('h').className = 'an'; setHtml('h', 'C\'est parti'); return; }
+  const s = Math.floor(c.seconds), long = s >= 3600;
+  $('h').className = 'an' + (long ? ' long' : '');
+  setHtml('h', digits(long ? fmtClock(s) : pad2(Math.floor(s / 60)) + ':' + pad2(s % 60)));
+}
+onData(render); setInterval(render, 250); startPolling(10000);
+</script>
+</body>

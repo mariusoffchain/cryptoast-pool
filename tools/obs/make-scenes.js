@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+// Builds the OBS scene collection for the live: node make-scenes.js [output.json]
+// The collection points at the pages of this folder by absolute path, so run it on the computer that runs OBS.
+// Canvas 1920x1080. Format checked against a collection saved by OBS 32.1.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { randomUUID } = require('crypto');
+
+const DIR = __dirname;
+const OUT = process.argv[2] || path.join(DIR, 'Live 24 h.json');
+const W = 1920, H = 1080, VER = 536936450;
+const page = (file, query) => 'file://' + encodeURI(DIR) + '/' + file + (query ? '?' + query : '');
+
+const sources = [];
+const byName = {};
+function source(name, id, settings, extra) {
+  const s = Object.assign({
+    prev_ver: VER, name, uuid: randomUUID(), id, versioned_id: id === 'color_source' ? 'color_source_v3' : id, settings,
+    mixers: 255, sync: 0, flags: 0, volume: 1.0, balance: 0.5, enabled: true, muted: false,
+    'push-to-mute': false, 'push-to-mute-delay': 0, 'push-to-talk': false, 'push-to-talk-delay': 0,
+    hotkeys: {}, deinterlace_mode: 0, deinterlace_field_order: 0, monitoring_type: 0, private_settings: {},
+  }, extra || {});
+  sources.push(s); byName[name] = s;
+  return s;
+}
+// css: '' matters: without it OBS injects a stylesheet that makes every page background transparent
+const browser = (name, url, w, h, opt) => source(name, 'browser_source', Object.assign({ url, width: w, height: h, css: '', reroute_audio: false, restart_when_active: false, shutdown: false }, opt || {}));
+
+source('Caméra', 'macos-avcapture', {}, { muted: true });
+source('Partage d\'écran', 'screen_capture', { type: 0, show_cursor: true }, { muted: true });
+source('Fond', 'color_source', { color: 4279571733, width: W, height: H });
+source('Logo', 'image_source', { file: path.join(DIR, 'img', 'logo.png') });
+browser('Habillage', page('habillage.html'), W, H, { reroute_audio: true });
+browser('Démonstration bloc trouvé', page('habillage.html', 'demo=1'), W, H, { reroute_audio: true, restart_when_active: true });
+browser('Page avant le début', page('debut.html'), W, H);
+browser('Page pause', page('pause.html'), W, H);
+browser('Page dashboard', page('dashboard.html'), W, H);
+browser('Sujet du moment', page('sujet.html'), 408, 242);
+browser('Étiquette Marius', page('etiquette.html', 'qui=marius'), 900, 60);
+browser('Étiquette Marius (petite)', page('etiquette.html', 'qui=marius&petit=1'), 900, 60);
+for (let n = 1; n <= 4; n++) {
+  browser('Invité ' + n, page('invite.html', 'n=' + n), 1280, 720, { reroute_audio: true });
+  browser('Étiquette invité ' + n, page('etiquette.html', 'qui=invite' + n), 900, 60);
+  browser('Étiquette invité ' + n + ' (petite)', page('etiquette.html', 'qui=invite' + n + '&petit=1'), 900, 60);
+}
+
+const sceneOrder = [];
+// box: [x, y] places the source at its own size, [x, y, w, h] fits it in a frame.
+// mode 'cover' fills the frame and crops what sticks out (cameras), 'fit' shows everything (screen share).
+function scene(name, items) {
+  let id = 0;
+  const list = items.map(([src, box, mode]) => {
+    const [x, y, w, h] = box;
+    const framed = w != null;
+    return {
+      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && !/^Invité/.test(src),
+      rot: 0.0, scale_ref: { x: W, y: H }, align: 5,
+      bounds_type: framed ? (mode === 'fit' ? 2 : mode === 'stretch' ? 1 : 3) : 0, bounds_align: 0, bounds_crop: framed && mode !== 'fit' && mode !== 'stretch',
+      crop_left: 0, crop_top: 0, crop_right: 0, crop_bottom: 0, id: ++id, group_item_backup: false,
+      pos: { x, y }, pos_rel: { x: (2 * x - W) / H, y: (2 * y - H) / H },
+      scale: { x: 1.0, y: 1.0 }, scale_rel: { x: 1.0, y: 1.0 },
+      bounds: { x: framed ? w : 0, y: framed ? h : 0 }, bounds_rel: { x: framed ? 2 * w / H : 0, y: framed ? 2 * h / H : 0 },
+      scale_filter: 'disable', blend_method: 'default', blend_type: 'normal',
+      show_transition: { duration: 0 }, hide_transition: { duration: 0 }, private_settings: {},
+    };
+  });
+  source(name, 'scene', { id_counter: id, custom_size: false, items: list }, { mixers: 0, hotkeys: { 'OBSBasic.SelectScene': [] }, canvas_uuid: '6c69626f-6273-4c00-9d88-c5136d61696e' });
+  sceneOrder.push({ name });
+}
+const tag = (who, x, y, h, small) => ['Étiquette ' + who + (small ? ' (petite)' : ''), [x, y + h - 60]];
+const habillage = ['Habillage', [0, 0]];
+const fond = ['Fond', [0, 0]];
+const cam = (x, y, w, h) => ['Caméra', [x, y, w, h], 'cover'];
+const guest = (n, x, y, w, h) => ['Invité ' + n, [x, y, w, h], 'cover'];
+const screen = (x, y, w, h) => ['Partage d\'écran', [x, y, w, h], 'fit'];
+
+// items are listed from the bottom layer to the top one
+scene('01 Avant le début', [['Page avant le début', [0, 0]], habillage]);
+scene('02 Plein écran', [cam(0, 0, W, H), ['Étiquette Marius', [36, 888]], habillage]);
+scene('03 Écran + caméra', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 544), tag('Marius', 1488, 83, 544, true), ['Sujet du moment', [1488, 651]], habillage]);
+scene('04 Écran en grand', [fond, screen(0, 0, 1735, 976), ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
+scene('05 Dashboard', [['Page dashboard', [0, 0]], cam(1340, 676, 500, 264), tag('Marius', 1340, 676, 264, true), habillage]);
+scene('06 Moi + 1 invité', [fond, cam(24, 108, 924, 760), guest(1, 972, 108, 924, 760), tag('Marius', 24, 108, 760), tag('invité 1', 972, 108, 760), habillage]);
+scene('07 Moi + 2 invités', [fond, cam(24, 108, 608, 760), guest(1, 656, 108, 608, 760), guest(2, 1288, 108, 608, 760),
+  tag('Marius', 24, 108, 760), tag('invité 1', 656, 108, 760), tag('invité 2', 1288, 108, 760), habillage]);
+scene('08 Moi + 3 invités', [fond, cam(144, 24, 804, 452), guest(1, 972, 24, 804, 452), guest(2, 144, 500, 804, 452), guest(3, 972, 500, 804, 452),
+  tag('Marius', 144, 24, 452), tag('invité 1', 972, 24, 452), tag('invité 2', 144, 500, 452), tag('invité 3', 972, 500, 452), habillage]);
+scene('09 Moi + 4 invités', [fond, cam(24, 134, 608, 342), guest(1, 656, 134, 608, 342), guest(2, 1288, 134, 608, 342), guest(3, 340, 500, 608, 342), guest(4, 972, 500, 608, 342),
+  tag('Marius', 24, 134, 342, true), tag('invité 1', 656, 134, 342, true), tag('invité 2', 1288, 134, 342, true), tag('invité 3', 340, 500, 342, true), tag('invité 4', 972, 500, 342, true), habillage]);
+scene('10 Écran + invités', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 190), guest(1, 1488, 289, 408, 190), guest(2, 1488, 495, 408, 190), guest(3, 1488, 701, 408, 192),
+  tag('Marius', 1488, 83, 190, true), tag('invité 1', 1488, 289, 190, true), tag('invité 2', 1488, 495, 190, true), tag('invité 3', 1488, 701, 192, true), habillage]);
+scene('11 Pause', [['Page pause', [0, 0]], habillage]);
+scene('12 DÉMO bloc trouvé', [cam(0, 0, W, H), ['Démonstration bloc trouvé', [0, 0]]]);
+
+const collection = {
+  name: 'Live 24 h', sources, groups: [], scene_order: sceneOrder,
+  current_scene: '01 Avant le début', current_program_scene: '01 Avant le début',
+  canvases: [], current_transition: 'Fade', transition_duration: 300, transitions: [],
+  quick_transitions: [
+    { name: 'Cut', duration: 300, hotkeys: [], id: 1, fade_to_black: false },
+    { name: 'Fade', duration: 300, hotkeys: [], id: 2, fade_to_black: false },
+  ],
+  saved_projectors: [], preview_locked: false, scaling_enabled: false, scaling_level: 0, scaling_off_x: 0.0, scaling_off_y: 0.0,
+  'virtual-camera': { type2: 3 }, modules: {}, resolution: { x: W, y: H }, version: 2,
+};
+
+// Keeps the microphone already chosen in OBS on this computer, when a previous collection has one.
+try {
+  const dir = path.join(os.homedir(), 'Library', 'Application Support', 'obs-studio', 'basic', 'scenes');
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.json'))) {
+    const old = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (old.AuxAudioDevice1 && old.name !== collection.name) { collection.AuxAudioDevice1 = Object.assign({}, old.AuxAudioDevice1, { uuid: randomUUID() }); break; }
+  }
+} catch (e) { /* no OBS profile on this computer yet */ }
+
+fs.writeFileSync(OUT, JSON.stringify(collection, null, 2));
+console.log(OUT + ' : ' + sceneOrder.length + ' scènes, ' + (sources.length - sceneOrder.length) + ' sources' + (collection.AuxAudioDevice1 ? ', micro repris de la collection existante' : ''));
