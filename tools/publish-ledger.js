@@ -12,7 +12,7 @@
  *
  * L'empreinte est recalculée depuis totals.json exactement comme la pool (`adresse:poids\n`, adresses triées) et comparée
  * à celle écrite par la pool : en cas d'écart, rien n'est publié et le script sort en erreur.
- * Le dossier --out est servi par l'agrégateur sous /exports/<fichier> une fois copié sur le VPS (push-exports.sh toutes les 5 min).
+ * Le dossier --out est servi par l'agrégateur sous /exports/<fichier> une fois copié sur le VPS (conteneur link, toutes les 5 min).
  * Refuse de publier tant que la fenêtre du live n'est pas fermée, sauf --force.
  */
 'use strict';
@@ -106,13 +106,14 @@ Publié le ${publishedAt}${network ? ` (réseau ${network})` : ''}
 
 Fichiers
 - registre.json et registre.csv : travail accepté par adresse (difficulté cumulée) et part en %, adresses tronquées.
-- repartition-finale.json : dernière répartition calculée par la pool (mode, sorties, exclus sous la part minimale).
+- repartition-finale.json : dernière répartition calculée par la pool (mode, sorties, adresses hors du bloc).
+  Les parts sous la part minimale sont regroupées et versées à OpenSats (opensats.org). Les parts au-delà du nombre maximal de sorties sont payées à la main à l'adresse de minage.
 - blocs.json : blocs soumis par la pool avec hauteur, hash et sorties de la coinbase. À vérifier sur n'importe quel explorateur.
 
 Vérification
 - Empreinte SHA-256 du registre complet : ${recomputed}
   Elle a été affichée en direct sur le dashboard pendant le live. Elle est calculée sur les lignes « adresse:poids » du registre complet, triées par adresse, 1 ligne par adresse, terminée par un saut de ligne.
-- Chaque participant peut comparer sa part en % avec ce que la page « Mon adresse » affichait pendant le live, et demander sa ligne complète à l'opérateur (Marius Farashi, Offchain Media) pour recalculer l'empreinte.
-- Si un bloc a été trouvé, la coinbase visible sur l'explorateur doit contenir exactement les sorties de repartition-finale.json au moment du bloc (voir blocs.json).
+- Chaque participant peut comparer sa part en % avec ce que la page « Mon adresse » affichait pendant le live. Recalculer l'empreinte demande le registre complet, adresses entières, gardé par l'opérateur (Marius Farashi).
+- Si un bloc a été trouvé, la coinbase visible sur l'explorateur doit contenir exactement les sorties listées dans blocs.json.
 `);
 console.log(`registre : ${entries.length} adresses, poids total ${totalWeight}, empreinte ${recomputed}${blocks.length ? `, ${blocks.filter(b => b.accepted).length} bloc(s) accepté(s)` : ''}`);

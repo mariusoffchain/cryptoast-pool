@@ -89,11 +89,11 @@
     <div class="oc-grid c2">
       <div>
         <h2>1 % des shares, 1 % de la récompense.</h2>
-        <p>Pas de prime au trouveur, pas de commission. Le partage est écrit dans la transaction coinbase du bloc lui-même : si le bloc tombe, chacun est payé par le réseau Bitcoin, pas par nous.</p>
+        <p>Pas de prime au trouveur, pas de commission. Le partage est écrit dans la transaction coinbase du bloc lui-même. Si le bloc tombe, vous êtes payé par le réseau Bitcoin, pas par nous. Il y a 3 exceptions, décrites ici : une part trop petite, un bloc déjà plein d’adresses, et le mode repli.</p>
         <ul class="oc-list">
           <li><b>Votre adresse</b> doit être une adresse dont vous détenez les clés, jamais une adresse d’exchange. Ne la changez pas pendant le live. Le paiement, s’il a lieu, est dépensable après 100 confirmations.</li>
-          <li><b>Part minimale</b> : <span id="minout">…</span>. En dessous, votre part est payée à la main après le live, depuis l’adresse de repli, d’après le registre.</li>
-          <li><b>Au plus <span id="maxout">…</span> adresses</b> dans le bloc. Au-delà, les plus petites parts sont payées à la main de la même façon.</li>
+          <li><b>Part minimale</b> : <span id="minout">…</span>. En dessous, les parts sont regroupées et versées à <a href="https://opensats.org/" rel="noopener">OpenSats</a>, qui finance les contributeurs de Bitcoin et du logiciel libre. La transaction du don est publiée avec le registre.</li>
+          <li><b>Au plus <span id="maxout">…</span> adresses</b> dans le bloc. Au-delà, les plus petites parts sont payées à la main après le live, depuis l’adresse de repli, à l’adresse de minage inscrite au registre.</li>
           <li><b>Aucune garantie</b>. C’est une loterie, vos chances sont calculées en direct ci-dessous.</li>
         </ul>
       </div>
@@ -101,7 +101,7 @@
         <span class="oc-label">Adresse de repli</span>
         <p>Contrôlée par Marius Farashi. Si la répartition automatique échoue pour une raison quelconque, 100 % de la récompense y arrive et la redistribution est faite à la main selon le même registre.</p>
         <ul class="oc-rows"><li><span class="k">Adresse</span><span class="v" id="fallback">…</span><button class="oc-cta sm" data-copy="fallback">copier</button></li></ul>
-        <p class="muted" style="margin:14px 0 0">Le registre des shares (adresse, difficulté cumulée) est exporté toutes les 5 min avec son empreinte SHA-256, affichée en direct sur le <a href="/dashboard">dashboard</a>. Il est publié après le live.</p>
+        <p class="muted" style="margin:14px 0 0">Le registre des shares (adresse, difficulté cumulée) est exporté toutes les 5 min avec son empreinte SHA-256, affichée en direct sur le <a href="/dashboard">dashboard</a>. Il est publié après le live, adresses tronquées.</p>
       </div>
     </div>
   </section>
@@ -192,7 +192,7 @@ function renderIndex(d) {
   text('live-hash', fmtHash(m.hashRate));
   text('live-addr', rw ? rw.participants : '–');
   text('live-pcum', fmtProb(ch.pCumulativeSinceStart));
-  if (rw) badge($('live-mode'), rw.mode === 'split' ? 'ok' : rw.mode === 'fallback' ? 'warn' : '', rw.mode === 'split' ? 'Répartition automatique' : rw.mode === 'fallback' ? 'Mode repli' : rw.mode === 'pending' ? 'En attente du premier bloc' : rw.mode);
+  if (rw) badge($('live-mode'), rw.mode === 'split' ? 'ok' : rw.mode === 'fallback' ? 'warn' : '', rw.mode === 'split' ? 'Répartition automatique' : rw.mode === 'fallback' ? 'Mode repli' : rw.mode === 'pending' ? 'Démarrage en cours' : rw.mode);
   const st = (d.pool || {}).overall || 'down';
   badge($('live-state'), st === 'ok' ? 'ok' : st === 'degraded' ? 'warn' : 'bad', st === 'ok' ? 'Pool OK' : st === 'degraded' ? 'Pool dégradée' : 'Pool hors service');
   text('difficulty', n.difficulty ? fmtCompact(n.difficulty) : '–'); text('height-sub', n.height ? `bloc ${n.height.toLocaleString('fr-FR')}` : '–');
@@ -224,7 +224,7 @@ async function check() {
       <div class="oc-grid c3" style="gap:14px">
         <div class="oc-stat"><span class="oc-label">Part</span><div class="n sm">${j.sharePercent} %</div><div class="sub">de la pool</div></div>
         <div class="oc-stat"><span class="oc-label">Travail</span><div class="n sm">${fmtCompact(j.weight)}</div><div class="sub">difficulté cumulée</div></div>
-        <div class="oc-stat"><span class="oc-label">Si le bloc tombait</span><div class="n sm">${fmtSats(j.projectedValue)}</div><div class="sub">${j.excludedReason ? (j.excludedReason === 'below-min-output' ? 'sous la part minimale, payé à la main (' + fmtSats(j.owed) + ')' : esc(j.excludedReason)) : 'dans la coinbase'}</div></div>
+        <div class="oc-stat"><span class="oc-label">Si le bloc tombait</span><div class="n sm">${fmtSats(j.projectedValue)}</div><div class="sub">${j.excludedReason ? (j.excludedReason === 'below-min-output' ? 'sous la part minimale, versé à OpenSats (' + fmtSats(j.owed) + ')' : j.excludedReason === 'over-max-outputs' ? 'hors des sorties du bloc, payé à la main (' + fmtSats(j.owed) + ')' : esc(j.excludedReason)) : 'dans la coinbase'}</div></div>
       </div>
       <p class="muted" style="margin:12px 0 0">${j.workers} machine(s)${j.protocols && j.protocols.length ? ' en ' + j.protocols.join(', ').toUpperCase() : ''}, dernière share ${j.lastSeen ? fmtDateTime(j.lastSeen) : '–'}</p></div>`;
   } catch (e) { out.innerHTML = '<div class="oc-note bad">impossible de joindre le serveur</div>'; }

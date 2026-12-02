@@ -40,7 +40,7 @@ async function check() {
       <div class="oc-grid c3" style="gap:14px">
         <div class="oc-stat"><span class="oc-label">Part</span><div class="n sm">${j.sharePercent} %</div><div class="sub">de la pool</div></div>
         <div class="oc-stat"><span class="oc-label">Travail</span><div class="n sm">${fmtCompact(j.weight)}</div><div class="sub">difficulté cumulée</div></div>
-        <div class="oc-stat"><span class="oc-label">Si le bloc tombait</span><div class="n sm">${fmtSats(j.projectedValue)}</div><div class="sub">${j.excludedReason ? (j.excludedReason === 'below-min-output' ? 'sous la part minimale, payé à la main (' + fmtSats(j.owed) + ')' : esc(j.excludedReason)) : 'dans la coinbase'}</div></div>
+        <div class="oc-stat"><span class="oc-label">Si le bloc tombait</span><div class="n sm">${fmtSats(j.projectedValue)}</div><div class="sub">${j.excludedReason ? (j.excludedReason === 'below-min-output' ? 'sous la part minimale, versé à OpenSats (' + fmtSats(j.owed) + ')' : j.excludedReason === 'over-max-outputs' ? 'hors des sorties du bloc, payé à la main (' + fmtSats(j.owed) + ')' : esc(j.excludedReason)) : 'dans la coinbase'}</div></div>
       </div>
       <p class="muted" style="margin:12px 0 0">${j.workers} machine(s)${j.protocols && j.protocols.length ? ' en ' + j.protocols.join(', ').toUpperCase() : ''}, dernière share ${j.lastSeen ? fmtDateTime(j.lastSeen) : '–'}</p></div>`;
   } catch { out.innerHTML = '<div class="oc-note bad">impossible de joindre le serveur</div>'; }

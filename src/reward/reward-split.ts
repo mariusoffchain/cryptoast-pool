@@ -6,8 +6,9 @@ import { validate as validateAddress } from 'bitcoin-address-validation';
  * Rule (decided 2026-10-14): 100 % of the coinbase value is split pro rata
  * to the work each address contributed (sum of accepted share difficulty).
  * Whatever cannot be paid inside the coinbase (below the minimum output,
- * beyond the output cap, rounding remainder) goes to the fallback address
- * and is paid by hand from the ledger.
+ * beyond the output cap, rounding remainder) goes to the fallback address.
+ * The operator then donates what was below the minimum and pays by hand
+ * what was beyond the cap, from the ledger.
  *
  * Everything here is deterministic and uses integer sats (BigInt) so that a
  * manual recomputation from the exported ledger yields the exact same list.

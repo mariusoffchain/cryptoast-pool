@@ -4,9 +4,10 @@ Manual redistribution for the Cryptoast live pool.
 
 Recomputes the reward split from the exported ledger with the exact same rule
 as the pool (pool/src/reward/reward-split.ts) and writes a "send to many" CSV
-for Sparrow. Used when the block was paid 100 % to the fallback address, or to
-pay what is owed to participants excluded from the coinbase (below the minimum
-output or beyond the output cap).
+for Sparrow. Used when the block was paid 100 % to the fallback address (--out),
+and to settle what stayed on the fallback address for participants left out of
+the coinbase (--out-excluded): shares beyond the output cap are paid by hand,
+shares below the minimum output are added up for 1 donation.
 
 Usage
   python3 repartition.py --totals DB/reward/totals.json --amount 312500000 \
@@ -14,6 +15,8 @@ Usage
   python3 repartition.py --ledger DB/reward/ledger.csv ...      (same, from the CSV)
   python3 repartition.py --totals ... --compare DB/reward/current.json
       → recomputes with current.json's coinbaseValue and checks the lists match
+  python3 repartition.py --totals ... --compare DB/reward/current.json --out-excluded exclus.csv
+      → after a block paid by the coinbase: who is still owed, and the donation total
 
 Notes
   --amount is the total to distribute in sats, i.e. what landed on the fallback
@@ -227,6 +230,7 @@ def main():
     p.add_argument("--max-outputs", type=int, default=250)
     p.add_argument("--compare", help="current.json to compare against (uses its coinbaseValue and config)")
     p.add_argument("--out", help="CSV for Sparrow send-to-many (address,amount,label)")
+    p.add_argument("--out-excluded", help="CSV of the shares beyond the output cap, to pay by hand; prints the total below the minimum output")
     p.add_argument("--unit", default="btc", choices=["btc", "sats"])
     p.add_argument("--json", action="store_true", help="print the full result as JSON")
     args = p.parse_args()
@@ -286,6 +290,22 @@ def main():
                 w.writerow([o["address"], amt, "cryptoast-live"])
         print(f"wrote {args.out}: {len(participants)} lines, unit {args.unit}, total {total_paid} sats = {total_paid / 1e8:.8f} BTC")
         print("Check the total shown by Sparrow against this total before signing.")
+
+    if args.out_excluded:
+        over = [e for e in result["excluded"] if e["reason"] == "over-max-outputs"]
+        below = [e for e in result["excluded"] if e["reason"] == "below-min-output"]
+        invalid = [e for e in result["excluded"] if e["reason"] == "invalid-address"]
+        with open(args.out_excluded, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["address", "amount", "label"])
+            for e in over:
+                amt = str(e["owed"]) if args.unit == "sats" else f"{e['owed'] / 1e8:.8f}"
+                w.writerow([e["address"], amt, "cryptoast-live"])
+        over_total, below_total = sum(e["owed"] for e in over), sum(e["owed"] for e in below)
+        print(f"wrote {args.out_excluded}: {len(over)} lines beyond the output cap, unit {args.unit}, total {over_total} sats = {over_total / 1e8:.8f} BTC")
+        print(f"below the minimum output: {len(below)} addresses, {below_total} sats = {below_total / 1e8:.8f} BTC, to donate in 1 payment")
+        if invalid:
+            print(f"{len(invalid)} invalid addresses carry no payable share")
 
     if args.json:
         print(json.dumps(result, indent=2))
