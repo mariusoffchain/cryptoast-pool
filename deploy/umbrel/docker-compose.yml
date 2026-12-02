@@ -13,6 +13,10 @@ services:
     env_file: .env
     environment:
       - NODE_ENV=production
+      # Safety net: if the pool ever leaked memory it must restart on its own (restart: unless-stopped,
+      # ledger flushed every 10 s) instead of starving the node and the other apps of the Umbrel.
+      - NODE_OPTIONS=--max-old-space-size=1536
+    mem_limit: 2g
     volumes:
       - ./DB:/public-pool/DB
     logging:
