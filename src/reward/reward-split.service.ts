@@ -384,10 +384,12 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
             return;
         }
         this.flushing = true;
-        const batch = this.pending;
+        const batch = [...this.pending];
         this.pending = new Map();
+        let written = 0;
         try {
-            for (const inc of batch.values()) {
+            for (; written < batch.length; written++) {
+                const inc = batch[written][1];
                 await this.ledgerRepository.query(
                     `INSERT INTO share_ledger (address, clientName, bucket, protocol, weight, count, firstSeen, lastSeen)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -400,8 +402,9 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
                 );
             }
         } catch (e) {
-            console.error('share ledger flush failed, re-queueing', e);
-            for (const [k, inc] of batch) {
+            // Rows before `written` are already in the database: re-queueing them would count them twice.
+            console.error(`share ledger flush failed after ${written} of ${batch.length} rows, re-queueing the rest`, e);
+            for (const [k, inc] of batch.slice(written)) {
                 const cur = this.pending.get(k);
                 if (cur) { cur.weight += inc.weight; cur.count += inc.count; } else { this.pending.set(k, inc); }
             }

@@ -10,7 +10,7 @@ const FALLBACK_PIN = 'c0fe6d02c2bd5f0ea6b5f5f6ce6a4f2d4f0d4f1c1d3b6d7c0f9b2a3b4c
 const MINER = 'bcrt1qsn57m9drscflq5nl76z6ny52hck5w4x5x00mg3';
 const TESTNET = 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx';
 
-function makeService(env: Record<string, string>) {
+function makeService(env: Record<string, string>, repo: any = { find: async () => [], query: async () => undefined }) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reward-spec-'));
     const config = {
         REWARD_SPLIT_ENABLED: 'true',
@@ -24,7 +24,6 @@ function makeService(env: Record<string, string>) {
         ...env,
     };
     const configService = { get: (k: string) => config[k] } as any;
-    const repo = { find: async () => [], query: async () => undefined } as any;
     const service = new RewardSplitService(configService, repo);
     return { service, dir, config };
 }
@@ -97,6 +96,33 @@ describe('RewardSplitService window and guards', () => {
         expect(outputs).toEqual([{ address: FALLBACK, value: 100_000 }]);
         expect(service.getStatus().forced).toBe(true);
         fs.unlinkSync(config.REWARD_FORCE_FALLBACK_FILE);
+    });
+
+    it('writes each ledger row once when a flush fails halfway', async () => {
+        const written: Array<{ clientName: string; weight: number }> = [];
+        let calls = 0;
+        const repo = {
+            find: async () => [],
+            query: async (_sql: string, p: any[]) => {
+                if (++calls === 2) throw new Error('SQLITE_BUSY');
+                written.push({ clientName: p[1], weight: p[4] });
+            },
+        };
+        const { service } = makeService({}, repo);
+        created.push(service);
+        await service.onModuleInit();
+        service.recordShare(MINER, 'w1', 'v1', 100);
+        service.recordShare(MINER, 'w2', 'v1', 200);
+        service.recordShare(MINER, 'w3', 'v1', 300);
+        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        await service.flush(); // w1 written, w2 fails, w3 not reached
+        error.mockRestore();
+        await service.flush();
+        expect(written.sort((a, b) => a.weight - b.weight)).toEqual([
+            { clientName: 'w1', weight: 100 },
+            { clientName: 'w2', weight: 200 },
+            { clientName: 'w3', weight: 300 },
+        ]);
     });
 
     it('rejects an invalid window date at construction', () => {
