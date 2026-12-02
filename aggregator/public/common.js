@@ -64,7 +64,8 @@ function isTestNetwork(d) { const n = d && d.rule && d.rule.network; return !!n 
 function fmtOdds(p) {
   if (!Number.isFinite(p) || p <= 0) return '–';
   const n = 1 / p;
-  return n >= 1e6 ? `1 sur ${fmtCompact(n)}` : `1 sur ${Math.round(n).toLocaleString('fr-FR')}`;
+  if (n >= 1e9) return `1 sur ${(n / 1e9).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} milliards`;
+  return n >= 1e6 ? `1 sur ${(n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} millions` : `1 sur ${Math.round(n).toLocaleString('fr-FR')}`;
 }
 function fmtTime(iso) { try { return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Paris' }); } catch { return '–'; } }
 function fmtDateTime(iso) { try { const d = new Date(iso); return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })} à ${fmtHour(d)}`; } catch { return '–'; } }
