@@ -90,6 +90,7 @@ the first start (the SV2 public key published on the page derives from it).
 | Kill switch (100 % to fallback) | `touch ~/cryptoast-live/DB/FORCE_FALLBACK` / `rm` it to resume |
 | Health | `curl -s localhost:2299/api/reward/health \| jq` |
 | Who is seen | `curl -s localhost:2299/api/reward/top?limit=20 \| jq` |
+| Per-miner Telegram messages of Lido (connect, disconnect, struggling, best difficulty) | Off since 2026-12-02, only `blockFound` stays on. Stored in `DB/notification-settings.json`; on a fresh `DB` run again: `E='{"minerConnect":false,"minerDisconnect":false,"bestDifficulty":false,"blockFound":true,"minerStruggling":false}'; curl -X PUT -H 'content-type: application/json' localhost:2299/api/notifications/settings -d "{\"enabled\":true,\"discord\":{\"enabled\":false,\"events\":$E},\"telegram\":{\"enabled\":true,\"events\":$E}}"` |
 | Restart | `sudo docker compose restart` (ledger and exports survive, miners reconnect) |
 | Update code | rsync from the Mac (step 2), then `sudo bash ~/cryptoast-pool/deploy/umbrel/install.sh` |
 | Raw block copy | `ls ~/cryptoast-live/DB/reward/blocks/` then `bitcoin-cli submitblock "$(cat file.hex)"` if ever needed |
