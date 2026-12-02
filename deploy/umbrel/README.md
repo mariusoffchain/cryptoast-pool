@@ -4,51 +4,74 @@ The Umbrel runs the pool and the node. It is never exposed to the internet:
 miners reach it through the VPS relay over WireGuard, Marius's own miners use
 the LAN address directly.
 
-Everything here needs `sudo` typed by Marius. Items marked **to verify** are
-assumptions to confirm during the Umbrel session (planned 2026-12-01).
+Verified on umbrelOS 2.0.1 (Debian 13) on 2026-12-02. Nothing is installed on
+umbrelOS itself: `wg`, `crontab` and a persistent firewall are absent, and the
+root filesystem is an overlay replaced by OS updates. The pool and a helper
+container (`link`: WireGuard tunnel, firewall rules, exports copy) run from
+`~/cryptoast-live` with Docker Compose. `docker` needs `sudo`, typed by Marius.
 
-## 1. Read the Bitcoin Core app settings
+## 1. Bitcoin Core app settings (verified 2026-12-02)
 
-```bash
-cat ~/umbrel/app-data/bitcoin/exports.sh      # APP_BITCOIN_RPC_USER / PASS / PORT, ZMQ ports (to verify: path)
-grep -E "rpc|zmq" ~/umbrel/app-data/bitcoin/data/bitcoin/bitcoin.conf
-```
+| Item | Value |
+| --- | --- |
+| Node address on the Umbrel Docker network | `10.21.21.8` (`APP_BITCOIN_NODE_IP` in `~/umbrel/app-data/bitcoin/exports.sh`) |
+| RPC | port 8332, also published on the host; `rpcallowip=10.21.0.0/16` and `127.0.0.1` |
+| RPC user and password | `~/umbrel/app-data/bitcoin/.env` (`APP_BITCOIN_RPC_USER`, `APP_BITCOIN_RPC_PASS`), readable by user `umbrel` |
+| ZMQ raw block | `tcp://10.21.21.8:28332`, not published on the host |
 
-Needed: RPC user, password, port (8332), `zmqpubrawblock` port (28332 on Umbrel, **to verify**),
-and that RPC/ZMQ are reachable from the host network (`curl -u user:pass --data-binary '{"method":"getblockchaininfo"}' http://127.0.0.1:8332/`).
-If `zmqpubrawblock` is missing, add it to the app's `bitcoin.conf` and restart the app.
-Raise `maxconnections` only if the node has headroom.
+A container on the host network reaches both through the Docker bridge
+(source `10.21.0.1`, inside `rpcallowip`).
 
-## 2. Docker image
-
-Copy the code from the Mac (no git remote needed), then build on the Umbrel:
+## 2. Copy the code and prepare (no sudo)
 
 ```bash
 # on the Mac, from the pool/ folder
 rsync -az --delete --exclude node_modules --exclude DB --exclude dist --exclude regtest --exclude .git --exclude .env --exclude '*.log' ./ umbrel:cryptoast-pool/
-# on the Umbrel
-cd ~/cryptoast-pool && sudo docker build -t cryptoast-pool:live .
+ssh umbrel 'VPS_WG_PUBKEY=<relay public key> ~/cryptoast-pool/deploy/umbrel/prepare.sh'
 ```
 
-With a git remote instead: `git clone <remote>/cryptoast-pool.git ~/cryptoast-pool && cd ~/cryptoast-pool && git checkout cryptoast`.
+`prepare.sh` creates `~/cryptoast-live` with `docker-compose.yml`, `.env`
+(RPC user and password copied from the Bitcoin app, mode 600) and `link.env`
+(relay endpoint and public key, LAN range). It never overwrites an existing env file.
 
-## 3. Configuration
+## 3. Build and start (sudo, typed by Marius)
 
 ```bash
-mkdir -p ~/cryptoast-live/DB
-cp deploy/umbrel/.env.mainnet.example ~/cryptoast-live/.env   # then edit
-cp deploy/umbrel/docker-compose.yml ~/cryptoast-live/
+ssh -t umbrel 'sudo bash ~/cryptoast-pool/deploy/umbrel/install.sh'
 ```
 
-Fill in `.env`: RPC settings from step 1, `REWARD_FALLBACK_ADDRESS` read on the
-hardware wallet screen, its pin (`echo -n <addr> | sha256sum`), the live window,
-Telegram token and chat id. The pool refuses to start if the address or the pin is wrong.
+Builds `cryptoast-link:live` and `cryptoast-pool:live` (about 5 min the first
+time), starts `link`, and starts `pool` only when `REWARD_FALLBACK_ADDRESS` and
+its pin are set in `.env`. Idempotent: run it again after any change. It writes
+`~/cryptoast-live/install-report.txt` (container state and last log lines),
+readable without sudo. `logs.sh` refreshes that report.
 
-## 4. Run
+## 4. Declare the Umbrel on the relay
 
-```bash
-cd ~/cryptoast-live && sudo docker compose up -d && sudo docker compose logs -f
-```
+`~/cryptoast-live/link/PUBLIC-KEYS.txt` holds the two public keys created at the
+first start of `link` (private keys stay in `link/`, root only):
+
+- `wireguard …` → `WG_UMBREL_PUBKEY` in `/etc/cryptoast/vps.env` on the relay, then re-run `deploy/vps/install.sh`;
+- `exports …` → one line in `/home/exports/.ssh/authorized_keys` on the relay:
+  `command="/usr/local/bin/rrsync -wo /srv/cryptoast/exports",restrict ssh-ed25519 AAAA… umbrel-exports`.
+
+Check: `cat ~/cryptoast-live/link/status.txt` (refreshed every 30 s) shows a
+recent handshake, the `CRYPTOAST` rules and the last exports push; on the relay
+`ping 10.66.0.2`.
+
+What `link` does at each start: interface `wgcryptoast` (`10.66.0.2/24`, peer
+`10.66.0.1`, the Umbrel initiates), chain `CRYPTOAST` in iptables and ip6tables
+(ports 3333, 4444 and 2299 open to localhost, the LAN and the relay only; the
+Umbrel has a global IPv6 address), then `rsync` of `DB/reward/` to the relay
+every 5 min. The files in `host-alternative/` are the earlier host-based method
+(wg-quick, cron), kept for a plain Debian host, never run on the Umbrel.
+
+## 5. Configuration of the pool
+
+Fill in `~/cryptoast-live/.env`: `REWARD_FALLBACK_ADDRESS` read on the hardware
+wallet screen, its pin (`echo -n <addr> | sha256sum`), the live window, Telegram
+token and chat id. The pool refuses to start if the address or the pin is wrong.
+Then run `install.sh` again.
 
 Expected in the log: `Reward split enabled: fallback … 0 addresses loaded`,
 `Stratum V2 listening on 4444`, `Stratum server is listening on port 3333`,
@@ -58,43 +81,15 @@ Check: `curl -s localhost:2299/api/reward/health | jq .overall`.
 Back up `~/cryptoast-live/DB/sv2-authority.privkey` off the Umbrel right after
 the first start (the SV2 public key published on the page derives from it).
 
-## 5. WireGuard to the VPS
-
-```bash
-sudo apt install -y wireguard-tools        # to verify on umbrelOS
-sudo mkdir -p /etc/wireguard && cd /etc/wireguard
-wg genkey | sudo tee privatekey | wg pubkey | sudo tee publickey
-sudo cp ~/cryptoast-pool/deploy/umbrel/wg0.conf.example /etc/wireguard/wg0.conf   # fill PrivateKey, VPS pubkey and IP
-sudo systemctl enable --now wg-quick@wg0
-wg show       # handshake must appear within 30 s
-curl http://10.66.0.1:8404/ -m 3 >/dev/null && echo "tunnel ok"   # haproxy stats on the VPS side
-```
-
-Give the Umbrel public key to the VPS (`WG_UMBREL_PUBKEY` in `/etc/cryptoast/vps.env`, re-run `install.sh`).
-
-## 6. Firewall (belt and braces)
-
-The Umbrel sits behind the home router, and the tunnel only accepts the VPS
-(`AllowedIPs`). `firewall.sh` additionally limits 3333, 4444 and 2299 to the LAN
-and the tunnel. Run it with `sudo`; it is not persistent across reboots unless
-added to a `@reboot` cron (**to verify**: umbrelOS uses iptables or nftables).
-
-## 7. Exports copy to the VPS
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/umbrel-exports -N "" -C umbrel-exports
-cat ~/.ssh/umbrel-exports.pub        # → add to /home/exports/.ssh/authorized_keys on the VPS with the rrsync restriction
-crontab -e   # add:  */5 * * * * /home/umbrel/cryptoast-pool/deploy/umbrel/push-exports.sh >> /home/umbrel/cryptoast-live/push-exports.log 2>&1
-```
-
 ## Operations
 
 | Action | Command |
 | --- | --- |
-| Logs | `cd ~/cryptoast-live && sudo docker compose logs -f --tail 200` |
+| Logs | `cd ~/cryptoast-live && sudo docker compose logs -f --tail 200`, or `sudo bash ~/cryptoast-pool/deploy/umbrel/logs.sh` then read `install-report.txt` |
+| Tunnel, firewall, last exports push | `cat ~/cryptoast-live/link/status.txt` |
 | Kill switch (100 % to fallback) | `touch ~/cryptoast-live/DB/FORCE_FALLBACK` / `rm` it to resume |
 | Health | `curl -s localhost:2299/api/reward/health \| jq` |
 | Who is seen | `curl -s localhost:2299/api/reward/top?limit=20 \| jq` |
 | Restart | `sudo docker compose restart` (ledger and exports survive, miners reconnect) |
-| Update code | rsync from the Mac (step 2), then `sudo docker build -t cryptoast-pool:live . && cd ~/cryptoast-live && sudo docker compose up -d` |
+| Update code | rsync from the Mac (step 2), then `sudo bash ~/cryptoast-pool/deploy/umbrel/install.sh` |
 | Raw block copy | `ls ~/cryptoast-live/DB/reward/blocks/` then `bitcoin-cli submitblock "$(cat file.hex)"` if ever needed |
