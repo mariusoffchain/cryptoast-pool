@@ -1,7 +1,9 @@
 # ~/cryptoast-live/docker-compose.yml on the Umbrel
 # Host network: the pool binds 3333 (SV1), 4444 (SV2) and 2299 (API) directly on
-# the host and reaches Bitcoin Core on 127.0.0.1 (RPC) and ZMQ. firewall.sh
-# limits those ports to the LAN and the WireGuard peer.
+# the host and reaches the Bitcoin Core app on its Docker address (RPC and ZMQ).
+# `link` builds the WireGuard tunnel to the VPS, limits those ports to the LAN
+# and the tunnel, and copies the ledger exports to the VPS. Nothing is installed
+# on umbrelOS itself.
 services:
   pool:
     image: cryptoast-pool:live
@@ -24,3 +26,20 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
+
+  link:
+    image: cryptoast-link:live
+    container_name: cryptoast-link
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    env_file: link.env
+    volumes:
+      - ./link:/state
+      - ./DB/reward:/exports:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
