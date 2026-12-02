@@ -20,6 +20,12 @@ for p in "$POOL_SV1_PORT" "$POOL_SV2_PORT"; do
         PROBLEMS+=("port $p de la pool injoignable via le tunnel")
     fi
 done
+# 2b. Stratum V1 over TLS: the relay itself must accept a TLS handshake with the domain certificate
+if [ -n "${POOL_SV1_TLS_PORT:-}" ]; then
+    if ! echo | timeout 5 openssl s_client -connect "127.0.0.1:$POOL_SV1_TLS_PORT" -servername "$POOL_DOMAIN" -verify_return_error >/dev/null 2>&1; then
+        PROBLEMS+=("port chiffré $POOL_SV1_TLS_PORT : poignée de main TLS refusée ou certificat invalide")
+    fi
+fi
 
 # 3. pool health through the tunnel
 HEALTH=$(curl -s -m 5 "http://$POOL_UPSTREAM:$POOL_API_PORT/api/reward/health" || true)

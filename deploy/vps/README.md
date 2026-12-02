@@ -61,3 +61,15 @@ re-run it during the live. For a change of the page or the aggregator only:
 rsync -az --relative deploy/vps aggregator root@<ip>:/root/cryptoast-pool/
 ssh root@<ip> bash /root/cryptoast-pool/deploy/vps/update-aggregator.sh
 ```
+
+## Three ways in (2026-12-02)
+
+| Way in | Address | Where it is decrypted |
+| --- | --- | --- |
+| Stratum V2 | `stratum2+tcp://<domain>:4444/<authority key>` | on the pool (Umbrel), HAProxy only forwards TCP; open when `SV2_PUBLIC=true` |
+| Stratum V1 over TLS | `stratum+ssl://<domain>:3443` | on the relay: HAProxy holds the Let's Encrypt certificate (`/etc/haproxy/certs/pool.pem`, rebuilt by `/etc/letsencrypt/renewal-hooks/deploy/cryptoast-haproxy.sh`), then plain V1 through the WireGuard tunnel; on when `POOL_SV1_TLS_PORT` is set |
+| Stratum V1 | `stratum+tcp://<domain>:3333` | not encrypted between the miner and the relay |
+
+`install.sh` now reloads HAProxy and updates WireGuard in place when they already
+run (checked on 2026-12-02: a connected miner kept its session through a re-run).
+Test of the TLS port: `node tools/sim-miner.js --host <domain> --port 3443 --tls --address <addr> --diff 0.0005 --duration 25`.

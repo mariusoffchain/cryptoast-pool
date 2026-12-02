@@ -21,6 +21,7 @@
  * derive one address per client from a list file (--addresses file.txt, one per line).
  */
 const net = require('node:net');
+const tls = require('node:tls');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 
@@ -92,7 +93,7 @@ class SimClient {
     log(...m) { if (!QUIET) console.log(`[${this.worker}]`, ...m); }
 
     connect() {
-        this.socket = net.createConnection({ host: HOST, port: PORT }, () => {
+        this.socket = (args.tls === 'true' ? tls.connect : net.createConnection)({ host: HOST, port: PORT, servername: HOST }, () => {
             stats.connected++;
             this.send('mining.subscribe', [USER_AGENT]).then(result => {
                 this.extranonce1 = result[1];

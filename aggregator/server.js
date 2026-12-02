@@ -22,6 +22,8 @@ const POLL_MS = parseInt(env('AGGREGATOR_POLL_SECONDS', '10')) * 1000;
 const DOMAIN = env('POOL_DOMAIN', 'pool.offchain.media');
 const SV1_PORT = parseInt(env('POOL_SV1_PORT', '3333'));
 const SV2_PORT = parseInt(env('POOL_SV2_PORT', '4444'));
+const SV1_TLS_PORT = parseInt(env('POOL_SV1_TLS_PORT', '')) || null; // Stratum V1 over TLS on the relay, null = not offered
+const SV2_PUBLIC = env('SV2_PUBLIC', 'false') === 'true'; // SV2 port open on the relay
 const LIVE_START = Date.parse(env('LIVE_START', '2026-12-05T09:00:00Z'));
 const LIVE_END = Date.parse(env('LIVE_END', '2026-12-06T09:00:00Z'));
 const EXPORTS_DIR = env('EXPORTS_DIR', '/srv/cryptoast/exports');
@@ -153,8 +155,12 @@ function build() {
             remainingSeconds: remainingMs / 1000 | 0,
         },
         connect: {
-            host: DOMAIN, sv1: `stratum+tcp://${DOMAIN}:${SV1_PORT}`, sv2: `stratum+tcp://${DOMAIN}:${SV2_PORT}`,
-            sv2AuthorityPublicKey: sv2?.authorityPublicKey || null, sv2Enabled: !!sv2?.enabled,
+            host: DOMAIN, sv1: `stratum+tcp://${DOMAIN}:${SV1_PORT}`, sv1Port: SV1_PORT,
+            sv1Tls: SV1_TLS_PORT ? `stratum+ssl://${DOMAIN}:${SV1_TLS_PORT}` : null, sv1TlsPort: SV1_TLS_PORT,
+            // full SV2 address as Braiins OS expects it: the authority key is the last path segment
+            sv2: sv2?.authorityPublicKey ? `stratum2+tcp://${DOMAIN}:${SV2_PORT}/${sv2.authorityPublicKey}` : `stratum2+tcp://${DOMAIN}:${SV2_PORT}`,
+            sv2Port: SV2_PORT,
+            sv2AuthorityPublicKey: sv2?.authorityPublicKey || null, sv2Enabled: !!sv2?.enabled && SV2_PUBLIC,
             userFormat: '<votre adresse bitcoin>.<nom de machine>', password: 'x',
         },
         rule: {

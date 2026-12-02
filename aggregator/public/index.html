@@ -55,15 +55,17 @@
     <div class="oc-grid c2">
       <div>
         <ul class="oc-rows">
-          <li><span class="k">Serveur V1</span><span class="v" id="sv1">…</span><button class="oc-cta sm" data-copy="sv1">copier</button></li>
+          <li id="row-sv2"><span class="k">Stratum V2, chiffré</span><span class="v" id="sv2">…</span><button class="oc-cta sm" data-copy="sv2">copier</button></li>
+          <li id="row-sv2key"><span class="k">Clé d’autorité V2</span><span class="v" id="sv2key">…</span><button class="oc-cta sm" data-copy="sv2key">copier</button></li>
+          <li id="row-tls"><span class="k">Stratum V1 chiffré (TLS)</span><span class="v" id="sv1tls">…</span><button class="oc-cta sm" data-copy="sv1tls">copier</button></li>
+          <li><span class="k">Stratum V1 simple</span><span class="v" id="sv1">…</span><button class="oc-cta sm" data-copy="sv1">copier</button></li>
           <li><span class="k">Hôte</span><span class="v" id="host">…</span><button class="oc-cta sm" data-copy="host">copier</button></li>
-          <li><span class="k">Port V1</span><span class="v" id="sv1port">3333</span><span></span></li>
+          <li><span class="k">Ports</span><span class="v" id="ports">3333</span><span></span></li>
           <li><span class="k">Identifiant</span><span class="v" id="user">&lt;votre adresse bitcoin&gt;.&lt;nom de machine&gt;</span><span></span></li>
           <li><span class="k">Mot de passe</span><span class="v">x</span><span></span></li>
           <li><span class="k">Appareil lent</span><span class="v tx">Si votre appareil ne propose pas sa difficulté et n’envoie aucune share en 3 min, mettez <code>d=100</code> en mot de passe (la pool ajuste ensuite d’elle-même).</span><span></span></li>
-          <li><span class="k">Serveur V2</span><span class="v" id="sv2">…</span><button class="oc-cta sm" data-copy="sv2">copier</button></li>
-          <li><span class="k">Clé d’autorité V2</span><span class="v" id="sv2key">…</span><button class="oc-cta sm" data-copy="sv2key">copier</button></li>
         </ul>
+        <p class="muted" style="margin-top:14px">Prenez la 1re ligne que votre appareil accepte. Le Stratum V1 simple fonctionne partout mais n’est pas chiffré : quelqu’un placé sur le trajet réseau pourrait détourner votre puissance de calcul, jamais vos bitcoins.</p>
         <p class="muted" style="margin-top:14px">Le nom de machine est libre et n’est jamais affiché. Les shares de toutes vos machines s’additionnent sur l’adresse. La difficulté est ajustée automatiquement à chaque mineur.</p>
       </div>
       <div class="oc-card">
@@ -73,9 +75,11 @@
           <li><b>Stratum URL</b> : <code id="host2">…</code>, <b>Port</b> : <code>3333</code>.</li>
           <li><b>Stratum User</b> : <code>votreadresse.bitaxe1</code>, <b>Password</b> : <code>x</code>.</li>
           <li><b>Save</b> puis <b>Restart</b>. Votre adresse apparaît sur cette page après 1 à 2 min.</li>
-          <li>En Stratum V2 (firmware 2.14 ou plus) : port <code>4444</code> et la clé d’autorité ci-contre.</li>
+          <li id="axe-tls">Liaison chiffrée : port <code id="tlsport2">3443</code> et option <b>TLS</b> activée, si votre firmware la propose.</li>
+          <li id="axe-sv2">En Stratum V2 (firmware 2.14 ou plus) : port <code id="sv2port2">4444</code> et la clé d’autorité ci-contre.</li>
         </ol>
-        <p style="margin:16px 0 0"><b>NerdMiner, Lucky Miner, Avalon Nano et autres</b> : mêmes réglages. Si l’appareil demande une URL complète, utilisez le serveur V1 avec le préfixe <code>stratum+tcp://</code>.</p>
+        <p style="margin:16px 0 0"><b>NerdMiner, Lucky Miner, Avalon Nano et autres</b> : mêmes réglages. Si l’appareil demande une URL complète, copiez une des lignes ci-contre en entier, préfixe compris (<code>stratum+tcp://</code>, pas <code>https://</code>).</p>
+        <p style="margin:16px 0 0"><b>Braiins OS, Braiins Mini Miner</b> : collez la ligne Stratum V2 entière dans le champ de la pool, la clé est déjà dedans.</p>
       </div>
     </div>
   </section>
@@ -169,7 +173,12 @@ function renderIndex(d) {
   const test = isTestNetwork(d);
   $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', r.network);
   text('sv1', c.sv1 || '–'); text('sv2', c.sv2 || '–'); text('host', c.host || '–'); text('host2', c.host || '–');
-  text('sv2key', c.sv2AuthorityPublicKey || (c.sv2Enabled ? '…' : 'SV2 désactivé'));
+  text('sv2key', c.sv2AuthorityPublicKey || '…'); text('sv1tls', c.sv1Tls || '–');
+  // only show the ways in that are really open on the relay
+  for (const id of ['row-sv2', 'row-sv2key', 'axe-sv2']) $(id).style.display = c.sv2Enabled ? '' : 'none';
+  for (const id of ['row-tls', 'axe-tls']) $(id).style.display = c.sv1Tls ? '' : 'none';
+  text('ports', [c.sv2Enabled ? `${c.sv2Port} (V2)` : null, c.sv1Tls ? `${c.sv1TlsPort} (V1 chiffré)` : null, `${c.sv1Port || 3333} (V1 simple)`].filter(Boolean).join(', '));
+  if (c.sv1TlsPort) text('tlsport2', c.sv1TlsPort); if (c.sv2Port) text('sv2port2', c.sv2Port);
   text('rule', r.text || '');
   text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
   text('maxout', r.maxOutputs ?? '–');

@@ -9,8 +9,8 @@ source /etc/cryptoast/vps.env
 render() { # render <template> <dest> : replaces __VAR__ with values from vps.env
     local src=$1 dst=$2 content
     content=$(cat "$src")
-    for v in POOL_DOMAIN WG_VPS_ADDRESS WG_UMBREL_ADDRESS WG_LISTEN_PORT WG_UMBREL_PUBKEY POOL_UPSTREAM POOL_SV1_PORT POOL_SV2_PORT POOL_API_PORT HAPROXY_MAX_CONN HAPROXY_MAX_CONN_PER_IP AGGREGATOR_PORT; do
-        content=${content//__${v}__/${!v}}
+    for v in POOL_DOMAIN WG_VPS_ADDRESS WG_UMBREL_ADDRESS WG_LISTEN_PORT WG_UMBREL_PUBKEY POOL_UPSTREAM POOL_SV1_PORT POOL_SV2_PORT POOL_SV1_TLS_PORT POOL_API_PORT HAPROXY_MAX_CONN HAPROXY_MAX_CONN_PER_IP AGGREGATOR_PORT; do
+        content=${content//__${v}__/${!v:-}}
     done
     printf '%s\n' "$content" > "$dst"
 }
@@ -46,6 +46,7 @@ ufw allow 443/tcp
 ufw allow "$POOL_SV1_PORT"/tcp
 # SV2 is only opened to the public once it has been tested with real hardware (SV2_PUBLIC=true in vps.env)
 if [ "${SV2_PUBLIC:-false}" = "true" ]; then ufw allow "$POOL_SV2_PORT"/tcp; fi
+if [ -n "${POOL_SV1_TLS_PORT:-}" ]; then ufw allow "$POOL_SV1_TLS_PORT"/tcp; fi
 ufw allow "$WG_LISTEN_PORT"/udp
 ufw --force enable
 
@@ -72,15 +73,38 @@ else
 fi
 chmod 600 /etc/wireguard/wg0.conf
 systemctl enable -q wg-quick@wg0
-systemctl restart wg-quick@wg0
+# An existing tunnel is updated in place: a restart would cut every miner for a few seconds.
+if ip link show wg0 >/dev/null 2>&1; then wg syncconf wg0 <(wg-quick strip wg0); else systemctl restart wg-quick@wg0; fi
 echo "   VPS WireGuard public key: $(cat /etc/wireguard/publickey)"
 
 echo "== haproxy"
+haproxy_apply() { # reload keeps the established miner connections, restart only when HAProxy is not running
+    haproxy -c -q -f /etc/haproxy/haproxy.cfg
+    if systemctl is-active -q haproxy; then systemctl reload haproxy; else systemctl restart haproxy; fi
+}
+haproxy_tls() { # appended only once the certificate exists (first install: after certbot, below)
+    [ -n "${POOL_SV1_TLS_PORT:-}" ] && [ -d "/etc/letsencrypt/live/$POOL_DOMAIN" ] || return 0
+    grep -q "^frontend stratum_v1_tls" /etc/haproxy/haproxy.cfg && return 0
+    install -d -m 700 /etc/haproxy/certs
+    mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+    {
+        echo '#!/bin/bash'
+        echo '# HAProxy wants the certificate chain and the private key in one file; rebuilt at each renewal.'
+        echo 'umask 077'
+        echo "cat /etc/letsencrypt/live/$POOL_DOMAIN/fullchain.pem /etc/letsencrypt/live/$POOL_DOMAIN/privkey.pem > /etc/haproxy/certs/pool.pem"
+        echo 'systemctl is-active -q haproxy && systemctl reload haproxy || true'
+    } > /etc/letsencrypt/renewal-hooks/deploy/cryptoast-haproxy.sh
+    chmod +x /etc/letsencrypt/renewal-hooks/deploy/cryptoast-haproxy.sh
+    ( umask 077; cat "/etc/letsencrypt/live/$POOL_DOMAIN/fullchain.pem" "/etc/letsencrypt/live/$POOL_DOMAIN/privkey.pem" > /etc/haproxy/certs/pool.pem )
+    render "$HERE/haproxy-tls.cfg" /etc/haproxy/haproxy-tls.part
+    cat /etc/haproxy/haproxy-tls.part >> /etc/haproxy/haproxy.cfg
+    rm -f /etc/haproxy/haproxy-tls.part
+}
 render "$HERE/haproxy.cfg" /etc/haproxy/haproxy.cfg
-haproxy -c -f /etc/haproxy/haproxy.cfg
+haproxy_tls
 systemctl daemon-reload
 systemctl enable -q haproxy
-systemctl restart haproxy
+haproxy_apply
 
 echo "== aggregator"
 install -d /opt/cryptoast/aggregator
@@ -125,7 +149,11 @@ if [ -d "/etc/letsencrypt/live/$POOL_DOMAIN" ]; then
     certbot install --nginx -n --cert-name "$POOL_DOMAIN" --redirect && systemctl reload nginx
 else
     if getent hosts "$POOL_DOMAIN" >/dev/null; then
-        certbot --nginx -n --agree-tos -m "$LETSENCRYPT_EMAIL" -d "$POOL_DOMAIN" --redirect || echo "   certbot failed (DNS not propagated yet?), re-run install.sh later"
+        if certbot --nginx -n --agree-tos -m "$LETSENCRYPT_EMAIL" -d "$POOL_DOMAIN" --redirect; then
+            haproxy_tls; haproxy_apply
+        else
+            echo "   certbot failed (DNS not propagated yet?), re-run install.sh later"
+        fi
     else
         echo "   $POOL_DOMAIN does not resolve yet: certificate skipped, re-run install.sh after the DNS record"
     fi
