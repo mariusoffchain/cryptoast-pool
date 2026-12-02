@@ -54,3 +54,5 @@ regtest/data*/
 # OBS: generated collection (absolute local paths) and bought sounds
 /tools/obs/Live 24 h.json
 /tools/obs/son/
+/tools/obs/invites.local.json
+/tools/obs/Liens invités.txt

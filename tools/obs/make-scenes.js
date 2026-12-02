@@ -12,6 +12,18 @@ const OUT = process.argv[2] || path.join(DIR, 'Live 24 h.json');
 const W = 1920, H = 1080, VER = 536936450;
 const page = (file, query) => 'file://' + encodeURI(DIR) + '/' + file + (query ? '?' + query : '');
 
+// Guests join through VDO.Ninja. invites.local.json holds the room name and password (kept out of Git).
+// Each guest slot has a fixed stream ID, so « Invité 1 » always shows whoever opens link 1.
+let vdo = null;
+try { vdo = JSON.parse(fs.readFileSync(path.join(DIR, 'invites.local.json'), 'utf8')); } catch (e) { /* no room yet: slots show the placeholder */ }
+const VDO = 'https://vdo.ninja/';
+const enc = encodeURIComponent;
+const vdoBase = () => '?room=' + enc(vdo.room) + '&password=' + enc(vdo.password);
+const guestId = n => vdo.room + 'i' + n;
+const guestLink = n => VDO + vdoBase() + '&push=' + guestId(n) + '&label=' + enc('Invité ' + n);
+const hostLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'm' + '&label=' + enc('Marius');
+const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&videobitrate=4000';
+
 const sources = [];
 const byName = {};
 function source(name, id, settings, extra) {
@@ -36,11 +48,12 @@ browser('Démonstration bloc trouvé', page('habillage.html', 'demo=1'), W, H, {
 browser('Page avant le début', page('debut.html'), W, H);
 browser('Page pause', page('pause.html'), W, H);
 browser('Page dashboard', page('dashboard.html'), W, H);
+browser('Case invité vide', page('invite.html'), 1280, 720);
 browser('Sujet du moment', page('sujet.html'), 408, 242);
 browser('Étiquette Marius', page('etiquette.html', 'qui=marius'), 900, 60);
 browser('Étiquette Marius (petite)', page('etiquette.html', 'qui=marius&petit=1'), 900, 60);
 for (let n = 1; n <= 4; n++) {
-  browser('Invité ' + n, page('invite.html', 'n=' + n), 1280, 720, { reroute_audio: true });
+  browser('Invité ' + n, vdo ? viewLink(n) : page('invite.html', 'n=' + n), 1280, 720, { reroute_audio: true });
   browser('Étiquette invité ' + n, page('etiquette.html', 'qui=invite' + n), 900, 60);
   browser('Étiquette invité ' + n + ' (petite)', page('etiquette.html', 'qui=invite' + n + '&petit=1'), 900, 60);
 }
@@ -49,12 +62,13 @@ const sceneOrder = [];
 // box: [x, y] places the source at its own size, [x, y, w, h] fits it in a frame.
 // mode 'cover' fills the frame and crops what sticks out (cameras), 'fit' shows everything (screen share).
 function scene(name, items) {
+  items = items.flatMap(it => Array.isArray(it[0]) ? it : [it]);
   let id = 0;
   const list = items.map(([src, box, mode]) => {
     const [x, y, w, h] = box;
     const framed = w != null;
     return {
-      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && !/^Invité/.test(src),
+      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && !/^Invité \d$/.test(src),
       rot: 0.0, scale_ref: { x: W, y: H }, align: 5,
       bounds_type: framed ? (mode === 'fit' ? 2 : mode === 'stretch' ? 1 : 3) : 0, bounds_align: 0, bounds_crop: framed && mode !== 'fit' && mode !== 'stretch',
       crop_left: 0, crop_top: 0, crop_right: 0, crop_bottom: 0, id: ++id, group_item_backup: false,
@@ -72,7 +86,7 @@ const tag = (who, x, y, h, small) => ['Étiquette ' + who + (small ? ' (petite)'
 const habillage = ['Habillage', [0, 0]];
 const fond = ['Fond', [0, 0]];
 const cam = (x, y, w, h) => ['Caméra', [x, y, w, h], 'cover'];
-const guest = (n, x, y, w, h) => ['Invité ' + n, [x, y, w, h], 'cover'];
+const guest = (n, x, y, w, h) => [['Case invité vide', [x, y, w, h], 'cover'], ['Invité ' + n, [x, y, w, h], 'cover']];
 const screen = (x, y, w, h) => ['Partage d\'écran', [x, y, w, h], 'fit'];
 
 // items are listed from the bottom layer to the top one
@@ -115,4 +129,11 @@ try {
 } catch (e) { /* no OBS profile on this computer yet */ }
 
 fs.writeFileSync(OUT, JSON.stringify(collection, null, 2));
+
+if (vdo) {
+  const lines = ['Liens VDO.Ninja du live 24 h. Ne pas publier : ils donnent accès aux cases d\'invités.', '',
+    'Ton lien (à ouvrir dans Chrome, avec ton casque) :', hostLink(), ''];
+  for (let n = 1; n <= 4; n++) lines.push('Invité ' + n + ' :', guestLink(n), '');
+  fs.writeFileSync(path.join(DIR, 'Liens invités.txt'), lines.join('\n'), { mode: 0o600 });
+}
 console.log(OUT + ' : ' + sceneOrder.length + ' scènes, ' + (sources.length - sceneOrder.length) + ' sources' + (collection.AuxAudioDevice1 ? ', micro repris de la collection existante' : ''));
