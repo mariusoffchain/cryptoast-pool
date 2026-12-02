@@ -223,7 +223,7 @@ def main():
     p.add_argument("--amount", type=int, help="total to distribute, in sats (required unless --compare)")
     p.add_argument("--fallback", help="fallback address (required unless --compare)")
     p.add_argument("--network", default="mainnet", choices=["mainnet", "testnet", "regtest"])
-    p.add_argument("--min-output", type=int, default=5000)
+    p.add_argument("--min-output", type=int, default=2100)
     p.add_argument("--max-outputs", type=int, default=250)
     p.add_argument("--compare", help="current.json to compare against (uses its coinbaseValue and config)")
     p.add_argument("--out", help="CSV for Sparrow send-to-many (address,amount,label)")

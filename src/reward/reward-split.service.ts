@@ -90,7 +90,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         this.config = {
             fallbackAddress: this.normalizeAddress(this.configService.get('REWARD_FALLBACK_ADDRESS') || ''),
             network,
-            minOutput: parseInt(this.configService.get('REWARD_MIN_OUTPUT') || '5000'),
+            minOutput: parseInt(this.configService.get('REWARD_MIN_OUTPUT') || '2100'),
             maxOutputs: parseInt(this.configService.get('REWARD_MAX_OUTPUTS') || '250'),
         };
         this.windowStart = this.parseDate(this.configService.get('REWARD_WINDOW_START'));
