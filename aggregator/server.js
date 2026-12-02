@@ -139,7 +139,7 @@ function build() {
 
     return {
         time: new Date(now).toISOString(),
-        ageSeconds: Math.round((now - (sources.health?.at || 0)) / 1000),
+        ageSeconds: sources.health?.at ? Math.round((now - sources.health.at) / 1000) : null,
         upstream: { ok: upstreamOk, lastGoodAt: lastGoodAt ? new Date(lastGoodAt).toISOString() : null, errors },
         live: {
             start: new Date(LIVE_START).toISOString(), end: new Date(LIVE_END).toISOString(), phase,

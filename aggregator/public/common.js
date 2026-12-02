@@ -100,7 +100,11 @@ function startPolling(render, intervalMs = 10000) {
       const d = await loadData();
       failures = 0;
       const stale = $('stale');
-      if (stale) stale.style.display = d.upstream && d.upstream.ok ? 'none' : 'block';
+      if (stale) {
+        stale.style.display = d.upstream && d.upstream.ok ? 'none' : 'block';
+        // jamais jointe : la pool n'est pas encore ouverte, ce n'est pas une panne
+        if (d.upstream && !d.upstream.ok && !d.upstream.lastGoodAt) stale.textContent = 'La pool n’est pas encore ouverte. Les réglages ci-dessous seront actifs avant le live.';
+      }
       render(d);
     } catch (e) {
       failures++;

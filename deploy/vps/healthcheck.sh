@@ -38,8 +38,8 @@ AGG=$(curl -s -m 5 "http://127.0.0.1:$AGGREGATOR_PORT/data.json" || true)
 if [ -z "$AGG" ]; then
     PROBLEMS+=("agrégateur local injoignable")
 else
-    AGE=$(echo "$AGG" | jq -r '.ageSeconds // 999')
-    [ "$AGE" -gt 60 ] && PROBLEMS+=("agrégateur en retard de $AGE s")
+    AGE=$(echo "$AGG" | jq -r '.ageSeconds // -1')
+    if [ "$AGE" -lt 0 ]; then PROBLEMS+=("agrégateur sans aucune donnée de la pool"); elif [ "$AGE" -gt 60 ]; then PROBLEMS+=("agrégateur en retard de $AGE s"); fi
 fi
 systemctl is-active --quiet haproxy || PROBLEMS+=("haproxy arrêté")
 

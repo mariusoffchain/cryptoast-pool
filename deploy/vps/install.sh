@@ -44,7 +44,8 @@ ufw limit 22/tcp
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw allow "$POOL_SV1_PORT"/tcp
-ufw allow "$POOL_SV2_PORT"/tcp
+# SV2 is only opened to the public once it has been tested with real hardware (SV2_PUBLIC=true in vps.env)
+if [ "${SV2_PUBLIC:-false}" = "true" ]; then ufw allow "$POOL_SV2_PORT"/tcp; fi
 ufw allow "$WG_LISTEN_PORT"/udp
 ufw --force enable
 
@@ -95,6 +96,8 @@ echo "== exports receiver (Umbrel pushes with rsync over ssh)"
 id -u exports >/dev/null 2>&1 || useradd -m -s /bin/bash exports
 install -d -o exports -g exports -m 750 /srv/cryptoast/exports
 install -d -o exports -g exports -m 700 /home/exports/.ssh
+# Debian 12 ships rrsync in /usr/bin; older releases only as a doc script
+if [ -x /usr/bin/rrsync ]; then ln -sf /usr/bin/rrsync /usr/local/bin/rrsync; fi
 RRSYNC=$(ls /usr/share/doc/rsync/scripts/rrsync* 2>/dev/null | head -1 || true)
 if [ -n "$RRSYNC" ]; then
     [ -x /usr/local/bin/rrsync ] || { if [[ "$RRSYNC" == *.gz ]]; then gunzip -c "$RRSYNC" > /usr/local/bin/rrsync; else cp "$RRSYNC" /usr/local/bin/rrsync; fi; chmod +x /usr/local/bin/rrsync; }
