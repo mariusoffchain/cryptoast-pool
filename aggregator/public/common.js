@@ -210,13 +210,86 @@ function blocksNote(j) {
   const b = (j.blocks || [])[0]; if (!b) return '';
   return `<div class="oc-note found" style="margin:0 0 16px"><b>La pool a trouvé le bloc ${Number(b.height).toLocaleString('fr-FR')}</b>, le ${fmtDateTime(b.time)}. Si votre adresse était dans le bloc à ce moment-là, votre part figure dans sa transaction coinbase, visible sur un explorateur de blocs et dépensable après 100 confirmations.</div>`;
 }
-/** bar across the top of every page when the pool has found a block during the live */
+function fmtBtc3(sats) { return (sats / 1e8).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' BTC'; }
+function blockSentence(b) {
+  if (!b.coinbaseValue) return 'La récompense est partagée dans le bloc, au prorata du travail de chacun.';
+  return `${fmtBtc3(b.coinbaseValue)} partagés ${b.paid ? `entre ${pl(b.paid, 'adresse')}` : 'entre les mineurs'}, directement dans le bloc.`;
+}
+/** pieces of paper falling over the page for a few seconds, drawn on a canvas */
+function confetti(canvas, seconds) {
+  const ctx = canvas.getContext('2d'), colors = ['#ff815e', '#ffbd82', '#b8ffbf', '#ffffff'];
+  const fit = () => { canvas.width = innerWidth; canvas.height = innerHeight; }; fit();
+  const parts = Array.from({ length: Math.min(260, Math.round(innerWidth / 5)) }, () => ({
+    x: Math.random() * innerWidth, y: -Math.random() * innerHeight * 1.2, w: 6 + Math.random() * 9, h: 10 + Math.random() * 14,
+    vx: -1.5 + Math.random() * 3, vy: 2.5 + Math.random() * 4.5, r: Math.random() * 6.3, vr: -0.15 + Math.random() * 0.3, c: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  const t0 = performance.now();
+  const frame = now => {
+    if (!canvas.isConnected) return;
+    const left = seconds * 1000 - (now - t0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (left <= -1500) return;
+    ctx.globalAlpha = left > 0 ? 1 : Math.max(0, 1 + left / 1500);
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      if (p.y > canvas.height + 20 && left > 0) { p.y = -20; p.x = Math.random() * canvas.width; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2 * Math.abs(Math.cos(p.r)), p.w, p.h * Math.abs(Math.cos(p.r))); ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+/**
+ * Full-page announcement of a block found by the pool. `demo` marks a rehearsal started by hand:
+ * it says so on screen and leaves no trace.
+ */
+function celebrateBlock(b, demo) {
+  if ($('celebrate')) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const o = document.createElement('div');
+  o.id = 'celebrate'; o.className = 'celebrate' + (calm ? ' calm' : ''); o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Bloc trouvé par la pool');
+  o.innerHTML = `<canvas aria-hidden="true"></canvas><div class="cel-box">
+    ${demo ? '<span class="oc-badge warn">Démonstration : aucun bloc n’a été trouvé</span>' : ''}
+    <div class="cel-title">Bloc trouvé</div>
+    <div class="cel-height num" id="cel-height">${Number(b.height).toLocaleString('fr-FR')}</div>
+    <p class="cel-sub">La pool vient de miner le bloc ${Number(b.height).toLocaleString('fr-FR')} de Bitcoin. ${blockSentence(b)}</p>
+    <div class="cel-actions"><a class="oc-cta orange" href="/verifier">Voir ma part</a><a class="oc-cta" href="/dashboard">Voir la répartition</a><button class="oc-cta sm" type="button" id="cel-close">Fermer</button></div>
+  </div>`;
+  document.body.appendChild(o);
+  const close = () => { o.classList.add('out'); setTimeout(() => o.remove(), 350); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  $('cel-close').addEventListener('click', close);
+  o.addEventListener('click', e => { if (e.target === o) close(); });
+  if (!calm) {
+    confetti(o.querySelector('canvas'), 9);
+    // the height rolls up to its value like a counter
+    const el = $('cel-height'), t0 = performance.now(), from = b.height - 400;
+    const roll = now => { const k = Math.min(1, (now - t0) / 1400), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (b.height - from) * e).toLocaleString('fr-FR'); if (k < 1 && el.isConnected) requestAnimationFrame(roll); };
+    requestAnimationFrame(roll);
+  }
+}
+/** what a block found right now would look like, for the rehearsal button and ?demo=bloc */
+function demoBlock(d) {
+  const t = (d && d.template) || {}, rw = (d && d.reward) || {};
+  return { height: t.height || 978512, time: new Date().toISOString(), coinbaseValue: t.coinbaseValue || 315662712, paid: rw.paidParticipants || 249 };
+}
+let demoPlayed = false;
+/**
+ * Called at every refresh, on every page. A block found during the live plays the announcement once per
+ * browser while it is fresh, then leaves a bar across the top of the page for good.
+ */
 function renderBlockBar(d) {
+  if (!demoPlayed && new URLSearchParams(location.search).get('demo') === 'bloc') { demoPlayed = true; celebrateBlock(demoBlock(d), true); }
   const b = ((d.pool || {}).blocksFound || []).find(x => x.inLive);
   let el = $('blockbar');
   if (!b) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('a'); el.id = 'blockbar'; el.className = 'blockbar'; el.href = '/dashboard'; document.body.prepend(el); }
-  el.textContent = `Bloc ${Number(b.height).toLocaleString('fr-FR')} trouvé par la pool le ${fmtDateTime(b.time)}. La récompense est partagée dans le bloc.`;
+  if (!el) { el = document.createElement('a'); el.id = 'blockbar'; el.className = 'blockbar'; el.href = '/#bloc'; document.body.prepend(el); }
+  el.innerHTML = `<b>Un bloc a été trouvé.</b> Bloc ${Number(b.height).toLocaleString('fr-FR')}, miné par la pool le ${fmtDateTime(b.time)}.`;
+  document.title = document.title.startsWith('Bloc trouvé') ? document.title : `Bloc trouvé · ${document.title}`;
+  const fresh = Date.now() - Date.parse(b.time) < 30 * 60_000;
+  let seen = false; try { seen = localStorage.getItem('bloc-' + b.height) === '1'; } catch {}
+  if (fresh && !seen) { try { localStorage.setItem('bloc-' + b.height, '1'); } catch {} celebrateBlock(b, false); }
 }
 /** HTML of the result for one address, from the /address/<a> answer */
 function addressHtml(j) {

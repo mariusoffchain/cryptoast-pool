@@ -46,6 +46,7 @@
 <script src="/common.js"></script>
 <script>
 setupAddressCheck('addr', 'check', 'addr-result', 'button.ex');
+startPolling(() => {}, 15000); // for the block announcement, the page shows no pool figures of its own
 </script>
 </body>
 </html>

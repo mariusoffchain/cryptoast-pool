@@ -220,7 +220,8 @@ function renderDash(d) {
   const sys = p.system || {};
   text('state-sub', `Tunnel ${d.upstream && d.upstream.ok ? 'en marche' : 'coupé'}. Pool démarrée depuis ${fmtDuration(p.uptimeSeconds)}${sys.rssMb ? `, ${sys.rssMb} Mo de mémoire` : ''}${sys.loadAvg1 != null ? `, charge ${fr(sys.loadAvg1)}` : ''}. Dernier export du registre il y a ${p.exportsAgeSeconds ?? '–'} s, données vieilles de ${d.ageSeconds} s.`);
   set('feed', (d.events || []).slice(0, 14).map(e => `<li><span class="t">${fmtTime(e.time)}</span><span class="dot ${e.level === 'error' ? 'bad' : e.level === 'warn' ? 'warn' : 'ok'}"></span><span>${esc(e.message)}</span></li>`).join('') || '<li class="muted">rien encore</li>');
-  set('blocks', (p.blocksFound || []).length ? (p.blocksFound).slice(0, 40).map(b => `<div>bloc <b class="hd">${Number(b.height).toLocaleString('fr-FR')}</b> <span class="muted">le ${fmtDateTime(b.time)}, share gagnante de ${esc(b.address || '?')}</span></div>`).join('') : '<span class="muted">aucun pour l’instant</span>');
+  set('blocks', (p.blocksFound || []).length ? (p.blocksFound).slice(0, 40).map(b => `<div>bloc <b class="hd">${Number(b.height).toLocaleString('fr-FR')}</b> <span class="muted">le ${fmtDateTime(b.time)}, share gagnante de ${esc(b.address || '?')}</span></div>`).join('') : '<span class="muted">Aucun pour l’instant.</span> <button class="oc-cta sm" type="button" id="demo-bloc">Voir l’annonce prévue</button>');
+  const db = $('demo-bloc'); if (db) db.addEventListener('click', () => celebrateBlock(demoBlock(d), true));
 }
 function tickClock() {
   text('clock', new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris' }));

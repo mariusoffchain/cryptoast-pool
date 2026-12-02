@@ -88,7 +88,8 @@ let lastHistoryMinute = 0;
 let ledgerLog = []; // 1 entry per 5 min while shares are counted: { t, sha, participants, weight }
 let baseline = null; // share counters of the pool when the window opened: { windowStart, accepted, rejected }
 let liveBest = null; // best share seen inside the window: { windowStart, value, at, address, device }
-let blocks = []; // blocks found by the pool, with the time the aggregator first saw them: { height, at, address }
+let blocks = []; // blocks found by the pool, with the time the aggregator first saw them: { height, at, address, coinbaseValue, paid, participants }
+let lastTemplate = null; // what the previous poll said about the block being mined, used when that block is found
 const sessionBest = new Map(); // sessionId -> best difficulty already known for that session
 let data = null;
 let dataJson = JSON.stringify({ upstream: { ok: false }, time: new Date().toISOString() });
@@ -234,15 +235,21 @@ function build() {
     // --- blocks found by the pool (ever); the pool gives no time, so the aggregator keeps when it first saw each one
     let newBlock = false;
     for (const b of (Array.isArray(pool?.blocksFound) ? pool.blocksFound : [])) {
-        if (b && b.height != null && !blocks.some(x => x.height === b.height)) { blocks.push({ height: b.height, at: now, address: truncate(b.minerAddress) }); newBlock = true; }
+        if (b && b.height != null && !blocks.some(x => x.height === b.height)) {
+            // by the time the block shows up the pool already works on the next one: the figures of the found block are those of the previous poll
+            const t = lastTemplate && lastTemplate.height === b.height ? lastTemplate : {};
+            blocks.push({ height: b.height, at: now, address: truncate(b.minerAddress), coinbaseValue: t.coinbaseValue ?? null, paid: t.paid ?? null, participants: t.participants ?? null });
+            newBlock = true;
+        }
     }
     if (newBlock) saveState();
-    const blocksFound = blocks.slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), inLive: b.at >= LIVE_START && b.at <= LIVE_END + PLAYER_LEAD_MS }));
+    const blocksFound = blocks.slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), inLive: b.at >= LIVE_START && b.at <= LIVE_END + PLAYER_LEAD_MS, coinbaseValue: b.coinbaseValue ?? null, paid: b.paid ?? null, participants: b.participants ?? null }));
 
     // --- block being mined: subsidy from the height, fees are the rest of the coinbase value
     const templateHeight = health?.template?.height ?? null;
     const coinbaseValue = reward?.coinbaseValue ?? health?.template?.coinbaseValue ?? null;
     const subsidy = templateHeight != null ? Math.floor(50e8 / 2 ** Math.floor(templateHeight / 210000)) : null;
+    if (templateHeight != null && reward) lastTemplate = { height: templateHeight, coinbaseValue, paid: reward.paidParticipants, participants: reward.participants };
 
     // --- outputs of the coinbase if the block fell now (the full list goes to /outputs.json)
     const fallbackShort = truncate(reward?.fallbackAddress);
