@@ -120,7 +120,10 @@ rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl enable -q nginx
 systemctl reload nginx
-if [ ! -d "/etc/letsencrypt/live/$POOL_DOMAIN" ]; then
+if [ -d "/etc/letsencrypt/live/$POOL_DOMAIN" ]; then
+    # the render above rewrote the site without its TLS block: put the existing certificate back
+    certbot install --nginx -n --cert-name "$POOL_DOMAIN" --redirect && systemctl reload nginx
+else
     if getent hosts "$POOL_DOMAIN" >/dev/null; then
         certbot --nginx -n --agree-tos -m "$LETSENCRYPT_EMAIL" -d "$POOL_DOMAIN" --redirect || echo "   certbot failed (DNS not propagated yet?), re-run install.sh later"
     else
