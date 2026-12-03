@@ -1,0 +1,10 @@
+[Unit]
+Description=Cryptoast live: reconnect every miner on 2026-12-05 at 09:00:02 UTC (10 h Paris)
+
+[Timer]
+OnCalendar=2026-12-05 09:00:02 UTC
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

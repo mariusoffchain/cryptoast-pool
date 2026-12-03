@@ -1,0 +1,6 @@
+[Unit]
+Description=Cryptoast live: reconnect every miner at the start of the live
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cryptoast-reset-debut.sh

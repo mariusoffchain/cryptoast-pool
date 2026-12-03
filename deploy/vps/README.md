@@ -98,3 +98,27 @@ runs, the charts just restart empty.
 The best share of the live is tracked by the aggregator, session by session, because
 the pool only keeps an all-time best that includes the rehearsals. A session opened
 before the window only counts once its best difficulty rises during the window.
+
+## Reconnect at the start of the live (2026-12-03)
+
+The pool keeps the best share of each connection since it opened, so a machine connected
+before the live would stay at 0 in the live ranking until it beats its own record of the
+rehearsals. `cryptoast-reset-debut.timer` drops every miner connection on the relay at
+09:00:02 UTC on the start day (`ss -K` on ports 3333, 3443 and 4444); the miners reconnect
+by themselves with new sessions. Tested on 2026-12-03 with a Braiins Mini Miner (SV2) and an
+Avalon Q (SV1 over TLS): both back within 20 s. Log in `/root/reset-debut.log`.
+
+```bash
+install -m 755 deploy/vps/cryptoast-reset-debut.sh /usr/local/bin/
+cp deploy/vps/cryptoast-reset-debut.service deploy/vps/cryptoast-reset-debut.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now cryptoast-reset-debut.timer
+```
+
+Change the date in the timer if `LIVE_START` moves.
+
+## Machine names
+
+Machine names (after the dot of the username) are public in the dashboard ranking. Names with
+a link are masked, and so are names containing a word listed in `/etc/cryptoast/noms-masques.txt`
+(1 word per line, read every minute, no restart needed).
+
