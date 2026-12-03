@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Classement des machines</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="obs.css">
+<style>
+html, body { background: #151515 !important; }
+#t { position: absolute; left: 44px; top: 34px; }
+#t .h { font-size: 92px; line-height: 1; }
+#t .s { font-weight: 600; font-size: 26px; color: #F6B438; margin-top: 14px; }
+#liste { position: absolute; left: 44px; top: 218px; width: 1360px; }
+.r { display: grid; grid-template-columns: 110px 1fr 300px 280px; align-items: baseline; height: 86px; }
+.r .n { font-size: 58px; color: #F6B438; }
+.r .p { font-size: 56px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 24px; }
+.r .p small { font-family: Sora, sans-serif; font-weight: 600; font-size: 22px; text-transform: none; color: #9a9a9a; margin-left: 16px; }
+.r .h { font-size: 40px; text-align: right; color: #cfcfcf; }
+.r .h.off { font-family: Sora, sans-serif; font-weight: 600; font-size: 24px; text-transform: none; color: #8a8a8a; }
+.r .b { font-size: 58px; text-align: right; }
+.r.tete { height: 40px; }
+.r.tete div { font-weight: 600; font-size: 20px; color: #9a9a9a; }
+.r.tete .h, .r.tete .b { text-align: right; }
+#vide { position: absolute; left: 44px; top: 260px; font-size: 64px; display: none; }
+</style>
+<body>
+<div id="t"><div class="an h">Classement des <span class="j">machines</span></div><div class="s" id="sous">…</div></div>
+<div id="liste"></div>
+<div id="vide" class="an">Aucune machine pour l'instant</div>
+<script src="obs.js"></script>
+<script>
+// ?n= sets how many machines are shown (8 by default, they fit above the band)
+const N = Math.max(1, Math.min(8, parseInt(Q.get('n')) || 8));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function render(d) {
+  const mc = (d.miners && d.miners.machines) || { list: [], count: 0, online: 0 };
+  const phase = liveClock().phase;
+  const scope = phase === 'before' ? 'Meilleure share de chaque machine pendant les essais' : phase === 'live' ? 'Meilleure share de chaque machine depuis le début du live' : 'Classement final du live';
+  setHtml('sous', scope + (mc.count ? ' · ' + fr(mc.online) + ' en ligne sur ' + fr(mc.count) : ''));
+  const list = (mc.list || []).slice(0, N);
+  $('vide').style.display = list.length ? 'none' : 'block';
+  setHtml('liste', list.length ? '<div class="r tete"><div>#</div><div>Machine</div><div class="h">Hashrate</div><div class="b">Meilleure share</div></div>' + list.map((m, i) =>
+    '<div class="r"><div class="an n">' + (i === 0 && m.best > 0 ? '<span class="j">1</span>' : i + 1) + '</div>' +
+    '<div class="an p">' + esc(m.name) + '<small>' + esc(m.device) + '</small></div>' +
+    (m.online ? '<div class="an h">' + fmtHash(m.hashRate) + '</div>' : '<div class="h off">hors ligne</div>') +
+    '<div class="an b">' + (m.best > 0 ? fmtBig(m.best) : '–') + '</div></div>').join('') : '');
+}
+onData(render);
+startPolling(10000);
+</script>
+</body>

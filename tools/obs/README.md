@@ -8,6 +8,7 @@ Pages shown in OBS as browser sources, and the script that builds the scene coll
 | --- | --- |
 | `habillage.html` | Bottom band (time left, pool hashrate, miners, block being mined, block found) and the full-screen block announcement. One single source, reused in every scene. `?demo=1` plays the announcement at load with a « Démonstration » label and never turns the band yellow. |
 | `dashboard.html` | Pool dashboard drawn for video: hashrate curve, miners, reward, odds, best share. |
+| `classement.html` | Machine ranking: the 8 best machines by best share, with pseudo, device and hashrate (`?n=` for fewer). |
 | `debut.html`, `pause.html` | Countdown before the start, break card. |
 | `etiquette.html` | Name tag. `?qui=marius` or `invite1` to `invite4`, `&petit=1` for small frames. |
 | `sujet.html` | Yellow card with the topic of the moment, hidden when empty. |
@@ -25,7 +26,7 @@ Pages shown in OBS as browser sources, and the script that builds the scene coll
 3. Open the properties of « Caméra » and « Partage d'écran » once and choose the device and the display. Every scene reuses these 2 sources.
 4. Canvas must be 1920x1080.
 
-The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « 12 DÉMO bloc trouvé » replays the announcement each time it is selected.
+The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « 13 DÉMO bloc trouvé » replays the announcement each time it is selected.
 
 ## Guests (VDO.Ninja)
 
