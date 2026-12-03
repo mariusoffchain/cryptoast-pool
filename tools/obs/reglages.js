@@ -11,6 +11,6 @@ window.REGLAGES = {
   // Music of the block announcement: file placed in the « son » folder, start and length in seconds.
   // If the file is missing, the short alert sound plays instead.
   musique: "champions.mp3",
-  musiqueDebut: 0,
+  musiqueDebut: 32,
   musiqueDuree: 60,
 };
