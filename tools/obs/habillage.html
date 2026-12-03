@@ -127,17 +127,24 @@ function confetti(t) {
     cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore();
   }
 }
-// Announcement sound: the music set in reglages.js, from musiqueDebut for musiqueDuree seconds, faded out over the last 3 s.
+// Announcement sound: the sound effects from the start, then at 1.8 s, when the yellow slides away, a whoosh
+// (the closing one of alerte.wav) and the music set in reglages.js, from musiqueDebut for musiqueDuree seconds,
+// faded out over the last 3 s.
+const MUSIC_AT = 1800;
 let music = null;
-function playSound() {
+function sfx(src, ms) {
+  try {
+    const a = new Audio(src);
+    a.play().catch(() => {});
+    if (ms) setTimeout(() => a.pause(), ms);
+  } catch (e) {}
+}
+function playMusic() {
   const R = REGLAGES, file = String(R.musique === undefined ? 'champions.mp3' : R.musique).trim();
-  let fellBack = false;
-  const fallback = () => { if (fellBack) return; fellBack = true; try { new Audio('son/alerte.wav').play().catch(() => {}); } catch (e) {} };
   if (music) music.pause();
-  if (!file) { music = null; return fallback(); }
+  if (!file) { music = null; return; }
   const a = music = new Audio('son/' + encodeURIComponent(file) + '#t=' + (Number(R.musiqueDebut) || 0));
-  a.onerror = fallback;
-  a.play().catch(fallback);
+  a.play().catch(() => {});
   const dur = (Number(R.musiqueDuree) || 60) * 1000, t0 = performance.now();
   (function fade() {
     if (music !== a) return;
@@ -146,6 +153,10 @@ function playSound() {
     a.volume = Math.max(0, Math.min(1, left / 3000));
     setTimeout(fade, 100);
   })();
+}
+function playSound() {
+  sfx('son/alerte.wav');
+  setTimeout(() => { sfx('son/alerte.wav#t=13.45', 800); playMusic(); }, MUSIC_AT);
 }
 let playing = false;
 function drawAlert(b, t) {
