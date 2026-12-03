@@ -26,12 +26,13 @@ const VDO = 'https://vdo.ninja/';
 const enc = encodeURIComponent;
 const vdoBase = () => '?room=' + enc(vdo.room) + '&password=' + enc(vdo.password);
 const guestId = n => vdo.room + 'i' + n;
-const guestLink = n => VDO + vdoBase() + '&push=' + guestId(n) + '&label=' + enc('Invité ' + n);
+// quality=0 asks the guest's browser for 1080p; OBS pulls each guest alone at up to 8 Mb/s.
+const guestLink = n => VDO + vdoBase() + '&push=' + guestId(n) + '&quality=0&label=' + enc('Invité ' + n);
 const hostLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'm' + '&label=' + enc('Marius');
-const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&videobitrate=4000';
+const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&videobitrate=8000';
 // Phone as a second camera, only when Marius wants to show something. Its sound stays off: the voice goes through the main mic.
 const phoneLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'tel' + '&quality=0&audiodevice=0&label=' + enc('Téléphone');
-const phoneView = () => VDO + vdoBase() + '&view=' + vdo.room + 'tel' + '&solo&noaudio&videobitrate=6000';
+const phoneView = () => VDO + vdoBase() + '&view=' + vdo.room + 'tel' + '&solo&noaudio&videobitrate=8000';
 
 const sources = [];
 const byName = {};
