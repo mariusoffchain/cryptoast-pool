@@ -152,7 +152,9 @@ scene('Pause', [['Page pause', [0, 0]], habillage]);
 scene('DÉMO bloc trouvé', [cam(0, 0, W, H), ['Démonstration bloc trouvé', [0, 0]]]);
 
 const collection = {
-  name: 'Live 24 h', sources, groups: [], scene_order: sceneOrder,
+  // On the PC the name carries the build time, so the collection loaded in OBS can be told apart from an older one.
+  name: WIN ? 'Live 24 h ' + new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date()).replace(' ', ' à ').replace(':', ' h ') : 'Live 24 h',
+  sources, groups: [], scene_order: sceneOrder,
   current_scene: sceneOrder[0].name, current_program_scene: sceneOrder[0].name,
   canvases: [], current_transition: 'Fade', transition_duration: 300, transitions: [],
   quick_transitions: [
