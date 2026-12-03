@@ -8,12 +8,12 @@
 <div id="t" class="tag" style="display:none"></div>
 <script src="obs.js"></script>
 <script>
-// ?qui=marius|invite1..4   &petit=1 for the small frames
+// ?qui=marius|invite1..4   &petit=1 for the small frames   &nom= set by the guest control panel (regie.html)
 const QUI = Q.get('qui') || 'marius';
 if (Q.get('petit') === '1') $('t').classList.add('s');
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 onReglages(r => {
-  const nom = (r[QUI] || '').trim(), role = QUI === 'marius' && Q.get('petit') !== '1' ? (r.mariusRole || '').trim() : '';
+  const nom = (Q.has('nom') ? Q.get('nom') : r[QUI] || '').trim(), role = QUI === 'marius' && Q.get('petit') !== '1' ? (r.mariusRole || '').trim() : '';
   $('t').style.display = nom ? 'inline-block' : 'none';
   setHtml('t', esc(nom) + (role ? '<i>' + esc(role) + '</i>' : ''));
 });

@@ -189,6 +189,8 @@ if (!WIN) try {
 fs.writeFileSync(OUT, JSON.stringify(collection, null, 2));
 
 if (vdo) {
+  // Room name and password for the guest control panel (regie.html). Kept out of Git like invites.local.json.
+  fs.writeFileSync(path.join(DIR, 'salle.local.js'), 'window.SALLE = ' + JSON.stringify({ room: vdo.room, password: vdo.password }) + ';\n', { mode: 0o600 });
   const lines = ['Liens VDO.Ninja du live 24 h. Ne pas publier : ils donnent accès aux cases d\'invités.', '',
     'Ton lien (à ouvrir dans Chrome, avec ton casque) :', hostLink(), '',
     'Téléphone comme 2e caméra (à ouvrir sur le téléphone, puis passer sur la caméra arrière) :', phoneLink(), '',

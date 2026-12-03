@@ -32,6 +32,8 @@ OBS on the Windows PC: run `node make-scenes.js --windows --dir=C:/Live24h` (the
 
 Scene « Téléphone »: the phone joins as a second camera through the VDO.Ninja link « Téléphone » of `Liens invités.txt`, only when Marius wants to show something. Phone sound is off on both ends (`audiodevice=0`, `noaudio`). Without the phone, the scene shows the empty guest box.
 
+Guest control panel, `regie.html`, opened in OBS as a custom browser dock (`file:///C:/Live24h/regie.html`). Marius adds each guest by name and sends them their personal VDO.Ninja link (stream ID = room + `p` + name slug, label = name). He then picks who sits in places 1 to 4; through obs-websocket 5 (`ws://127.0.0.1:4455`, OBS password typed once in the panel, kept in the dock's localStorage) the panel sets the URL of « Invité n », « Étiquette invité n » (`etiquette.html?nom=`) and « Son des invités » (placed guests only). Room name and password come from `salle.local.js`, written by `make-scenes.js` and kept out of Git. Checked on 2026-12-03 in Brave against a fake obs-websocket server (wrong password refused, places applied, state kept after reload); not yet checked inside OBS.
+
 Guests' voices: the guest tiles are muted (`&noaudio`). One audio-only source, « Son des invités » (`&view=` the 4 guest IDs, `&novideo`), sits under every on-air scene (all but « Avant le début », « Pause » and the demo), so a guest stays audible whatever the scene.
 
 Scenes « Invité 1 en grand » to « Invité 4 en grand »: the guest (camera or shared screen) in the main frame, Marius smaller on the right.

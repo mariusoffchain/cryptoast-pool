@@ -1,0 +1,199 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Régie des invités</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #151515; color: #fff; font: 14px/1.4 Sora, Arial, sans-serif; padding: 16px; }
+h1, h2 { font-family: Anton, Impact, sans-serif; text-transform: uppercase; font-weight: 400; }
+h1 { font-size: 26px; margin-bottom: 10px; }
+h1 span { background: #F6B438; color: #000; padding: 0 6px; }
+h2 { font-size: 18px; color: #F6B438; margin: 18px 0 8px; }
+input, select, button { font: inherit; border: 0; padding: 7px 9px; }
+input, select { background: #262626; color: #fff; width: 100%; }
+button { background: #F6B438; color: #000; font-weight: 700; cursor: pointer; white-space: nowrap; }
+button.sec { background: #333; color: #fff; }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.row > label { width: 70px; flex: none; font-weight: 600; }
+#etat { font-weight: 600; margin-bottom: 6px; }
+#etat.ok { color: #7bd88f; } #etat.ko { color: #ff7a6b; }
+.p { border-top: 1px solid #2c2c2c; padding: 8px 0; }
+.p b { display: block; margin-bottom: 6px; }
+.p input { font-size: 12px; color: #bbb; }
+.aide { color: #9a9a9a; font-size: 12px; margin-top: 4px; }
+</style>
+<body>
+<h1>Régie des <span>invités</span></h1>
+<div id="etat" class="ko">OBS non connecté</div>
+<div class="row" id="connexion">
+  <input id="mdp" type="password" placeholder="Mot de passe du serveur WebSocket d'OBS">
+  <button id="connecter">Connecter</button>
+</div>
+
+<h2>Places à l'antenne</h2>
+<div id="places"></div>
+<div class="aide">Une personne placée apparaît dans les cases de sa place, avec son nom, et sa voix passe sur le stream. Une personne non placée reste hors antenne.</div>
+
+<h2>Invités</h2>
+<div class="row"><input id="nom" placeholder="Nom à afficher, par exemple Paul Dupont"><button id="ajouter">Ajouter</button></div>
+<div id="liste"></div>
+
+<script src="salle.local.js"></script>
+<script>
+// Guest control panel, opened as a custom browser dock in OBS (or in a browser on the same computer).
+// Each guest gets a personal VDO.Ninja link. Marius picks who sits in places 1 to 4; the panel then changes,
+// through obs-websocket, the URL of the sources « Invité n », « Étiquette invité n » and « Son des invités ».
+const $ = id => document.getElementById(id);
+const SALLE = window.SALLE || null;
+const VDO = 'https://vdo.ninja/';
+const enc = encodeURIComponent;
+const base = () => '?room=' + enc(SALLE.room) + '&password=' + enc(SALLE.password);
+const pageUrl = (file, query) => location.href.replace(/[^/]*$/, '') + file + (query ? '?' + query : '');
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem('regie.' + k)) ?? d; } catch (e) { return d; } },
+  set: (k, v) => localStorage.setItem('regie.' + k, JSON.stringify(v)),
+};
+let personnes = store.get('personnes', []);   // [{ id, nom }]
+let places = store.get('places', [null, null, null, null]);   // person id per place
+
+const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'invite';
+const personLink = p => VDO + base() + '&push=' + SALLE.room + 'p' + p.id + '&quality=0&label=' + enc(p.nom);
+const personView = p => VDO + base() + '&view=' + SALLE.room + 'p' + p.id + '&solo&noaudio&videobitrate=8000';
+const byId = id => personnes.find(p => p.id === id) || null;
+
+// ---- obs-websocket 5 ----
+let ws = null, ready = false, reqId = 0;
+const pending = {};
+// SHA-256 in plain JS: crypto.subtle is missing when the page is not treated as a secure context.
+function sha256(bytes) {
+  const K = [], H = [];
+  for (let n = 2, c = 0; c < 64; n++) {
+    if ([...Array(n).keys()].slice(2).some(d => n % d === 0)) continue;
+    if (c < 8) H[c] = (Math.pow(n, 1 / 2) * 2 ** 32) | 0;
+    K[c++] = (Math.pow(n, 1 / 3) * 2 ** 32) | 0;
+  }
+  const l = bytes.length, m = new Uint8Array(((l + 9 + 63) >> 6) << 6);
+  m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer); dv.setUint32(m.length - 4, l * 8);
+  const w = new Int32Array(64), r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < m.length; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getInt32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = w[i - 15], b = w[i - 2];
+      w[i] = (w[i - 16] + (r(a, 7) ^ r(a, 18) ^ (a >>> 3)) + w[i - 7] + (r(b, 17) ^ r(b, 19) ^ (b >>> 10))) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
+  }
+  const out = new Uint8Array(32), odv = new DataView(out.buffer);
+  H.forEach((v, i) => odv.setInt32(i * 4, v));
+  return out;
+}
+async function sha256b64(text) {
+  return btoa(String.fromCharCode(...sha256(new TextEncoder().encode(text))));
+}
+function etat(txt, ok) { $('etat').textContent = txt; $('etat').className = ok ? 'ok' : 'ko'; }
+function connect() {
+  const pass = $('mdp').value;
+  store.set('mdp', pass);
+  if (ws) try { ws.close(); } catch (e) {}
+  ready = false;
+  etat('Connexion à OBS…', false);
+  ws = new WebSocket('ws://127.0.0.1:4455');
+  ws.onmessage = async ev => {
+    const m = JSON.parse(ev.data);
+    if (m.op === 0) {
+      const d = { rpcVersion: 1 };
+      if (m.d.authentication) {
+        const secret = await sha256b64(pass + m.d.authentication.salt);
+        d.authentication = await sha256b64(secret + m.d.authentication.challenge);
+      }
+      ws.send(JSON.stringify({ op: 1, d }));
+    } else if (m.op === 2) {
+      ready = true; etat('OBS connecté', true); $('connexion').style.display = 'none';
+      appliquer();
+    } else if (m.op === 7 && pending[m.d.requestId]) {
+      pending[m.d.requestId](m.d); delete pending[m.d.requestId];
+    }
+  };
+  ws.onclose = ev => {
+    ready = false; $('connexion').style.display = 'flex';
+    etat(ev.code === 4009 ? 'Mot de passe refusé par OBS' : 'OBS non connecté (WebSocket activé dans Outils ?)', false);
+  };
+}
+function req(type, data) {
+  return new Promise(res => {
+    if (!ready) return res(null);
+    const id = 'r' + (++reqId);
+    pending[id] = res;
+    ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data } }));
+  });
+}
+const setUrl = (input, url) => req('SetInputSettings', { inputName: input, inputSettings: { url }, overlay: true });
+
+// ---- apply the places to OBS ----
+async function appliquer() {
+  if (!ready || !SALLE) return;
+  const sur = [];
+  for (let n = 1; n <= 4; n++) {
+    const p = byId(places[n - 1]);
+    if (p) sur.push(p);
+    await setUrl('Invité ' + n, p ? personView(p) : 'about:blank');
+    const nom = p ? p.nom : 'Invité ' + n;
+    await setUrl('Étiquette invité ' + n, pageUrl('etiquette.html', 'qui=invite' + n + '&nom=' + enc(nom)));
+    await setUrl('Étiquette invité ' + n + ' (petite)', pageUrl('etiquette.html', 'qui=invite' + n + '&petit=1&nom=' + enc(nom)));
+  }
+  await setUrl('Son des invités', sur.length ? VDO + base() + '&view=' + sur.map(p => SALLE.room + 'p' + p.id).join(',') + '&novideo' : 'about:blank');
+  etat('OBS connecté, places appliquées', true);
+}
+
+// ---- display ----
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function dessiner() {
+  $('places').innerHTML = [1, 2, 3, 4].map(n => '<div class="row"><label>Place ' + n + '</label><select data-n="' + n + '"><option value="">libre</option>'
+    + personnes.map(p => '<option value="' + p.id + '"' + (places[n - 1] === p.id ? ' selected' : '') + '>' + esc(p.nom) + '</option>').join('') + '</select></div>').join('');
+  $('liste').innerHTML = personnes.length ? personnes.map(p => '<div class="p"><b>' + esc(p.nom) + '</b><div class="row"><input readonly value="' + esc(personLink(p)) + '">'
+    + '<button data-copier="' + p.id + '">Copier le lien</button><button class="sec" data-retirer="' + p.id + '">Retirer</button></div></div>').join('')
+    : '<div class="aide">Aucun invité. Ajoutez un nom, puis envoyez son lien personnel à la personne.</div>';
+}
+$('places').onchange = e => {
+  const n = +e.target.dataset.n, id = e.target.value || null;
+  places = places.map((v, i) => i === n - 1 ? id : v === id && id ? null : v);   // one person, one place
+  store.set('places', places); dessiner(); appliquer();
+};
+$('ajouter').onclick = () => {
+  const nom = $('nom').value.trim();
+  if (!nom) return;
+  let id = slug(nom), k = 2;
+  while (byId(id)) id = slug(nom).slice(0, 18) + k++;
+  personnes.push({ id, nom }); store.set('personnes', personnes);
+  $('nom').value = ''; dessiner();
+};
+$('nom').onkeydown = e => { if (e.key === 'Enter') $('ajouter').click(); };
+$('liste').onclick = e => {
+  const c = e.target.dataset.copier, r = e.target.dataset.retirer;
+  if (c) {
+    const input = e.target.parentNode.querySelector('input');
+    input.select(); document.execCommand('copy');
+    e.target.textContent = 'Copié'; setTimeout(() => { e.target.textContent = 'Copier le lien'; }, 1500);
+  }
+  if (r && confirm('Retirer ' + byId(r).nom + ' de la liste ?')) {
+    personnes = personnes.filter(p => p.id !== r); places = places.map(v => v === r ? null : v);
+    store.set('personnes', personnes); store.set('places', places); dessiner(); appliquer();
+  }
+};
+$('connecter').onclick = connect;
+
+if (!SALLE) etat('Fichier salle.local.js absent : réextraire le dossier du live', false);
+else {
+  dessiner();
+  $('mdp').value = store.get('mdp', '');
+  connect();
+}
+</script>
+</body>
