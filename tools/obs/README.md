@@ -30,6 +30,8 @@ Scene « 05 Xbox »: the console goes through a USB HDMI capture dongle (MacroSi
 
 OBS on the Windows PC: run `node make-scenes.js --windows` on the PC, from a clone of the repo, with `invites.local.json` copied next to it. Capture sources become `dshow_input`, `wasapi_input_capture` and `monitor_capture`. The « Écran » scenes show the Mac screen, shared through the VDO.Ninja link « Écran du Mac » written to `Liens invités.txt`, and a « PC » scene shows the PC screen.
 
+Scene « Téléphone »: the phone joins as a second camera through the VDO.Ninja link « Téléphone » of `Liens invités.txt`, only when Marius wants to show something. Phone sound is off on both ends (`audiodevice=0`, `noaudio`). Without the phone, the scene shows the empty guest box.
+
 The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « DÉMO bloc trouvé » (last scene) replays the announcement each time it is selected.
 
 ## Guests (VDO.Ninja)
