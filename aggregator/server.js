@@ -10,7 +10,7 @@
  * Env (see deploy/vps/vps.env.example): POOL_UPSTREAM, POOL_API_PORT,
  * AGGREGATOR_PORT, AGGREGATOR_POLL_SECONDS, POOL_DOMAIN, POOL_SV1_PORT,
  * POOL_SV2_PORT, LIVE_START, LIVE_END, EXPORTS_DIR, STATE_DIR,
- * TWITCH_CHANNEL, X_LIVE_URL (all optional).
+ * TWITCH_CHANNEL, X_LIVE_URL, HIDDEN_NAMES_FILE (all optional).
  */
 const http = require('node:http');
 const fs = require('node:fs');
@@ -31,6 +31,7 @@ const EXPORTS_DIR = env('EXPORTS_DIR', '/srv/cryptoast/exports');
 const STATE_FILE = path.join(env('STATE_DIR', '/var/lib/cryptoast'), 'aggregator-state.json');
 const TWITCH_CHANNEL = env('TWITCH_CHANNEL', '').replace(/[^a-zA-Z0-9_]/g, '');
 const X_LIVE_URL = /^https:\/\/(x|twitter)\.com\//.test(env('X_LIVE_URL', '')) ? env('X_LIVE_URL', '') : '';
+const HIDDEN_NAMES_FILE = env('HIDDEN_NAMES_FILE', '/etc/cryptoast/noms-masques.txt'); // 1 word per line: machine names containing it are masked
 const PLAYER_LEAD_MS = 30 * 60_000; // the video player is shown from 30 min before the live to 30 min after
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TWO32 = 4294967296;
@@ -50,6 +51,25 @@ function clean(text, max = 40) {
 function deviceLabel(userAgent) {
     const label = clean(userAgent).trim();
     return !label || label === 'unknown' || /^[\d.]+$/.test(label) ? 'Autre' : label;
+}
+
+// Machine names are public in the ranking: links and words listed in HIDDEN_NAMES_FILE are masked,
+// a name that is itself a Bitcoin address is truncated.
+function readHiddenNames(now) {
+    if (now - hiddenNamesReadAt < 60_000) return;
+    hiddenNamesReadAt = now;
+    try { hiddenNames = fs.readFileSync(HIDDEN_NAMES_FILE, 'utf8').split('\n').map(l => l.trim().toLowerCase()).filter(l => l && !l.startsWith('#')); }
+    catch (e) { hiddenNames = []; }
+}
+
+function machineName(name) {
+    const raw = clean(name, 100).trim();
+    if (/^(bc1|tb1|bcrt1|[13])[a-zA-HJ-NP-Z0-9]{20,}$/.test(raw)) return truncate(raw);
+    const n = raw.slice(0, 24).trim();
+    if (!n) return 'sans nom';
+    const low = n.toLowerCase();
+    if (/https?:|www\.|:\/\/|\.(com|net|org|io|fr|xyz)\b|t\.me/.test(low) || hiddenNames.some(h => low.includes(h))) return 'nom masqué';
+    return n;
 }
 
 async function getJson(pathname, timeoutMs = 5000) {
@@ -91,6 +111,8 @@ let liveBest = null; // best share seen inside the window: { windowStart, value,
 let blocks = []; // blocks found by the pool, with the time the aggregator first saw them: { height, at, address, coinbaseValue, paid, participants }
 let lastTemplate = null; // what the previous poll said about the block being mined, used when that block is found
 const sessionBest = new Map(); // sessionId -> best difficulty already known for that session
+let machines = {}; // address.name -> { windowStart, address, name, device, protocol, best, bestAt, hashRate, lastSeen }
+let hiddenNames = []; let hiddenNamesReadAt = 0;
 let data = null;
 let dataJson = JSON.stringify({ upstream: { ok: false }, time: new Date().toISOString() });
 let outputsJson = JSON.stringify({ outputs: [], top: [] });
@@ -104,6 +126,7 @@ function loadState() {
         if (Array.isArray(s.ledgerLog)) ledgerLog = s.ledgerLog.filter(e => e && e.t >= LIVE_START - 3600_000);
         if (s.baseline && s.baseline.windowStart === LIVE_START) baseline = s.baseline;
         if (s.liveBest && s.liveBest.windowStart === LIVE_START) liveBest = s.liveBest;
+        if (s.machines && typeof s.machines === 'object') machines = s.machines;
         if (Array.isArray(s.blocks)) blocks = s.blocks;
         console.log(`state restored: ${history.length} history points, ${ledgerLog.length} ledger entries`);
     } catch (e) {
@@ -113,7 +136,7 @@ function loadState() {
 
 let stateWarned = false;
 function saveState() {
-    const body = JSON.stringify({ savedAt: new Date().toISOString(), history, ledgerLog, baseline, liveBest, blocks });
+    const body = JSON.stringify({ savedAt: new Date().toISOString(), history, ledgerLog, baseline, liveBest, blocks, machines });
     fs.writeFile(STATE_FILE + '.tmp', body, err => {
         if (err) {
             if (!stateWarned) { stateWarned = true; console.error(`state not saved (${err.message}): charts restart empty after a restart`); }
@@ -167,10 +190,45 @@ function trackLiveBest(workers, now) {
         const isNewRecord = known === undefined ? startedInWindow : best > known;
         sessionBest.set(id, Math.max(best, known || 0));
         if (inWindow && isNewRecord && best > ((liveBest && liveBest.value) || 0)) {
-            liveBest = { windowStart: LIVE_START, value: best, at: now, address: truncate(w.address), device: deviceLabel(w.userAgent) };
+            liveBest = { windowStart: LIVE_START, value: best, at: now, address: truncate(w.address), device: deviceLabel(w.userAgent), name: String(w.name || '') };
         }
+        trackMachine(w, best, now, inWindow, isNewRecord);
     }
     for (const id of sessionBest.keys()) if (!seen.has(id)) sessionBest.delete(id);
+}
+
+/**
+ * Ranking of the machines by best share. Before the live it shows the rehearsals; when the window
+ * opens every machine restarts at 0 and only shares found inside the window count, with the same
+ * rule as the best share of the live. After the window the ranking is frozen.
+ */
+function trackMachine(w, best, now, inWindow, isNewRecord) {
+    if (!w.address) return;
+    const key = w.address + '.' + String(w.name || '').toLowerCase();
+    const scope = now >= LIVE_START ? LIVE_START : null;
+    let m = machines[key];
+    if (!m || m.windowStart !== scope) {
+        if (now > LIVE_END) return;
+        m = machines[key] = { windowStart: scope, address: w.address, name: String(w.name || ''), best: 0, bestAt: null };
+    }
+    Object.assign(m, { device: deviceLabel(w.userAgent), protocol: w.protocol === 'sv2' ? 'sv2' : 'sv1', hashRate: Number(w.hashRate) || 0, lastSeen: now });
+    const counts = scope === null ? true : inWindow && isNewRecord;
+    if (counts && best > m.best) { m.best = best; m.bestAt = now; }
+}
+
+function machineRanking(now) {
+    readHiddenNames(now);
+    const scope = now >= LIVE_START ? LIVE_START : null;
+    for (const [key, m] of Object.entries(machines)) if (m.windowStart !== scope) delete machines[key];
+    const list = Object.values(machines);
+    return {
+        count: list.length,
+        online: list.filter(m => now - m.lastSeen < 120_000).length,
+        list: list
+            .map(m => ({ name: machineName(m.name), device: m.device, address: truncate(m.address), protocol: m.protocol, online: now - m.lastSeen < 120_000, hashRate: now - m.lastSeen < 120_000 ? m.hashRate : 0, best: m.best, bestAt: m.bestAt ? new Date(m.bestAt).toISOString() : null }))
+            .sort((a, b) => b.best - a.best || b.hashRate - a.hashRate)
+            .slice(0, 100),
+    };
 }
 
 function build() {
@@ -203,13 +261,6 @@ function build() {
     const pFull24h = difficulty && hashRate > 0 ? fmtProbability(1 - Math.exp(-(hashRate * 86400) / (difficulty * TWO32))) : 0;
     // before the live there is no live record yet: show the best share of the pool since it started (rehearsals)
     const bestShare = phase === 'before' ? (Number(info?.bestDifficulty) || 0) : ((liveBest && liveBest.value) || 0);
-
-    // --- best shares ranking (no worker names, truncated addresses)
-    const bestWorkers = workers
-        .map(w => ({ address: truncate(w.address), bestDifficulty: Number(w.bestDifficulty) || 0, protocol: w.protocol === 'sv2' ? 'sv2' : 'sv1', hashRate: Number(w.hashRate) || 0, device: deviceLabel(w.userAgent) }))
-        .filter(w => w.bestDifficulty > 0)
-        .sort((a, b) => b.bestDifficulty - a.bestDifficulty)
-        .slice(0, 10);
 
     // --- shares counted by the pool: since the window opened once it has, since the pool started before
     let accepted = info?.sharesAccepted ?? null, rejected = info?.sharesRejected ?? null, sharesScope = 'pool';
@@ -293,7 +344,7 @@ function build() {
         } : null,
         miners: {
             liveV1, liveV2, live: (liveV1 || 0) + (liveV2 || 0), workers: workers.length, addresses: addresses.size,
-            hashRate, devices, bestWorkers,
+            hashRate, devices, machines: machineRanking(now),
         },
         network: {
             height, difficulty, networkHashRate: Number(network?.networkhashps) || null,
@@ -312,6 +363,7 @@ function build() {
             bestShareAt: phase !== 'before' && liveBest ? new Date(liveBest.at).toISOString() : null,
             bestShareAddress: phase !== 'before' && liveBest ? liveBest.address : null,
             bestShareDevice: phase !== 'before' && liveBest ? liveBest.device : null,
+            bestShareName: phase !== 'before' && liveBest && liveBest.name != null ? machineName(liveBest.name) : null,
             bestShareRatio: difficulty ? bestShare / difficulty : null, bestSharePercentOfBlock: difficulty ? (bestShare / difficulty) * 100 : null,
         },
         pool: {

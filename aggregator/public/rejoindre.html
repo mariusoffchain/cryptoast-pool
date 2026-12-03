@@ -74,19 +74,19 @@
           <li><span class="k">Stratum V1 simple</span><span class="v" id="sv1">…</span><button class="oc-cta sm" data-copy="sv1">copier</button></li>
           <li><span class="k">Hôte</span><span class="v" id="host">…</span><button class="oc-cta sm" data-copy="host">copier</button></li>
           <li><span class="k">Ports</span><span class="v" id="ports">3333</span><span></span></li>
-          <li><span class="k">Identifiant</span><span class="v" id="user">&lt;votre adresse bitcoin&gt;.&lt;nom de machine&gt;</span><span></span></li>
+          <li><span class="k">Identifiant</span><span class="v" id="user">&lt;votre adresse bitcoin&gt;.&lt;pseudo&gt;</span><span></span></li>
           <li><span class="k">Mot de passe</span><span class="v">x</span><span></span></li>
           <li><span class="k">Appareil lent</span><span class="v tx">Si votre appareil ne propose pas sa difficulté et n’envoie aucune share en 3 min, mettez <code>d=100</code> en mot de passe (la pool ajuste ensuite d’elle-même).</span><span></span></li>
         </ul>
         <p class="muted" style="margin-top:14px">Prenez la 1re ligne que votre appareil accepte. Le Stratum V1 simple fonctionne partout mais n’est pas chiffré : quelqu’un placé sur le trajet réseau pourrait détourner votre puissance de calcul, jamais vos bitcoins.</p>
-        <p class="muted" style="margin-top:14px">Le nom de machine est libre et n’est jamais affiché. Les shares de toutes vos machines s’additionnent sur l’adresse. La difficulté est ajustée automatiquement à chaque mineur.</p>
+        <p class="muted" style="margin-top:14px">Le pseudo écrit après le point est public. Il apparaît dans le classement des machines du dashboard et peut être montré pendant le direct. Un pseudo injurieux ou publicitaire est masqué. Les shares de toutes vos machines s’additionnent sur l’adresse. La difficulté est ajustée automatiquement à chaque mineur.</p>
       </div>
       <div class="oc-card">
         <span class="oc-label">Bitaxe (AxeOS)</span>
         <ol class="oc-steps">
           <li>Ouvrir l’interface du Bitaxe, onglet <b>Settings</b>.</li>
           <li><b>Stratum URL</b> : <code id="host2">…</code>, <b>Port</b> : <code>3333</code>.</li>
-          <li><b>Stratum User</b> : <code>votreadresse.bitaxe1</code>, <b>Password</b> : <code>x</code>.</li>
+          <li><b>Stratum User</b> : <code>votreadresse.votrepseudo</code>, <b>Password</b> : <code>x</code>.</li>
           <li><b>Save</b> puis <b>Restart</b>. Votre adresse apparaît sur cette page après 1 à 2 min.</li>
           <li id="axe-tls">Liaison chiffrée : port <code id="tlsport2">3443</code> et option <b>TLS</b> activée, si votre firmware la propose.</li>
           <li id="axe-sv2">En Stratum V2 (firmware 2.14 ou plus) : port <code id="sv2port2">4444</code> et la clé d’autorité ci-contre.</li>
@@ -161,10 +161,12 @@
       <ul class="oc-list" style="margin:0">
         <li>Les sats reçus sont un revenu de minage. Leur traitement fiscal dépend de votre situation. Cryptoast et Offchain Media ne donnent pas de conseil fiscal.</li>
         <li>La pool tourne sur un nœud Bitcoin personnel, relayée par un serveur public. Si elle tombe, votre mineur se reconnecte seul et les shares déjà acceptées sont conservées.</li>
+        <li>La pool enregistre l’adresse, le pseudo et les shares de chaque machine. Le registre est publié après le live, adresses tronquées. L’adresse IP de connexion n’est ni affichée ni publiée.</li>
       </ul>
       <ul class="oc-list" style="margin:0">
         <li>Le code est un fork de <a href="https://github.com/KevinGuest/lido" rel="noopener">Lido</a>, lui-même fork de Public Pool, modifié pour la répartition. Il est publié avec le registre.</li>
         <li>Si le bloc tombe, la coinbase contient toutes les sorties listées sur le dashboard, vérifiables sur n’importe quel explorateur.</li>
+        <li>Une question ? Posez-la dans le <a href="https://www.twitch.tv/cryptoasttv" rel="noopener">chat du live sur Twitch</a>.</li>
       </ul>
     </div>
   </section>
@@ -173,7 +175,7 @@
     <div>
       Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.<br>Données rafraîchies toutes les 10 s.
     </div>
-    <div class="links"><a href="/">Accueil</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a></div>
+    <div class="links"><a href="/">Accueil</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="https://offchain.media/legal" rel="noopener">Mentions légales</a><a href="https://offchain.media/privacy" rel="noopener">Confidentialité</a></div>
   </footer>
 </div>
 <script src="/common.js"></script>
