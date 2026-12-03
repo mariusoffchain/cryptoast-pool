@@ -28,7 +28,7 @@ Pages shown in OBS as browser sources, and the script that builds the scene coll
 
 Scene « 05 Xbox »: the console goes through a USB HDMI capture dongle (MacroSilicon MS2109, seen as « USB Video », USB 2, so 1080p at 30 fps at most). Its image is the source « Xbox » and its sound the separate source « Son Xbox » (audio input « USB Digital Audio »), heard only while the scene is live. Scene numbers are computed from the order in `make-scenes.js`.
 
-OBS on the Windows PC: run `node make-scenes.js --windows` on the PC, from a clone of the repo, with `invites.local.json` copied next to it. Capture sources become `dshow_input`, `wasapi_input_capture` and `monitor_capture`. The « Écran » scenes show the Mac screen, shared through the VDO.Ninja link « Écran du Mac » written to `Liens invités.txt`, and a « PC » scene shows the PC screen.
+OBS on the Windows PC: run `node make-scenes.js --windows --dir=C:/Live24h` (the folder where the pages sit on the PC), with `invites.local.json` next to the script. Capture sources become `dshow_input`, `wasapi_input_capture` and `monitor_capture`; the « Écran » scenes capture a screen of the PC, the second one chosen in OBS.
 
 Scene « Téléphone »: the phone joins as a second camera through the VDO.Ninja link « Téléphone » of `Liens invités.txt`, only when Marius wants to show something. Phone sound is off on both ends (`audiodevice=0`, `noaudio`). Without the phone, the scene shows the empty guest box.
 

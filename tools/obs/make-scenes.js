@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Builds the OBS scene collection for the live: node make-scenes.js [--windows] [--dir=folder] [output.json]
 // The collection points at the pages of this folder by absolute path, so run it on the computer that runs OBS.
-// --windows: OBS runs on the Windows PC. Capture sources use the Windows ids, the screen shown in the
-// « Écran » scenes is the Mac's, shared through VDO.Ninja, and the PC screen gets its own scene.
+// --windows: OBS runs on the Windows PC. Capture sources use the Windows ids, and the « Écran » scenes
+// capture a screen of the PC (the second one, chosen in OBS).
 // Canvas 1920x1080. Format checked against a collection saved by OBS 32.1.
 const fs = require('fs');
 const os = require('os');
@@ -29,11 +29,9 @@ const guestId = n => vdo.room + 'i' + n;
 const guestLink = n => VDO + vdoBase() + '&push=' + guestId(n) + '&label=' + enc('Invité ' + n);
 const hostLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'm' + '&label=' + enc('Marius');
 const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&videobitrate=4000';
-const macScreenLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'ecran' + '&screenshare&quality=0&label=' + enc('Écran du Mac');
 // Phone as a second camera, only when Marius wants to show something. Its sound stays off: the voice goes through the main mic.
 const phoneLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'tel' + '&quality=0&audiodevice=0&label=' + enc('Téléphone');
 const phoneView = () => VDO + vdoBase() + '&view=' + vdo.room + 'tel' + '&solo&noaudio&videobitrate=6000';
-const macScreenView = () => VDO + vdoBase() + '&view=' + vdo.room + 'ecran' + '&solo&videobitrate=6000';
 
 const sources = [];
 const byName = {};
@@ -53,8 +51,7 @@ const browser = (name, url, w, h, opt) => source(name, 'browser_source', Object.
 const VIDEO = WIN ? 'dshow_input' : 'macos-avcapture';
 source('Caméra', VIDEO, {}, { muted: true });
 if (WIN) {
-  browser('Partage d\'écran', vdo ? macScreenView() : page('invite.html'), W, H);
-  source('Écran du PC', 'monitor_capture', { capture_cursor: true }, { muted: true });
+  source('Partage d\'écran', 'monitor_capture', { capture_cursor: true }, { muted: true });
 } else {
   source('Partage d\'écran', 'screen_capture', { type: 0, show_cursor: true }, { muted: true });
 }
@@ -91,7 +88,7 @@ function scene(title, items) {
     const [x, y, w, h] = box;
     const framed = w != null;
     return {
-      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && src !== 'Xbox' && src !== 'Écran du PC' && src !== 'Téléphone' && !/^Invité \d$/.test(src),
+      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && src !== 'Xbox' && src !== 'Téléphone' && !/^Invité \d$/.test(src),
       rot: 0.0, scale_ref: { x: W, y: H }, align: 5,
       bounds_type: framed ? (mode === 'fit' ? 2 : mode === 'stretch' ? 1 : 3) : 0, bounds_align: 0, bounds_crop: framed && mode !== 'fit' && mode !== 'stretch',
       crop_left: 0, crop_top: 0, crop_right: 0, crop_bottom: 0, id: ++id, group_item_backup: false,
@@ -118,7 +115,6 @@ scene('Plein écran', [cam(0, 0, W, H), ['Étiquette Marius', [36, 888]], habill
 scene('Écran + caméra', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 544), tag('Marius', 1488, 83, 544, true), ['Sujet du moment', [1488, 651]], habillage]);
 scene('Écran en grand', [fond, screen(0, 0, 1735, 976), ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
 scene('Xbox', [fond, ['Xbox', [0, 0, 1735, 976], 'fit'], ['Son Xbox', [0, 0]], ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
-if (WIN) scene('PC', [fond, ['Écran du PC', [0, 0, 1735, 976], 'fit'], ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
 scene('Téléphone', [fond, ['Case invité vide', [0, 0, 1735, 976], 'cover'], ['Téléphone', [0, 0, 1735, 976], 'fit'], ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
 scene('Dashboard', [['Page dashboard', [0, 0]], cam(1340, 676, 500, 264), tag('Marius', 1340, 676, 264, true), habillage]);
 scene('Classement', [['Page classement', [0, 0]], cam(1468, 44, 408, 544), tag('Marius', 1468, 44, 544, true), ['Sujet du moment', [1468, 612]], habillage]);
@@ -182,7 +178,7 @@ if (vdo) {
   const lines = ['Liens VDO.Ninja du live 24 h. Ne pas publier : ils donnent accès aux cases d\'invités.', '',
     'Ton lien (à ouvrir dans Chrome, avec ton casque) :', hostLink(), '',
     'Téléphone comme 2e caméra (à ouvrir sur le téléphone, puis passer sur la caméra arrière) :', phoneLink(), '',
-    'Écran du Mac vers OBS sur le PC (à ouvrir dans Chrome sur le Mac, puis choisir l\'écran à partager) :', macScreenLink(), ''];
+    ];
   for (let n = 1; n <= 4; n++) lines.push('Invité ' + n + ' :', guestLink(n), '');
   fs.writeFileSync(path.join(DIR, 'Liens invités.txt'), lines.join('\n'), { mode: 0o600 });
 }
