@@ -132,8 +132,26 @@ scene('Moi + 4 invités', [fond, cam(24, 134, 608, 342), guest(1, 656, 134, 608,
 // A guest in the main frame (camera or shared screen) with Marius smaller on the side.
 for (let n = 1; n <= 4; n++) scene('Invité ' + n + ' en grand', [fond, ['Case invité vide', [24, 83, 1440, 810], 'cover'], ['Invité ' + n, [24, 83, 1440, 810], 'fit'],
   cam(1488, 83, 408, 544), tag('invité ' + n, 24, 83, 810), tag('Marius', 1488, 83, 544, true), ['Sujet du moment', [1488, 651]], habillage]);
-scene('Écran + invités', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 190), guest(1, 1488, 289, 408, 190), guest(2, 1488, 495, 408, 190), guest(3, 1488, 701, 408, 192),
-  tag('Marius', 1488, 83, 190, true), tag('invité 1', 1488, 289, 190, true), tag('invité 2', 1488, 495, 190, true), tag('invité 3', 1488, 701, 192, true), habillage]);
+// Shared screen with Marius and 1 to 3 guests stacked on the right (16 px between tiles).
+const column = (count) => {
+  const gap = 16, top = 83, total = 810, h = Math.floor((total - gap * (count - 1)) / count);
+  return Array.from({ length: count }, (_, i) => [top + i * (h + gap), i === count - 1 ? total - (count - 1) * (h + gap) : h]);
+};
+for (let g = 1; g <= 3; g++) {
+  const tiles = column(g + 1), items = [fond, screen(24, 83, 1440, 810)], small = g > 1;
+  tiles.forEach(([y, h], i) => items.push(i === 0 ? cam(1488, y, 408, h) : guest(i, 1488, y, 408, h)));
+  tiles.forEach(([y, h], i) => items.push(tag(i === 0 ? 'Marius' : 'invité ' + i, 1488, y, h, small)));
+  scene('Écran + ' + g + ' invité' + (g > 1 ? 's' : ''), [...items, habillage]);
+}
+// 4 guests: the screen is smaller, Marius and the guests fill 2 rows of 2 on the right, plus 1 centered below.
+{
+  const items = [fond, screen(24, 128, 1280, 720)], cells = [];
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) cells.push([1328 + c * 292, 83 + r * 275]);
+  cells.push([1474, 633]);
+  cells.slice(0, 5).forEach(([x, y], i) => items.push(i === 0 ? cam(x, y, 276, 259) : guest(i, x, y, 276, 259)));
+  cells.slice(0, 5).forEach(([x, y], i) => items.push(tag(i === 0 ? 'Marius' : 'invité ' + i, x, y, 259, true)));
+  scene('Écran + 4 invités', [...items, habillage]);
+}
 scene('Pause', [['Page pause', [0, 0]], habillage]);
 scene('DÉMO bloc trouvé', [cam(0, 0, W, H), ['Démonstration bloc trouvé', [0, 0]]]);
 

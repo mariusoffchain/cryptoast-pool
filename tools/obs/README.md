@@ -34,6 +34,8 @@ Scene « Téléphone »: the phone joins as a second camera through the VDO.Ninj
 
 Scenes « Invité 1 en grand » to « Invité 4 en grand »: the guest (camera or shared screen) in the main frame, Marius smaller on the right.
 
+Scenes « Écran + 1 invité » to « Écran + 4 invités »: the shared screen with Marius and the guests on the right. Up to 3 guests they stack in one column; with 4, the screen shrinks to 1280x720 and the tiles form 2 rows of 2 plus 1 centered below. Placement checked on 2026-12-03 by rendering the Windows collection.
+
 Announcement music: `reglages.js` sets `musique` (a file in `son/`, `champions.mp3` by default), `musiqueDebut` and `musiqueDuree` in seconds, with a 3 s fade out. The music file is not in the repo: Marius supplies it. If it is missing, `son/alerte.wav` plays instead (checked on 2026-12-03 in Brave).
 
 The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « DÉMO bloc trouvé » (last scene) replays the announcement each time it is selected.
