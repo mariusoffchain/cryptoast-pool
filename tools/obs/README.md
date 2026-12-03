@@ -28,7 +28,9 @@ Pages shown in OBS as browser sources, and the script that builds the scene coll
 
 Scene « 05 Xbox »: the console goes through a USB HDMI capture dongle (MacroSilicon MS2109, seen as « USB Video », USB 2, so 1080p at 30 fps at most). Its image is the source « Xbox » and its sound the separate source « Son Xbox » (audio input « USB Digital Audio »), heard only while the scene is live. Scene numbers are computed from the order in `make-scenes.js`.
 
-The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « 14 DÉMO bloc trouvé » replays the announcement each time it is selected.
+OBS on the Windows PC: run `node make-scenes.js --windows` on the PC, from a clone of the repo, with `invites.local.json` copied next to it. Capture sources become `dshow_input`, `wasapi_input_capture` and `monitor_capture`. The « Écran » scenes show the Mac screen, shared through the VDO.Ninja link « Écran du Mac » written to `Liens invités.txt`, and a « PC » scene shows the PC screen.
+
+The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « DÉMO bloc trouvé » (last scene) replays the announcement each time it is selected.
 
 ## Guests (VDO.Ninja)
 

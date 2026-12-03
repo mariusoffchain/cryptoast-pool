@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Builds the OBS scene collection for the live: node make-scenes.js [output.json]
+// Builds the OBS scene collection for the live: node make-scenes.js [--windows] [output.json]
 // The collection points at the pages of this folder by absolute path, so run it on the computer that runs OBS.
+// --windows: OBS runs on the Windows PC. Capture sources use the Windows ids, the screen shown in the
+// « Écran » scenes is the Mac's, shared through VDO.Ninja, and the PC screen gets its own scene.
 // Canvas 1920x1080. Format checked against a collection saved by OBS 32.1.
 const fs = require('fs');
 const os = require('os');
@@ -8,9 +10,11 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 
 const DIR = __dirname;
-const OUT = process.argv[2] || path.join(DIR, 'Live 24 h.json');
+const WIN = process.argv.includes('--windows');
+const OUT = process.argv.slice(2).find(a => !a.startsWith('--')) || path.join(DIR, 'Live 24 h.json');
 const W = 1920, H = 1080, VER = 536936450;
-const page = (file, query) => 'file://' + encodeURI(DIR) + '/' + file + (query ? '?' + query : '');
+const BASE = DIR.replace(/\\/g, '/');
+const page = (file, query) => 'file://' + (BASE.startsWith('/') ? '' : '/') + encodeURI(BASE) + '/' + file + (query ? '?' + query : '');
 
 // Guests join through VDO.Ninja. invites.local.json holds the room name and password (kept out of Git).
 // Each guest slot has a fixed stream ID, so « Invité 1 » always shows whoever opens link 1.
@@ -23,6 +27,8 @@ const guestId = n => vdo.room + 'i' + n;
 const guestLink = n => VDO + vdoBase() + '&push=' + guestId(n) + '&label=' + enc('Invité ' + n);
 const hostLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'm' + '&label=' + enc('Marius');
 const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&videobitrate=4000';
+const macScreenLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'ecran' + '&screenshare&quality=0&label=' + enc('Écran du Mac');
+const macScreenView = () => VDO + vdoBase() + '&view=' + vdo.room + 'ecran' + '&solo&videobitrate=6000';
 
 const sources = [];
 const byName = {};
@@ -39,11 +45,17 @@ function source(name, id, settings, extra) {
 // css: '' matters: without it OBS injects a stylesheet that makes every page background transparent
 const browser = (name, url, w, h, opt) => source(name, 'browser_source', Object.assign({ url, width: w, height: h, css: '', reroute_audio: false, restart_when_active: false, shutdown: false }, opt || {}));
 
-source('Caméra', 'macos-avcapture', {}, { muted: true });
-source('Partage d\'écran', 'screen_capture', { type: 0, show_cursor: true }, { muted: true });
-// Xbox through a USB HDMI capture dongle (seen by the Mac as « USB Video »). Image and sound are 2 devices on macOS.
-source('Xbox', 'macos-avcapture', { device_name: 'USB Video' }, { muted: true });
-source('Son Xbox', 'coreaudio_input_capture', {});
+const VIDEO = WIN ? 'dshow_input' : 'macos-avcapture';
+source('Caméra', VIDEO, {}, { muted: true });
+if (WIN) {
+  browser('Partage d\'écran', vdo ? macScreenView() : page('invite.html'), W, H);
+  source('Écran du PC', 'monitor_capture', { capture_cursor: true }, { muted: true });
+} else {
+  source('Partage d\'écran', 'screen_capture', { type: 0, show_cursor: true }, { muted: true });
+}
+// Xbox through a USB HDMI capture dongle (« USB Video »). Image and sound are 2 separate devices.
+source('Xbox', VIDEO, WIN ? {} : { device_name: 'USB Video' }, { muted: true });
+source('Son Xbox', WIN ? 'wasapi_input_capture' : 'coreaudio_input_capture', {});
 source('Fond', 'color_source', { color: 4279571733, width: W, height: H });
 source('Logo', 'image_source', { file: path.join(DIR, 'img', 'logo.png') });
 browser('Habillage', page('habillage.html'), W, H, { reroute_audio: true });
@@ -73,7 +85,7 @@ function scene(title, items) {
     const [x, y, w, h] = box;
     const framed = w != null;
     return {
-      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && src !== 'Xbox' && !/^Invité \d$/.test(src),
+      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && src !== 'Xbox' && src !== 'Écran du PC' && !/^Invité \d$/.test(src),
       rot: 0.0, scale_ref: { x: W, y: H }, align: 5,
       bounds_type: framed ? (mode === 'fit' ? 2 : mode === 'stretch' ? 1 : 3) : 0, bounds_align: 0, bounds_crop: framed && mode !== 'fit' && mode !== 'stretch',
       crop_left: 0, crop_top: 0, crop_right: 0, crop_bottom: 0, id: ++id, group_item_backup: false,
@@ -100,6 +112,7 @@ scene('Plein écran', [cam(0, 0, W, H), ['Étiquette Marius', [36, 888]], habill
 scene('Écran + caméra', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 544), tag('Marius', 1488, 83, 544, true), ['Sujet du moment', [1488, 651]], habillage]);
 scene('Écran en grand', [fond, screen(0, 0, 1735, 976), ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
 scene('Xbox', [fond, ['Xbox', [0, 0, 1735, 976], 'fit'], ['Son Xbox', [0, 0]], ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
+if (WIN) scene('PC', [fond, ['Écran du PC', [0, 0, 1735, 976], 'fit'], ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
 scene('Dashboard', [['Page dashboard', [0, 0]], cam(1340, 676, 500, 264), tag('Marius', 1340, 676, 264, true), habillage]);
 scene('Classement', [['Page classement', [0, 0]], cam(1468, 44, 408, 544), tag('Marius', 1468, 44, 544, true), ['Sujet du moment', [1468, 612]], habillage]);
 scene('Moi + 1 invité', [fond, cam(24, 108, 924, 760), guest(1, 972, 108, 924, 760), tag('Marius', 24, 108, 760), tag('invité 1', 972, 108, 760), habillage]);
@@ -126,8 +139,8 @@ const collection = {
   'virtual-camera': { type2: 3 }, modules: {}, resolution: { x: W, y: H }, version: 2,
 };
 
-// Keeps the microphone already chosen in OBS on this computer, when a previous collection has one.
-try {
+// Keeps the microphone already chosen in OBS on this Mac, when a previous collection has one.
+if (!WIN) try {
   const dir = path.join(os.homedir(), 'Library', 'Application Support', 'obs-studio', 'basic', 'scenes');
   for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.json'))) {
     const old = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
@@ -139,7 +152,8 @@ fs.writeFileSync(OUT, JSON.stringify(collection, null, 2));
 
 if (vdo) {
   const lines = ['Liens VDO.Ninja du live 24 h. Ne pas publier : ils donnent accès aux cases d\'invités.', '',
-    'Ton lien (à ouvrir dans Chrome, avec ton casque) :', hostLink(), ''];
+    'Ton lien (à ouvrir dans Chrome, avec ton casque) :', hostLink(), '',
+    'Écran du Mac vers OBS sur le PC (à ouvrir dans Chrome sur le Mac, puis choisir l\'écran à partager) :', macScreenLink(), ''];
   for (let n = 1; n <= 4; n++) lines.push('Invité ' + n + ' :', guestLink(n), '');
   fs.writeFileSync(path.join(DIR, 'Liens invités.txt'), lines.join('\n'), { mode: 0o600 });
 }
