@@ -63,7 +63,7 @@ source('Fond', 'color_source', { color: 4279571733, width: W, height: H });
 source('Logo', 'image_source', { file: BASE + '/img/logo.png' });
 browser('Habillage', page('habillage.html'), W, H, { reroute_audio: true });
 browser('Habillage sans bande', page('habillage.html', 'bande=0'), W, H, { reroute_audio: true });
-browser('Infos sous caméra', page('habillage.html', 'infos=1'), 480, 420);
+browser('Infos sous caméra', page('habillage.html', 'infos=1'), 480, 72);
 browser('Démonstration bloc trouvé', page('habillage.html', 'demo=1'), W, H, { reroute_audio: true, restart_when_active: true });
 browser('Page avant le début', page('debut.html'), W, H);
 browser('Page pause', page('pause.html'), W, H);

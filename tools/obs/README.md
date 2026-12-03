@@ -26,7 +26,7 @@ Pages shown in OBS as browser sources, and the script that builds the scene coll
 3. Open the properties of « Caméra » and « Partage d'écran » once and choose the device and the display. Every scene reuses these 2 sources.
 4. Canvas must be 1920x1080.
 
-Scene « Xbox »: the game fills the screen through a USB HDMI capture dongle (MacroSilicon MS2109, seen as « USB Video », USB 2, so 1080p at 30 fps at most). On Windows the source « Xbox » carries the sound; on macOS the sound is the separate source « Son Xbox ». The camera sits on top at the right, with « Infos sous caméra » (`habillage.html?infos=1`, the band figures as a 480 x 420 block) under it; both can be moved. « Habillage sans bande » (`habillage.html?bande=0`) plays the block announcement without the bottom band.
+Scene « Xbox »: the game fills the screen through a USB HDMI capture dongle (MacroSilicon MS2109, seen as « USB Video », USB 2, so 1080p at 30 fps at most). On Windows the source « Xbox » carries the sound; on macOS the sound is the separate source « Son Xbox ». The camera sits on top at the right, with « Infos sous caméra » (`habillage.html?infos=1`, a 480 x 72 strip with the time and the pool hashrate, figures only) under it; both can be moved. « Habillage sans bande » (`habillage.html?bande=0`) plays the block announcement without the bottom band.
 
 OBS on the Windows PC: run `node make-scenes.js --windows --dir=C:/Live24h` (the folder where the pages sit on the PC), with `invites.local.json` next to the script. Capture sources become `dshow_input`, `wasapi_input_capture` and `monitor_capture`; the « Écran » scenes capture a screen of the PC, the second one chosen in OBS.
 
