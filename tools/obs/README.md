@@ -32,6 +32,8 @@ OBS on the Windows PC: run `node make-scenes.js --windows --dir=C:/Live24h` (the
 
 Scene « Téléphone »: the phone joins as a second camera through the VDO.Ninja link « Téléphone » of `Liens invités.txt`, only when Marius wants to show something. Phone sound is off on both ends (`audiodevice=0`, `noaudio`). Without the phone, the scene shows the empty guest box.
 
+Guests' voices: the guest tiles are muted (`&noaudio`). One audio-only source, « Son des invités » (`&view=` the 4 guest IDs, `&novideo`), sits under every on-air scene (all but « Avant le début », « Pause » and the demo), so a guest stays audible whatever the scene.
+
 Scenes « Invité 1 en grand » to « Invité 4 en grand »: the guest (camera or shared screen) in the main frame, Marius smaller on the right.
 
 Scenes « Écran + 1 invité » to « Écran + 4 invités »: the shared screen with Marius and the guests on the right. Up to 3 guests they stack in one column; with 4, the screen shrinks to 1280x720 and the tiles form 2 rows of 2 plus 1 centered below. Placement checked on 2026-12-03 by rendering the Windows collection.

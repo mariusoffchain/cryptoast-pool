@@ -29,7 +29,10 @@ const guestId = n => vdo.room + 'i' + n;
 // quality=0 asks the guest's browser for 1080p; OBS pulls each guest alone at up to 8 Mb/s.
 const guestLink = n => VDO + vdoBase() + '&push=' + guestId(n) + '&quality=0&label=' + enc('Invité ' + n);
 const hostLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'm' + '&label=' + enc('Marius');
-const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&videobitrate=8000';
+const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&noaudio&videobitrate=8000';
+// Guests' voices come from one audio-only source placed in every on-air scene, so a guest stays audible
+// on a scene where his tile is not shown (Xbox, dashboard, another guest in the main frame…).
+const guestsAudioLink = () => VDO + vdoBase() + '&view=' + [1, 2, 3, 4].map(guestId).join(',') + '&novideo';
 // Phone as a second camera, only when Marius wants to show something. Its sound stays off: the voice goes through the main mic.
 const phoneLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'tel' + '&quality=0&audiodevice=0&label=' + enc('Téléphone');
 const phoneView = () => VDO + vdoBase() + '&view=' + vdo.room + 'tel' + '&solo&noaudio&videobitrate=8000';
@@ -76,15 +79,18 @@ browser('Sujet du moment', page('sujet.html'), 408, 242);
 browser('Étiquette Marius', page('etiquette.html', 'qui=marius'), 900, 60);
 browser('Étiquette Marius (petite)', page('etiquette.html', 'qui=marius&petit=1'), 900, 60);
 for (let n = 1; n <= 4; n++) {
-  browser('Invité ' + n, vdo ? viewLink(n) : page('invite.html', 'n=' + n), 1280, 720, { reroute_audio: true });
+  browser('Invité ' + n, vdo ? viewLink(n) : page('invite.html', 'n=' + n), 1280, 720);
   browser('Étiquette invité ' + n, page('etiquette.html', 'qui=invite' + n), 900, 60);
   browser('Étiquette invité ' + n + ' (petite)', page('etiquette.html', 'qui=invite' + n + '&petit=1'), 900, 60);
 }
 
+if (vdo) browser('Son des invités', guestsAudioLink(), 320, 180, { reroute_audio: true });
 const sceneOrder = [];
 // box: [x, y] places the source at its own size, [x, y, w, h] fits it in a frame.
 // mode 'cover' fills the frame and crops what sticks out (cameras), 'fit' shows everything (screen share).
+const OFF_AIR = ['Avant le début', 'Pause', 'DÉMO bloc trouvé'];
 function scene(title, items) {
+  if (vdo && !OFF_AIR.includes(title)) items = [['Son des invités', [0, 0, 2, 2], 'stretch'], ...items];
   const name = String(sceneOrder.length + 1).padStart(2, '0') + ' ' + title;
   items = items.flatMap(it => Array.isArray(it[0]) ? it : [it]);
   let id = 0;
