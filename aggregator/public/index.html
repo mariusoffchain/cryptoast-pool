@@ -181,7 +181,7 @@ function renderHome(d) {
   $('watch-links').style.display = (tw || l.xUrl) && l.phase !== 'before' ? 'flex' : 'none';
   showPlayer(l);
   renderStateBadges(d, 'live-state', 'live-mode');
-  text('live-miners', m.live ?? '–'); text('live-miners-sub', `${pl(rw ? rw.participants : 0, 'adresse')} au registre`);
+  text('live-miners', m.live ?? '–'); text('live-miners-sub', l.phase === 'before' ? 'Le registre s’ouvre au début du live' : `${pl(rw ? rw.participants : 0, 'adresse')} au registre`);
   text('live-hash', fmtHash(m.hashRate)); text('live-hash-sub', n.networkHashRate > 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du hashrate mondial` : '–');
   const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', ch.bestShareScope === 'pool' && ch.bestShare > 0 ? `${bs.sub}, pendant les essais` : bs.sub);
   text('prize', t.coinbaseValue ? (t.coinbaseValue / 1e8).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' BTC' : '–');
