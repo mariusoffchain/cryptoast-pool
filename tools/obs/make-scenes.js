@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the OBS scene collection for the live: node make-scenes.js [--windows] [output.json]
+// Builds the OBS scene collection for the live: node make-scenes.js [--windows] [--dir=folder] [output.json]
 // The collection points at the pages of this folder by absolute path, so run it on the computer that runs OBS.
 // --windows: OBS runs on the Windows PC. Capture sources use the Windows ids, the screen shown in the
 // « Écran » scenes is the Mac's, shared through VDO.Ninja, and the PC screen gets its own scene.
@@ -13,7 +13,9 @@ const DIR = __dirname;
 const WIN = process.argv.includes('--windows');
 const OUT = process.argv.slice(2).find(a => !a.startsWith('--')) || path.join(DIR, 'Live 24 h.json');
 const W = 1920, H = 1080, VER = 536936450;
-const BASE = DIR.replace(/\\/g, '/');
+// --dir=C:/Live24h: folder where the pages will sit on the computer that runs OBS, when it is not this one.
+const dirArg = process.argv.find(a => a.startsWith('--dir='));
+const BASE = (dirArg ? dirArg.slice(6) : DIR).replace(/\\/g, '/').replace(/\/$/, '');
 const page = (file, query) => 'file://' + (BASE.startsWith('/') ? '' : '/') + encodeURI(BASE) + '/' + file + (query ? '?' + query : '');
 
 // Guests join through VDO.Ninja. invites.local.json holds the room name and password (kept out of Git).
@@ -57,7 +59,7 @@ if (WIN) {
 source('Xbox', VIDEO, WIN ? {} : { device_name: 'USB Video' }, { muted: true });
 source('Son Xbox', WIN ? 'wasapi_input_capture' : 'coreaudio_input_capture', {});
 source('Fond', 'color_source', { color: 4279571733, width: W, height: H });
-source('Logo', 'image_source', { file: path.join(DIR, 'img', 'logo.png') });
+source('Logo', 'image_source', { file: BASE + '/img/logo.png' });
 browser('Habillage', page('habillage.html'), W, H, { reroute_audio: true });
 browser('Démonstration bloc trouvé', page('habillage.html', 'demo=1'), W, H, { reroute_audio: true, restart_when_active: true });
 browser('Page avant le début', page('debut.html'), W, H);
