@@ -129,6 +129,9 @@ scene('Moi + 3 invités', [fond, cam(144, 24, 804, 452), guest(1, 972, 24, 804, 
   tag('Marius', 144, 24, 452), tag('invité 1', 972, 24, 452), tag('invité 2', 144, 500, 452), tag('invité 3', 972, 500, 452), habillage]);
 scene('Moi + 4 invités', [fond, cam(24, 134, 608, 342), guest(1, 656, 134, 608, 342), guest(2, 1288, 134, 608, 342), guest(3, 340, 500, 608, 342), guest(4, 972, 500, 608, 342),
   tag('Marius', 24, 134, 342, true), tag('invité 1', 656, 134, 342, true), tag('invité 2', 1288, 134, 342, true), tag('invité 3', 340, 500, 342, true), tag('invité 4', 972, 500, 342, true), habillage]);
+// A guest in the main frame (camera or shared screen) with Marius smaller on the side.
+for (let n = 1; n <= 4; n++) scene('Invité ' + n + ' en grand', [fond, ['Case invité vide', [24, 83, 1440, 810], 'cover'], ['Invité ' + n, [24, 83, 1440, 810], 'fit'],
+  cam(1488, 83, 408, 544), tag('invité ' + n, 24, 83, 810), tag('Marius', 1488, 83, 544, true), ['Sujet du moment', [1488, 651]], habillage]);
 scene('Écran + invités', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 190), guest(1, 1488, 289, 408, 190), guest(2, 1488, 495, 408, 190), guest(3, 1488, 701, 408, 192),
   tag('Marius', 1488, 83, 190, true), tag('invité 1', 1488, 289, 190, true), tag('invité 2', 1488, 495, 190, true), tag('invité 3', 1488, 701, 192, true), habillage]);
 scene('Pause', [['Page pause', [0, 0]], habillage]);

@@ -123,6 +123,26 @@ function confetti(t) {
     cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore();
   }
 }
+// Announcement sound: the music set in reglages.js, from musiqueDebut for musiqueDuree seconds, faded out over the last 3 s.
+let music = null;
+function playSound() {
+  const R = REGLAGES, file = String(R.musique || '').trim();
+  let fellBack = false;
+  const fallback = () => { if (fellBack) return; fellBack = true; try { new Audio('son/alerte.wav').play().catch(() => {}); } catch (e) {} };
+  if (music) music.pause();
+  if (!file) { music = null; return fallback(); }
+  const a = music = new Audio('son/' + encodeURIComponent(file) + '#t=' + (Number(R.musiqueDebut) || 0));
+  a.onerror = fallback;
+  a.play().catch(fallback);
+  const dur = (Number(R.musiqueDuree) || 60) * 1000, t0 = performance.now();
+  (function fade() {
+    if (music !== a) return;
+    const left = dur - (performance.now() - t0);
+    if (left <= 0) { a.pause(); return; }
+    a.volume = Math.max(0, Math.min(1, left / 3000));
+    setTimeout(fade, 100);
+  })();
+}
 let playing = false;
 function drawAlert(b, t) {
   confetti(t);
@@ -138,7 +158,7 @@ function playAlert(b) {
   $('demo').style.display = DEMO ? 'block' : 'none';
   const al = $('al');
   al.classList.remove('go'); void al.offsetWidth; al.classList.add('go');
-  try { new Audio('son/alerte.wav').play().catch(() => {}); } catch (e) {}
+  playSound();
   const t0 = performance.now();
   (function loop() {
     const t = performance.now() - t0;
@@ -176,6 +196,7 @@ if (DEMO) {
 }
 onData(renderBand);
 setInterval(renderBand, 250);
+startReglages();
 startPolling(10000);
 </script>
 </body>

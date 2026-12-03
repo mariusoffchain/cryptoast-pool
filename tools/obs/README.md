@@ -32,6 +32,10 @@ OBS on the Windows PC: run `node make-scenes.js --windows` on the PC, from a clo
 
 Scene « Téléphone »: the phone joins as a second camera through the VDO.Ninja link « Téléphone » of `Liens invités.txt`, only when Marius wants to show something. Phone sound is off on both ends (`audiodevice=0`, `noaudio`). Without the phone, the scene shows the empty guest box.
 
+Scenes « Invité 1 en grand » to « Invité 4 en grand »: the guest (camera or shared screen) in the main frame, Marius smaller on the right.
+
+Announcement music: `reglages.js` sets `musique` (a file in `son/`, `champions.mp3` by default), `musiqueDebut` and `musiqueDuree` in seconds, with a 3 s fade out. The music file is not in the repo: Marius supplies it. If it is missing, `son/alerte.wav` plays instead (checked on 2026-12-03 in Brave).
+
 The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « DÉMO bloc trouvé » (last scene) replays the announcement each time it is selected.
 
 ## Guests (VDO.Ninja)
