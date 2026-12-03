@@ -13,13 +13,16 @@
 #fan { position: absolute; left: 210px; top: -210px; width: 1500px; height: 1500px; }
 #cv { position: absolute; inset: 0; }
 #titre { position: absolute; left: 0; right: 0; top: 104px; text-align: center; color: #000; font-size: 356px; line-height: 1; white-space: nowrap; }
-#titre span { display: inline-block; opacity: 0; }
+#titre span { display: inline-block; opacity: 0; background: #F6B438; padding: 10px 34px 0; }
 #num { position: absolute; left: 50%; top: 500px; }
 #num div { background: #151515; color: #fff; font-size: 150px; line-height: 1; padding: 22px 44px 14px; white-space: nowrap; transform: translateX(-50%) translateY(-1000px) rotate(-12deg); }
-.sub { position: absolute; left: 0; right: 0; top: 760px; text-align: center; color: #000; font-weight: 700; font-size: 50px; opacity: 0; }
+.sub { position: absolute; left: 0; right: 0; top: 760px; width: fit-content; margin: 0 auto; text-align: center; color: #000; background: #F6B438; padding: 10px 30px; font-weight: 700; font-size: 50px; opacity: 0; }
+#pos { position: absolute; inset: 0; transform-origin: 50% 960px; }
 #demo { position: absolute; right: 70px; bottom: 70px; background: #151515; color: #F6B438; font-size: 84px; line-height: 1; padding: 20px 30px 12px; transform: rotate(-3deg); display: none; }
 
 @keyframes pan { to { transform: translateX(0) skewX(-12deg); } }
+@keyframes panout { from { transform: translateX(0) skewX(-12deg); } to { transform: translateX(125%) skewX(-12deg); } }
+@keyframes low { to { transform: scale(.42); } }
 @keyframes show { to { opacity: 1; } }
 @keyframes hide { to { opacity: 0; } }
 @keyframes slam { 0% { opacity: 0; transform: scale(3.2); } 25% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
@@ -32,17 +35,18 @@
 
 #al.go { animation: out 520ms cubic-bezier(.6, 0, .15, 1) 13500ms forwards; }
 #al.go #p1 { animation: pan 380ms cubic-bezier(.6, 0, .15, 1) 0ms both, hide 1ms linear 700ms forwards; }
-#al.go #p2 { animation: pan 400ms cubic-bezier(.6, 0, .15, 1) 130ms both; }
+#al.go #p2 { animation: pan 400ms cubic-bezier(.6, 0, .15, 1) 130ms both, panout 450ms cubic-bezier(.6, 0, .15, 1) 1800ms forwards; }
+#al.go #pos { animation: low 450ms cubic-bezier(.6, 0, .15, 1) 1800ms both; }
 #al.go #in { animation: show 1ms linear 430ms both; }
-#al.go #fan { animation: spin 13500ms cubic-bezier(.1, .55, .3, 1) 430ms both; }
+#al.go #fan { animation: spin 13500ms cubic-bezier(.1, .55, .3, 1) 430ms both, hide 300ms linear 1800ms forwards; }
 #al.go #sh1 { animation: shake 300ms linear 800ms both; }
 #al.go #sh2 { animation: shake 300ms linear 1120ms both; }
 #al.go #sh3 { animation: shake 260ms linear 1850ms both; }
 #al.go #pu { animation: pulse 700ms ease-in-out 1600ms infinite alternate both; transform-origin: 50% 300px; }
 #al.go #w1 { animation: slam 190ms cubic-bezier(.6, 0, 1, .7) 610ms both; }
 #al.go #w2 { animation: slam 190ms cubic-bezier(.6, 0, 1, .7) 930ms both; }
-#al.go #num div { animation: drop 560ms cubic-bezier(.3, 0, .4, 1) 1500ms both; }
-#al.go #s1 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 2500ms both, hide 260ms linear 7400ms forwards; }
+#al.go #num div { animation: drop 560ms cubic-bezier(.3, 0, .4, 1) 1100ms both; }
+#al.go #s1 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 2300ms both, hide 260ms linear 7400ms forwards; }
 #al.go #s2 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 7700ms both; }
 </style>
 <body>
@@ -62,12 +66,12 @@
   <div id="in">
     <svg id="fan" viewBox="-50 -50 100 100"></svg>
     <canvas id="cv" width="1920" height="1080"></canvas>
-    <div id="sh1"><div id="sh2"><div id="sh3"><div id="pu">
+    <div id="pos"><div id="sh1"><div id="sh2"><div id="sh3"><div id="pu">
       <div id="titre" class="an"><span id="w1">Bloc</span> <span id="w2">trouvé</span></div>
       <div id="num"><div class="an">N° <span id="n"></span></div></div>
       <div class="sub" id="s1"></div>
       <div class="sub" id="s2">Vérifiez votre part sur pool.offchain.media</div>
-    </div></div></div></div>
+    </div></div></div></div></div>
     <div id="demo" class="an">Démonstration</div>
   </div>
 </div>
@@ -126,7 +130,7 @@ function confetti(t) {
 // Announcement sound: the music set in reglages.js, from musiqueDebut for musiqueDuree seconds, faded out over the last 3 s.
 let music = null;
 function playSound() {
-  const R = REGLAGES, file = String(R.musique || '').trim();
+  const R = REGLAGES, file = String(R.musique === undefined ? 'champions.mp3' : R.musique).trim();
   let fellBack = false;
   const fallback = () => { if (fellBack) return; fellBack = true; try { new Audio('son/alerte.wav').play().catch(() => {}); } catch (e) {} };
   if (music) music.pause();
@@ -146,8 +150,8 @@ function playSound() {
 let playing = false;
 function drawAlert(b, t) {
   confetti(t);
-  setHtml('n', digits(fr(Math.round(b.height - 529 * (1 - ease((t - 1500) / 900))))));
-  const btc = fr((b.coinbaseValue || 0) / 1e8 * ease((t - 2500) / 900), 2);
+  setHtml('n', digits(fr(Math.round(b.height - 529 * (1 - ease((t - 1100) / 900))))));
+  const btc = fr((b.coinbaseValue || 0) / 1e8 * ease((t - 2300) / 900), 2);
   const n = b.paid || b.participants || 0;
   setHtml('s1', b.inLive === false ? btc + ' BTC, trouvé hors des 24 h du défi'
     : n > 1 ? btc + ' BTC partagés entre ' + fr(n) + ' mineurs' : btc + ' BTC de récompense');
