@@ -26,7 +26,9 @@ Pages shown in OBS as browser sources, and the script that builds the scene coll
 3. Open the properties of « Caméra » and « Partage d'écran » once and choose the device and the display. Every scene reuses these 2 sources.
 4. Canvas must be 1920x1080.
 
-The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « 13 DÉMO bloc trouvé » replays the announcement each time it is selected.
+Scene « 05 Xbox »: the console goes through a USB HDMI capture dongle (MacroSilicon MS2109, seen as « USB Video », USB 2, so 1080p at 30 fps at most). Its image is the source « Xbox » and its sound the separate source « Son Xbox » (audio input « USB Digital Audio »), heard only while the scene is live. Scene numbers are computed from the order in `make-scenes.js`.
+
+The block announcement plays by itself when the site reports a block found by the pool, on whatever scene is live, then the band stays yellow with the block number. A block older than 3 minutes when OBS starts is not replayed. The scene « 14 DÉMO bloc trouvé » replays the announcement each time it is selected.
 
 ## Guests (VDO.Ninja)
 

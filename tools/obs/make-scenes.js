@@ -41,6 +41,9 @@ const browser = (name, url, w, h, opt) => source(name, 'browser_source', Object.
 
 source('Caméra', 'macos-avcapture', {}, { muted: true });
 source('Partage d\'écran', 'screen_capture', { type: 0, show_cursor: true }, { muted: true });
+// Xbox through a USB HDMI capture dongle (seen by the Mac as « USB Video »). Image and sound are 2 devices on macOS.
+source('Xbox', 'macos-avcapture', { device_name: 'USB Video' }, { muted: true });
+source('Son Xbox', 'coreaudio_input_capture', {});
 source('Fond', 'color_source', { color: 4279571733, width: W, height: H });
 source('Logo', 'image_source', { file: path.join(DIR, 'img', 'logo.png') });
 browser('Habillage', page('habillage.html'), W, H, { reroute_audio: true });
@@ -62,14 +65,15 @@ for (let n = 1; n <= 4; n++) {
 const sceneOrder = [];
 // box: [x, y] places the source at its own size, [x, y, w, h] fits it in a frame.
 // mode 'cover' fills the frame and crops what sticks out (cameras), 'fit' shows everything (screen share).
-function scene(name, items) {
+function scene(title, items) {
+  const name = String(sceneOrder.length + 1).padStart(2, '0') + ' ' + title;
   items = items.flatMap(it => Array.isArray(it[0]) ? it : [it]);
   let id = 0;
   const list = items.map(([src, box, mode]) => {
     const [x, y, w, h] = box;
     const framed = w != null;
     return {
-      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && !/^Invité \d$/.test(src),
+      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && src !== 'Xbox' && !/^Invité \d$/.test(src),
       rot: 0.0, scale_ref: { x: W, y: H }, align: 5,
       bounds_type: framed ? (mode === 'fit' ? 2 : mode === 'stretch' ? 1 : 3) : 0, bounds_align: 0, bounds_crop: framed && mode !== 'fit' && mode !== 'stretch',
       crop_left: 0, crop_top: 0, crop_right: 0, crop_bottom: 0, id: ++id, group_item_backup: false,
@@ -91,27 +95,28 @@ const guest = (n, x, y, w, h) => [['Case invité vide', [x, y, w, h], 'cover'], 
 const screen = (x, y, w, h) => ['Partage d\'écran', [x, y, w, h], 'fit'];
 
 // items are listed from the bottom layer to the top one
-scene('01 Avant le début', [['Page avant le début', [0, 0]], habillage]);
-scene('02 Plein écran', [cam(0, 0, W, H), ['Étiquette Marius', [36, 888]], habillage]);
-scene('03 Écran + caméra', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 544), tag('Marius', 1488, 83, 544, true), ['Sujet du moment', [1488, 651]], habillage]);
-scene('04 Écran en grand', [fond, screen(0, 0, 1735, 976), ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
-scene('05 Dashboard', [['Page dashboard', [0, 0]], cam(1340, 676, 500, 264), tag('Marius', 1340, 676, 264, true), habillage]);
-scene('06 Classement', [['Page classement', [0, 0]], cam(1468, 44, 408, 544), tag('Marius', 1468, 44, 544, true), ['Sujet du moment', [1468, 612]], habillage]);
-scene('07 Moi + 1 invité', [fond, cam(24, 108, 924, 760), guest(1, 972, 108, 924, 760), tag('Marius', 24, 108, 760), tag('invité 1', 972, 108, 760), habillage]);
-scene('08 Moi + 2 invités', [fond, cam(24, 108, 608, 760), guest(1, 656, 108, 608, 760), guest(2, 1288, 108, 608, 760),
+scene('Avant le début', [['Page avant le début', [0, 0]], habillage]);
+scene('Plein écran', [cam(0, 0, W, H), ['Étiquette Marius', [36, 888]], habillage]);
+scene('Écran + caméra', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 544), tag('Marius', 1488, 83, 544, true), ['Sujet du moment', [1488, 651]], habillage]);
+scene('Écran en grand', [fond, screen(0, 0, 1735, 976), ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
+scene('Xbox', [fond, ['Xbox', [0, 0, 1735, 976], 'fit'], ['Son Xbox', [0, 0]], ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
+scene('Dashboard', [['Page dashboard', [0, 0]], cam(1340, 676, 500, 264), tag('Marius', 1340, 676, 264, true), habillage]);
+scene('Classement', [['Page classement', [0, 0]], cam(1468, 44, 408, 544), tag('Marius', 1468, 44, 544, true), ['Sujet du moment', [1468, 612]], habillage]);
+scene('Moi + 1 invité', [fond, cam(24, 108, 924, 760), guest(1, 972, 108, 924, 760), tag('Marius', 24, 108, 760), tag('invité 1', 972, 108, 760), habillage]);
+scene('Moi + 2 invités', [fond, cam(24, 108, 608, 760), guest(1, 656, 108, 608, 760), guest(2, 1288, 108, 608, 760),
   tag('Marius', 24, 108, 760), tag('invité 1', 656, 108, 760), tag('invité 2', 1288, 108, 760), habillage]);
-scene('09 Moi + 3 invités', [fond, cam(144, 24, 804, 452), guest(1, 972, 24, 804, 452), guest(2, 144, 500, 804, 452), guest(3, 972, 500, 804, 452),
+scene('Moi + 3 invités', [fond, cam(144, 24, 804, 452), guest(1, 972, 24, 804, 452), guest(2, 144, 500, 804, 452), guest(3, 972, 500, 804, 452),
   tag('Marius', 144, 24, 452), tag('invité 1', 972, 24, 452), tag('invité 2', 144, 500, 452), tag('invité 3', 972, 500, 452), habillage]);
-scene('10 Moi + 4 invités', [fond, cam(24, 134, 608, 342), guest(1, 656, 134, 608, 342), guest(2, 1288, 134, 608, 342), guest(3, 340, 500, 608, 342), guest(4, 972, 500, 608, 342),
+scene('Moi + 4 invités', [fond, cam(24, 134, 608, 342), guest(1, 656, 134, 608, 342), guest(2, 1288, 134, 608, 342), guest(3, 340, 500, 608, 342), guest(4, 972, 500, 608, 342),
   tag('Marius', 24, 134, 342, true), tag('invité 1', 656, 134, 342, true), tag('invité 2', 1288, 134, 342, true), tag('invité 3', 340, 500, 342, true), tag('invité 4', 972, 500, 342, true), habillage]);
-scene('11 Écran + invités', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 190), guest(1, 1488, 289, 408, 190), guest(2, 1488, 495, 408, 190), guest(3, 1488, 701, 408, 192),
+scene('Écran + invités', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 190), guest(1, 1488, 289, 408, 190), guest(2, 1488, 495, 408, 190), guest(3, 1488, 701, 408, 192),
   tag('Marius', 1488, 83, 190, true), tag('invité 1', 1488, 289, 190, true), tag('invité 2', 1488, 495, 190, true), tag('invité 3', 1488, 701, 192, true), habillage]);
-scene('12 Pause', [['Page pause', [0, 0]], habillage]);
-scene('13 DÉMO bloc trouvé', [cam(0, 0, W, H), ['Démonstration bloc trouvé', [0, 0]]]);
+scene('Pause', [['Page pause', [0, 0]], habillage]);
+scene('DÉMO bloc trouvé', [cam(0, 0, W, H), ['Démonstration bloc trouvé', [0, 0]]]);
 
 const collection = {
   name: 'Live 24 h', sources, groups: [], scene_order: sceneOrder,
-  current_scene: '01 Avant le début', current_program_scene: '01 Avant le début',
+  current_scene: sceneOrder[0].name, current_program_scene: sceneOrder[0].name,
   canvases: [], current_transition: 'Fade', transition_duration: 300, transitions: [],
   quick_transitions: [
     { name: 'Cut', duration: 300, hotkeys: [], id: 1, fade_to_black: false },
