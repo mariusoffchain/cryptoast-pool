@@ -55,12 +55,15 @@ if (WIN) {
 } else {
   source('Partage d\'écran', 'screen_capture', { type: 0, show_cursor: true }, { muted: true });
 }
-// Xbox through a USB HDMI capture dongle (« USB Video »). Image and sound are 2 separate devices.
-source('Xbox', VIDEO, WIN ? {} : { device_name: 'USB Video' }, { muted: true });
-source('Son Xbox', WIN ? 'wasapi_input_capture' : 'coreaudio_input_capture', {});
+// Xbox through a USB HDMI capture dongle (« USB Video »). On Windows the video device carries the sound,
+// on macOS the sound is a separate audio input.
+source('Xbox', VIDEO, WIN ? {} : { device_name: 'USB Video' }, { muted: !WIN });
+if (!WIN) source('Son Xbox', 'coreaudio_input_capture', {});
 source('Fond', 'color_source', { color: 4279571733, width: W, height: H });
 source('Logo', 'image_source', { file: BASE + '/img/logo.png' });
 browser('Habillage', page('habillage.html'), W, H, { reroute_audio: true });
+browser('Habillage sans bande', page('habillage.html', 'bande=0'), W, H, { reroute_audio: true });
+browser('Infos sous caméra', page('habillage.html', 'infos=1'), 480, 420);
 browser('Démonstration bloc trouvé', page('habillage.html', 'demo=1'), W, H, { reroute_audio: true, restart_when_active: true });
 browser('Page avant le début', page('debut.html'), W, H);
 browser('Page pause', page('pause.html'), W, H);
@@ -88,7 +91,7 @@ function scene(title, items) {
     const [x, y, w, h] = box;
     const framed = w != null;
     return {
-      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && src !== 'Xbox' && src !== 'Téléphone' && !/^Invité \d$/.test(src),
+      name: src, source_uuid: byName[src].uuid, visible: true, locked: src !== 'Caméra' && src !== 'Partage d\'écran' && src !== 'Xbox' && src !== 'Téléphone' && src !== 'Infos sous caméra' && !/^Invité \d$/.test(src),
       rot: 0.0, scale_ref: { x: W, y: H }, align: 5,
       bounds_type: framed ? (mode === 'fit' ? 2 : mode === 'stretch' ? 1 : 3) : 0, bounds_align: 0, bounds_crop: framed && mode !== 'fit' && mode !== 'stretch',
       crop_left: 0, crop_top: 0, crop_right: 0, crop_bottom: 0, id: ++id, group_item_backup: false,
@@ -114,7 +117,9 @@ scene('Avant le début', [['Page avant le début', [0, 0]], habillage]);
 scene('Plein écran', [cam(0, 0, W, H), ['Étiquette Marius', [36, 888]], habillage]);
 scene('Écran + caméra', [fond, screen(24, 83, 1440, 810), cam(1488, 83, 408, 544), tag('Marius', 1488, 83, 544, true), ['Sujet du moment', [1488, 651]], habillage]);
 scene('Écran en grand', [fond, screen(0, 0, 1735, 976), ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
-scene('Xbox', [fond, ['Xbox', [0, 0, 1735, 976], 'fit'], ['Son Xbox', [0, 0]], ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
+// Xbox: the game fills the screen, the camera sits on top at the right with the band figures under it.
+// Both can be moved in OBS. The announcement still plays over everything.
+scene('Xbox', [fond, ['Xbox', [0, 0, W, H], 'fit'], ...(WIN ? [] : [['Son Xbox', [0, 0]]]), cam(1416, 24, 480, 270), ['Infos sous caméra', [1416, 294]], ['Habillage sans bande', [0, 0]]]);
 scene('Téléphone', [fond, ['Case invité vide', [0, 0, 1735, 976], 'cover'], ['Téléphone', [0, 0, 1735, 976], 'fit'], ['Logo', [1779, 40, 96, 96], 'stretch'], cam(1735, 791, 185, 185), habillage]);
 scene('Dashboard', [['Page dashboard', [0, 0]], cam(1340, 676, 500, 264), tag('Marius', 1340, 676, 264, true), habillage]);
 scene('Classement', [['Page classement', [0, 0]], cam(1468, 44, 408, 544), tag('Marius', 1468, 44, 544, true), ['Sujet du moment', [1468, 612]], habillage]);

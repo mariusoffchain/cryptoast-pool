@@ -18,6 +18,13 @@
 #num div { background: #151515; color: #fff; font-size: 150px; line-height: 1; padding: 22px 44px 14px; white-space: nowrap; transform: translateX(-50%) translateY(-1000px) rotate(-12deg); }
 .sub { position: absolute; left: 0; right: 0; top: 760px; width: fit-content; margin: 0 auto; text-align: center; color: #000; background: #F6B438; padding: 10px 30px; font-weight: 700; font-size: 50px; opacity: 0; }
 #pos { position: absolute; inset: 0; transform-origin: 50% 960px; }
+/* ?infos=1: the band figures as a 480 x 420 block, placed under the camera (scene Xbox) */
+html.infos, html.infos body { width: 480px; height: 420px; }
+html.infos .band { right: auto; bottom: auto; top: 0; width: 480px; height: 420px; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 20px 24px; padding: 22px 26px; }
+html.infos .brand, html.infos .band .url { grid-column: 1 / -1; }
+html.infos .band .url { margin-left: 0; font-size: 22px; }
+html.infos .cell .v { font-size: 44px; }
+html.infos .cell:last-of-type { grid-column: 1 / -1; }
 #demo { position: absolute; right: 70px; bottom: 70px; background: #151515; color: #F6B438; font-size: 84px; line-height: 1; padding: 20px 30px 12px; transform: rotate(-3deg); display: none; }
 
 @keyframes pan { to { transform: translateX(0) skewX(-12deg); } }
@@ -79,6 +86,10 @@
 <script src="obs.js"></script>
 <script>
 const DEMO = Q.get('demo') === '1';
+// ?bande=0: announcement only, without the bottom band. ?infos=1: the band alone, as a block (no announcement).
+const SANS_BANDE = Q.get('bande') === '0', INFOS = Q.get('infos') === '1';
+if (SANS_BANDE) $('band').style.display = 'none';
+if (INFOS) document.documentElement.classList.add('infos');
 const DUREE = 14100;
 
 // ---- bandeau ----
@@ -206,7 +217,7 @@ if (DEMO) {
   });
   // no answer from the site: the demonstration still plays, with round figures
   setTimeout(() => { if (!done) { done = true; playAlert({ height: 978000, coinbaseValue: 312500000, paid: 0, inLive: true }); } }, 5000);
-} else {
+} else if (!INFOS) {
   onData(checkBlocks);
 }
 onData(renderBand);
