@@ -30,10 +30,6 @@ html.infos .cell .v { margin-top: 0; font-size: 46px; }
 #nb .nd { font-weight: 600; font-size: 22px; margin-top: 6px; white-space: nowrap; }
 html.sansbande #nb { left: 0; }
 html.infos #nb { display: none; }
-/* chat message chosen in the Social Stream Ninja dock, above the band at the left; nothing shows until one is chosen */
-#chat { position: absolute; left: 36px; bottom: 124px; width: 1100px; height: 320px; border: 0; background: transparent; }
-html.sansbande #chat { bottom: 24px; }
-html.infos #chat { display: none; }
 #nb.go { animation: nbin 380ms cubic-bezier(.2, .8, .2, 1) both, nbout 340ms cubic-bezier(.6, 0, .9, .4) 7000ms forwards; }
 #nb.still { transform: none; }
 @keyframes nbin { from { transform: translateY(110%); } to { transform: none; } }
@@ -104,21 +100,12 @@ html.infos #chat { display: none; }
   </div>
 </div>
 
-<script src="chat.local.js"></script>
 <script src="obs.js"></script>
 <script>
 const DEMO = Q.get('demo') === '1';
 // ?bande=0: announcement only, without the bottom band. ?infos=1: the band alone, as a block (no announcement).
 const SANS_BANDE = Q.get('bande') === '0', INFOS = Q.get('infos') === '1';
 if (SANS_BANDE) { $('band').style.display = 'none'; document.documentElement.classList.add('sansbande'); }
-// chat.local.js (kept out of Git) holds the Social Stream Ninja session: the official featured overlay of that
-// session shows the message Marius clicks in the chat dock
-if (window.CHAT && CHAT.session && !INFOS && !DEMO) {
-  const f = document.createElement('iframe');
-  f.id = 'chat'; f.setAttribute('allowtransparency', 'true');
-  f.src = 'https://socialstream.ninja/featured.html?session=' + encodeURIComponent(CHAT.session) + '&showtime=15000';
-  document.body.appendChild(f);
-}
 if (INFOS) document.documentElement.classList.add('infos');
 const DUREE = 14100;
 

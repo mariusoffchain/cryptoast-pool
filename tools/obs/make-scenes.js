@@ -93,6 +93,34 @@ for (let n = 1; n <= 4; n++) {
 }
 
 if (vdo) browser('Son des invités', guestsAudioLink(), 320, 180, { reroute_audio: true });
+
+// Chat on screen, per scene: [x, y, width, height, text zoom]. The message sits at the bottom of its frame.
+// Scenes left out (before the start, phone, dashboard, demonstration, autopilot) show no chat.
+const colonne = [1488, 720, 408, 240, 0.85];
+const CHAT_AT = {
+  'Plein écran': [36, 520, 700, 350, 1],
+  'Écran + caméra': colonne,
+  // the column above the camera is 177 px wide, too narrow to read: the chat sits on the corner of the screen
+  'Écran en grand': [1240, 540, 480, 236, 0.9],
+  'Xbox': [1416, 378, 480, 330, 0.9],
+  'Classement': [1468, 720, 408, 240, 0.85],
+  'Moi + 1 invité': [40, 430, 640, 360, 1],
+  'Moi + 2 invités': [40, 430, 576, 360, 0.95],
+  'Moi + 3 invités': [160, 120, 640, 290, 0.9],
+  'Moi + 4 invités': [40, 170, 576, 240, 0.85],
+  'Invité 1 en grand': colonne, 'Invité 2 en grand': colonne, 'Invité 3 en grand': colonne, 'Invité 4 en grand': colonne,
+  'Écran + 1 invité': [40, 560, 700, 320, 1], 'Écran + 2 invités': [40, 560, 700, 320, 1], 'Écran + 3 invités': [40, 560, 700, 320, 1],
+  'Écran + 4 invités': [40, 520, 700, 320, 1],
+  'Pause': [36, 560, 800, 380, 1],
+  'Sous le capot': [1468, 720, 408, 240, 0.85],
+  'Rejoindre la pool': [1100, 700, 620, 260, 1],
+};
+const chatSource = ([, , w, h, zoom]) => {
+  const name = 'Chat à l\'écran ' + w + 'x' + h;
+  // shut down when not shown: only the chat of the scene on air keeps a connection
+  if (!byName[name]) browser(name, page('chat.html', 'zoom=' + zoom), w, h, { shutdown: true });
+  return name;
+};
 const sceneOrder = [];
 // box: [x, y] places the source at its own size, [x, y, w, h] fits it in a frame.
 // mode 'cover' fills the frame and crops what sticks out (cameras), 'fit' shows everything (screen share).
@@ -100,6 +128,11 @@ const OFF_AIR = ['Avant le début', 'Pause', 'DÉMO bloc trouvé'];
 function scene(title, items) {
   if (vdo && !OFF_AIR.includes(title)) items = [['Son des invités', [0, 0, 2, 2], 'stretch'], ...items];
   if (WIN && title !== 'DÉMO bloc trouvé') items = [['Musique (Spotify)', [0, 0]], ...items];
+  // the chat goes under the overlay, so that the band and its alerts stay on top
+  if (CHAT_AT[title]) {
+    const at = CHAT_AT[title], top = items.length - 1;
+    items = [...items.slice(0, top), [chatSource(at), [at[0], at[1]]], ...items.slice(top)];
+  }
   const name = String(sceneOrder.length + 1).padStart(2, '0') + ' ' + title;
   items = items.flatMap(it => Array.isArray(it[0]) ? it : [it]);
   let id = 0;
