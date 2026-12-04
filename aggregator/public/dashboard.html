@@ -24,11 +24,18 @@
 <style>
   .wrap { max-width: 1400px; }
   .dash { display: grid; gap: var(--gap); grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: var(--gap); }
-  .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c6 { grid-column: span 6; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+  .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
   .oc-card { min-width: 0; }
-  .head { display: flex; flex-wrap: wrap; gap: 16px 30px; align-items: flex-end; justify-content: space-between; padding: 22px 0 18px; }
-  .head h1 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); }
-  .clock { font-family: var(--hd); font-weight: 300; font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
+  .head { display: flex; flex-wrap: wrap; gap: 10px 30px; align-items: flex-end; justify-content: space-between; padding: 8px 0 14px; }
+  .head h1 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); }
+  .clock { font-family: var(--hd); font-weight: 300; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
+  .dash .oc-card { padding: 18px 20px; }
+  .dash .oc-stat .n { font-size: 2rem; }
+  .dash .oc-table td.r, .dash .oc-table th.r { white-space: nowrap; padding-left: 12px; }
+  .dash .oc-table td.mono { white-space: nowrap; }
+  .mach .who { display: block; }
+  .mach .addr { display: block; font-size: .8rem; color: var(--fg-62); }
+  .tall .scroll { max-height: 452px; }
   .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 10px; }
   .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; align-items: baseline; font-size: .98rem; }
   .kv .k { color: var(--fg-62); }
@@ -50,8 +57,23 @@
   .card-top { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 4px; }
   .card-top .oc-label { color: var(--orange); font-size: 14px; }
   .card-top .oc-input { width: 240px; padding: 7px 12px; font-size: .9rem; }
-  @media (max-width: 1100px) { .c3, .c4 { grid-column: span 6; } .c8 { grid-column: span 12; } }
-  @media (max-width: 640px) { .c3, .c4, .c6, .c8 { grid-column: span 12; } .clock { text-align: left; } .badges { justify-content: flex-start; } .card-top .oc-input { width: 100%; } }
+  @media (max-width: 1180px) { .c3, .c4 { grid-column: span 6; } .c5, .c6, .c7, .c8 { grid-column: span 12; } }
+  @media (min-width: 861px) and (max-width: 1180px) { .dash > .oc-stat { grid-column: span 3; } }
+  @media (max-width: 640px) {
+    .c4, .c5, .c6, .c7, .c8 { grid-column: span 12; }
+    /* the figures stay 2 per row, so that the first screen shows all 4 */
+    .c3 { grid-column: span 6; } .c3.wide { grid-column: span 12; }
+    .dash { gap: 10px; } .dash .oc-card { padding: 14px 14px; }
+    .dash .oc-stat .n { font-size: 1.45rem; } .dash .oc-stat .sub { font-size: .8rem; }
+    .head { padding: 2px 0 10px; gap: 8px; } .head > div { width: 100%; }
+    .head .clockline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .clock { text-align: left; font-size: 1.6rem; } #window { text-align: left !important; }
+    .badges { justify-content: flex-start; margin-bottom: 8px; } .card-top .oc-input { width: 100%; }
+    .oc-table { font-size: .88rem; } .scroll { max-height: 360px; }
+    .dash .oc-table th.r { white-space: normal; } .dash .oc-table td.r, .dash .oc-table th.r { padding-left: 8px; }
+    .tabs { gap: 6px; } .tabs .oc-cta { padding: 6px 10px; font-size: 12.5px; }
+    .kv { font-size: .92rem; }
+  }
 </style>
 </head>
 <body>
@@ -70,8 +92,8 @@
     </div>
     <div>
       <div class="badges"><span id="phase" class="oc-badge">…</span><span id="state" class="oc-badge">…</span><span id="mode" class="oc-badge">…</span></div>
-      <div class="clock" id="clock">–</div>
-      <div class="muted" id="window" style="text-align:right">–</div>
+      <div class="clockline"><div class="clock" id="clock">–</div>
+      <div class="muted" id="window" style="text-align:right">–</div></div>
     </div>
   </div>
   <div class="oc-bar"><span id="progress"></span></div>
@@ -80,17 +102,9 @@
     <section class="oc-card c3 oc-stat"><span class="oc-label">Mineurs connectés</span><div class="n" id="miners">–</div><div class="sub" id="miners-sub">–</div><div class="sub" id="miners-sub2"></div></section>
     <section class="oc-card c3 oc-stat"><span class="oc-label">Hashrate de la pool</span><div class="n" id="hash">–</div><div class="sub" id="hash-sub">–</div><div class="sub" id="hash-sub2"></div></section>
     <section class="oc-card c3 oc-stat"><span class="oc-label" id="best-label">Meilleure share</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div><div class="sub" id="best-sub2"></div></section>
-    <section class="oc-card c3"><span class="oc-label">Chances de bloc</span>
-      <div class="kv">
-        <span class="k">Cumulées depuis le début</span><b id="p-cum">–</b>
-        <span class="k">Sur le temps restant</span><b id="p-rem">–</b>
-        <span class="k">Sur 24 h, hashrate actuel</span><b id="p-24">–</b>
-        <span class="k">1 bloc tous les</span><b id="eta">–</b>
-        <span class="k">Travail fourni, en part de bloc</span><b id="work-ratio">–</b>
-      </div>
-    </section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Chances sur 24 h</span><div class="n" id="p-24n">–</div><div class="sub" id="p-24n-sub">–</div><div class="sub" id="p-24n-sub2"></div></section>
 
-    <section class="oc-card c8">
+    <section class="oc-card c7">
       <div class="card-top"><span class="oc-label">Courbes</span>
         <div class="tabs" id="tabs">
           <button class="oc-cta sm on" data-key="hashRate">Hashrate</button>
@@ -109,24 +123,20 @@
       <div id="chart"></div>
       <div class="muted small" id="chart-sub"></div>
     </section>
-    <section class="oc-card c4"><span class="oc-label">Appareils</span>
-      <table class="oc-table" id="dev-table"></table>
-    </section>
-
-    <section class="oc-card c12">
+    <section class="oc-card c5 tall">
       <div class="card-top"><span class="oc-label">Classement des machines</span><span class="muted small" id="mach-count"></span></div>
       <div class="muted small" id="mach-sub">–</div>
       <div class="scroll"><table class="oc-table" id="mach-table"></table></div>
     </section>
 
-    <section class="oc-card c8">
+    <section class="oc-card c6">
       <div class="card-top"><span class="oc-label">Répartition si le bloc tombe maintenant</span>
         <input class="oc-input mono" id="filter" type="text" placeholder="Filtrer par adresse" autocomplete="off" spellcheck="false" aria-label="Filtrer les sorties par adresse">
       </div>
       <div class="muted small" id="split-sub">–</div>
       <div class="scroll"><table class="oc-table" id="split-table"></table></div>
     </section>
-    <section class="oc-card c4"><span class="oc-label">Le bloc en jeu</span>
+    <section class="oc-card c3 wide"><span class="oc-label">Le bloc en jeu</span>
       <div class="kv">
         <span class="k">Bloc cherché</span><b id="t-height">–</b>
         <span class="k">Récompense totale</span><b id="t-value">–</b>
@@ -139,8 +149,20 @@
       </div>
       <p class="muted small" style="margin:12px 0 0">L’adresse de repli reçoit les parts sous la part minimale, versées ensuite à OpenSats, les parts au-delà du plafond d’adresses, payées à la main, et les arrondis.</p>
     </section>
+    <section class="oc-card c3 wide"><span class="oc-label">Chances de bloc</span>
+      <div class="kv">
+        <span class="k">Cumulées depuis le début</span><b id="p-cum">–</b>
+        <span class="k">Sur le temps restant</span><b id="p-rem">–</b>
+        <span class="k">Sur 24 h, hashrate actuel</span><b id="p-24">–</b>
+        <span class="k">1 bloc tous les</span><b id="eta">–</b>
+        <span class="k">Travail fourni, en part de bloc</span><b id="work-ratio">–</b>
+      </div>
+    </section>
+    <section class="oc-card c3 wide"><span class="oc-label">Appareils</span>
+      <table class="oc-table" id="dev-table"></table>
+    </section>
 
-    <section class="oc-card c4"><span class="oc-label">Registre des shares</span>
+    <section class="oc-card c3 wide"><span class="oc-label">Registre des shares</span>
       <div class="kv">
         <span class="k">Adresses au registre</span><b id="sh-addr">–</b>
         <span class="k">Travail cumulé</span><b id="sh-weight">–</b>
@@ -152,7 +174,7 @@
       <code id="ledger" class="hash">–</code>
       <div class="log" id="ledger-log"></div>
     </section>
-    <section class="oc-card c4"><span class="oc-label">Réseau Bitcoin</span>
+    <section class="oc-card c3 wide"><span class="oc-label">Réseau Bitcoin</span>
       <div class="kv">
         <span class="k">Hauteur</span><b id="height">–</b>
         <span class="k">Difficulté</span><b id="diff">–</b>
@@ -162,7 +184,7 @@
         <span class="k">Prochain ajustement</span><b id="retarget">–</b>
       </div>
     </section>
-    <section class="oc-card c4"><span class="oc-label">État de la pool</span>
+    <section class="oc-card c3 wide"><span class="oc-label">État de la pool</span>
       <div class="checks" id="checks">–</div>
       <div class="muted small" id="state-sub" style="margin-top:10px">–</div>
     </section>
@@ -222,17 +244,18 @@ function renderDash(d) {
   text('miners', m.live ?? '–'); text('miners-sub', `${m.liveV1 ?? 0} en Stratum V1, ${m.liveV2 ?? 0} en Stratum V2`); text('miners-sub2', `${pl(m.addresses, 'adresse')} connectée${m.addresses > 1 ? 's' : ''}`);
   text('hash', fmtHash(m.hashRate)); text('hash-sub', n.networkHashRate > 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du hashrate mondial` : '–');
   text('hash-sub2', m.live > 0 ? `${fmtHash(m.hashRate / m.live)} par mineur en moyenne` : '');
-  text('best-label', ch.bestShareScope === 'pool' ? 'Meilleure share, essais compris' : 'Meilleure share depuis l’ouverture du registre');
+  text('best-label', ch.bestShareScope === 'pool' ? 'Meilleure share, essais compris' : 'Meilleure share');
   const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', bs.sub);
   text('best-sub2', ch.bestShareAt ? `à ${fmtTime(ch.bestShareAt)} par ${ch.bestShareName ? `${ch.bestShareName}, ` : ''}${ch.bestShareAddress || '?'}${ch.bestShareDevice ? ` (${ch.bestShareDevice})` : ''}` : '');
   text('p-cum', !isCounting(l) && l.phase !== 'after' ? '–' : fmtProb(ch.pCumulativeSinceStart)); text('p-rem', l.phase === 'live' ? fmtProb(ch.pRemainingWindow) : '–'); text('p-24', fmtProb(ch.pFull24h));
+  text('p-24n', fmtProb(ch.pFull24h)); text('p-24n-sub', `au hashrate actuel, soit ${fmtOdds(ch.pFull24h)}`); text('p-24n-sub2', ch.expectedBlockSeconds ? `1 bloc tous les ${fmtDuration(ch.expectedBlockSeconds)} en moyenne` : '');
   text('eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–'); text('work-ratio', ch.expectedBlocks > 0 ? fmtRatio(ch.expectedBlocks) : '–');
   set('dev-table', (m.devices || []).length ? `<tr><th>appareil</th><th class="r">nombre</th><th class="r">hashrate</th></tr>` + m.devices.slice(0, 7).map(x => `<tr><td>${esc(x.device)}</td><td class="r num">${x.count}</td><td class="r num">${fmtHash(x.hashRate)}</td></tr>`).join('') : '<tr><td class="muted">Aucun mineur connecté.</td></tr>');
   const mc = m.machines || { list: [] };
   text('mach-count', mc.count ? `${pl(mc.online, 'machine')} en ligne sur ${mc.count}` : '');
   text('mach-sub', !isCounting(l) && l.phase !== 'after' ? 'Meilleure share de chaque machine pendant les essais. Le classement repart de zéro à l’ouverture du registre.' : isCounting(l) ? 'Meilleure share de chaque machine depuis l’ouverture du registre. Le pseudo est celui écrit après le point de l’identifiant.' : 'Classement final du live.');
   const foundBy = new Set(((d.pool || {}).blocksFound || []).filter(b => b.finder).map(b => b.finder + '|' + b.address));
-  set('mach-table', mc.list.length ? `<tr><th>#</th><th>machine</th><th>adresse</th><th class="r">hashrate</th><th class="r">meilleure share</th></tr>` + mc.list.map((x, i) => `<tr><td class="muted">${i + 1}</td><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.device)}${x.machines > 1 ? `, ${Number(x.machines)} machines` : ''}</span>${foundBy.has(x.name + '|' + x.address) ? ' <span class="oc-badge live">a trouvé le bloc</span>' : ''}</td><td class="mono">${esc(x.address)}</td><td class="r num">${x.online ? fmtHash(x.hashRate) : '<span class="muted">hors ligne</span>'}</td><td class="r num">${x.best > 0 ? fmtCompact(x.best) : '–'}</td></tr>`).join('') : `<tr><td class="muted">${isCounting(l) ? 'Aucune share comptée pour l’instant.' : 'Aucune machine branchée pour l’instant.'}</td></tr>`);
+  set('mach-table', mc.list.length ? `<tr><th>#</th><th>machine</th><th class="r">hashrate</th><th class="r">meilleure share</th></tr>` + mc.list.map((x, i) => `<tr><td class="muted">${i + 1}</td><td class="mach"><span class="who"><b>${esc(x.name)}</b> <span class="muted">${esc(x.device)}${x.machines > 1 ? `, ${Number(x.machines)} machines` : ''}</span>${foundBy.has(x.name + '|' + x.address) ? ' <span class="oc-badge live">a trouvé le bloc</span>' : ''}</span><span class="addr mono">${esc(x.address)}</span></td><td class="r num">${x.online ? fmtHash(x.hashRate) : '<span class="muted">hors ligne</span>'}</td><td class="r num">${x.best > 0 ? fmtCompact(x.best) : '–'}</td></tr>`).join('') : `<tr><td class="muted">${isCounting(l) ? 'Aucune share comptée pour l’instant.' : 'Aucune machine branchée pour l’instant.'}</td></tr>`);
   text('t-height', t.height != null ? Number(t.height).toLocaleString('fr-FR') : '–'); text('t-value', t.coinbaseValue ? fmtBtc(t.coinbaseValue) : '–');
   text('t-subsidy', t.subsidy != null ? fmtBtc(t.subsidy) : '–'); text('t-fees', t.fees != null ? fmtSats(t.fees) : '–');
   text('t-age', t.ageSeconds != null ? `il y a ${fmtDuration(t.ageSeconds)}` : '–');
