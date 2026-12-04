@@ -858,6 +858,7 @@ export class StratumV2Client {
         }
 
         await this.ensureClientEntity(channel);
+        this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v2', channel.sessionDifficulty);
         try {
             await this.statistics.addShares(this.entity, channel.sessionDifficulty);
             const now = new Date();
