@@ -409,14 +409,15 @@ function build() {
 const CHART_RANGES_MS = { '1h': 3600_000, '6h': 6 * 3600_000, '24h': 24 * 3600_000 };
 
 /**
- * Chart data, at most 300 points. Without a range: the last 24 h before the ledger opens, then the whole
- * window. With a range (1h, 6h, 24h): that much time up to now.
+ * Chart data, at most 300 points. Without a range: the last 24 h before the ledger opens, then everything
+ * since it opened. With a range (1h, 6h, 24h): that much time up to now.
  */
 function chartHistory(range) {
     const now = Date.now();
     const span = CHART_RANGES_MS[range];
     const from = span ? now - span : now < COUNT_START ? now - 24 * 3600_000 : Math.min(COUNT_START, LIVE_START - PLAYER_LEAD_MS);
-    const to = span || now < COUNT_START ? now : LIVE_END + PLAYER_LEAD_MS;
+    // The curve ends now, so that it fills the chart; after the live it ends with the window.
+    const to = Math.min(now, span || now < COUNT_START ? now : LIVE_END + PLAYER_LEAD_MS);
     const points = history.filter(p => p.t >= from && p.t <= to);
     const step = Math.max(1, Math.ceil(points.length / 300));
     const sampled = points.filter((_, i) => i % step === 0 || i === points.length - 1);
