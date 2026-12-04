@@ -34,6 +34,7 @@ export class ClientController {
                 protocol: worker.protocol === 'sv2' ? 'sv2' : 'sv1',
                 bestDifficulty: Number(worker.bestDifficulty),
                 hashRate: worker.hashRate,
+                machines: worker.sessionCount ?? 1,
                 startTime: worker.startTime,
                 lastSeen: worker.updatedAt,
                 shares: shares.get(worker.address + '\0' + worker.clientName) || 0,

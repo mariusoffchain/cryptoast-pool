@@ -222,7 +222,7 @@ function trackMachine(w, best, now, inWindow, isNewRecord) {
         if (now > LIVE_END) return;
         m = machines[key] = { windowStart: scope, address: w.address, name: String(w.name || ''), best: 0, bestAt: null };
     }
-    Object.assign(m, { device: deviceLabel(w.userAgent), protocol: w.protocol === 'sv2' ? 'sv2' : 'sv1', hashRate: Number(w.hashRate) || 0, lastSeen: now });
+    Object.assign(m, { device: deviceLabel(w.userAgent), protocol: w.protocol === 'sv2' ? 'sv2' : 'sv1', hashRate: Number(w.hashRate) || 0, count: Math.max(1, Number(w.machines) || 1), lastSeen: now });
     const counts = scope === null ? true : inWindow && isNewRecord;
     if (counts && best > m.best) { m.best = best; m.bestAt = now; }
 }
@@ -242,7 +242,7 @@ function machineRanking(now) {
         count: list.length,
         online: list.filter(m => now - m.lastSeen < 120_000).length,
         list: list
-            .map(m => ({ name: machineName(m.name), device: m.device, address: truncate(m.address), protocol: m.protocol, online: now - m.lastSeen < 120_000, hashRate: now - m.lastSeen < 120_000 ? m.hashRate : 0, best: m.best, bestAt: m.bestAt ? new Date(m.bestAt).toISOString() : null }))
+            .map(m => ({ name: machineName(m.name), device: m.device, machines: now - m.lastSeen < 120_000 ? (m.count || 1) : 1, address: truncate(m.address), protocol: m.protocol, online: now - m.lastSeen < 120_000, hashRate: now - m.lastSeen < 120_000 ? m.hashRate : 0, best: m.best, bestAt: m.bestAt ? new Date(m.bestAt).toISOString() : null }))
             .sort((a, b) => b.best - a.best || b.hashRate - a.hashRate)
             .slice(0, 100),
     };
@@ -370,7 +370,7 @@ function build() {
             ledgerLog: ledgerLog.slice(-8).reverse().map(e => ({ time: new Date(e.t).toISOString(), sha: e.sha, participants: e.participants, weight: e.weight })),
         } : null,
         miners: {
-            liveV1, liveV2, live: (liveV1 || 0) + (liveV2 || 0), workers: workers.length, addresses: addresses.size,
+            liveV1, liveV2, live: (liveV1 || 0) + (liveV2 || 0), workers: workers.reduce((a, w) => a + Math.max(1, Number(w.machines) || 1), 0), addresses: addresses.size,
             hashRate, devices, machines: machineRanking(now),
         },
         network: {

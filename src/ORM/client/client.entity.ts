@@ -39,5 +39,7 @@ export class ClientEntity extends TrackedEntity {
     @Column({ default: 0 })
     hashRate: number;
 
-}
+    /** Machines connected with this address.worker, filled when sessions are grouped (not a column). */
+    sessionCount?: number;
 
+}

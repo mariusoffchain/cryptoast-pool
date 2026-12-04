@@ -8,6 +8,9 @@ import { ClientEntity } from './client.entity';
 
 
 
+// A session with no accepted share for this long is treated as gone (same cutoff as killDeadClients).
+const STALE_SESSION_MS = 2 * 60 * 1000;
+
 @Injectable()
 export class ClientService {
 
@@ -57,18 +60,21 @@ export class ClientService {
             .execute();
     }
 
-    /** Soft-delete older sessions when the same address.worker has multiple live rows. */
+    /** Soft-delete older sessions of an address.worker once they have stopped reporting. */
     public async pruneDuplicateSessions() {
         const workers = await this.clientRepository.find({
             order: { updatedAt: 'DESC' },
         });
         const keep = new Set<string>();
         const drop: string[] = [];
+        const cutoff = Date.now() - STALE_SESSION_MS;
 
         for (const worker of workers) {
             const key = `${worker.address}\0${worker.clientName}`;
             if (keep.has(key)) {
-                drop.push(worker.sessionId);
+                if (new Date(worker.updatedAt).getTime() < cutoff) {
+                    drop.push(worker.sessionId);
+                }
             } else {
                 keep.add(key);
             }
@@ -84,7 +90,10 @@ export class ClientService {
             .execute();
     }
 
-    /** Soft-delete older sessions for the same worker on reconnect. */
+    /**
+     * Soft-delete sessions of the same worker that stopped reporting. Several machines may share one
+     * address.worker: a session that still sends shares is another machine, not a leftover.
+     */
     public async softDeleteOtherSessions(
         address: string,
         clientName: string,
@@ -97,6 +106,7 @@ export class ClientService {
             .andWhere('clientName = :clientName', { clientName })
             .andWhere('sessionId != :keepSessionId', { keepSessionId })
             .andWhere('deletedAt IS NULL')
+            .andWhere('updatedAt < :cutoff', { cutoff: new Date(Date.now() - STALE_SESSION_MS) })
             .execute();
     }
 
@@ -185,16 +195,19 @@ export class ClientService {
             },
         });
 
-        // One row per address.worker — reconnects create new sessionIds.
-        // Rows are ordered newest-first; keep the freshest session's rate/timestamps.
+        // One row per address.worker. Rows are ordered newest-first: the freshest session gives the
+        // timestamps and the device, the hashrate is the sum of every machine sharing that identifier.
         const byWorker = new Map<string, ClientEntity>();
         for (const worker of workers) {
             const key = `${worker.address}\0${worker.clientName}`;
             const existing = byWorker.get(key);
             if (!existing) {
+                worker.sessionCount = 1;
                 byWorker.set(key, worker);
                 continue;
             }
+            existing.sessionCount += 1;
+            existing.hashRate = (Number(existing.hashRate) || 0) + (Number(worker.hashRate) || 0);
             existing.bestDifficulty = Math.max(
                 Number(existing.bestDifficulty) || 0,
                 Number(worker.bestDifficulty) || 0,
