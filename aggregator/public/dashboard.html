@@ -26,9 +26,9 @@
   .dash { display: grid; gap: var(--gap); grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: var(--gap); }
   .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
   .oc-card { min-width: 0; }
-  .head { display: flex; flex-wrap: wrap; gap: 10px 30px; align-items: flex-end; justify-content: space-between; padding: 8px 0 14px; }
-  .head h1 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); }
-  .clock { font-family: var(--hd); font-weight: 300; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
+  .head { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; padding: 4px 0 12px; }
+  .head h1 { font-size: clamp(1.25rem, 2.6vw, 2rem); white-space: nowrap; }
+  .count { font-family: var(--hd); font-weight: 700; font-size: clamp(1.1rem, 2.2vw, 1.6rem); color: var(--orange); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .dash .oc-card { padding: 18px 20px; }
   .dash .oc-stat .n { font-size: 2rem; }
   .dash .oc-table td.r, .dash .oc-table th.r { white-space: nowrap; padding-left: 12px; }
@@ -36,7 +36,7 @@
   .mach .who { display: block; }
   .mach .addr { display: block; font-size: .8rem; color: var(--fg-62); }
   .tall .scroll { max-height: 452px; }
-  .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 10px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
   .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; align-items: baseline; font-size: .98rem; }
   .kv .k { color: var(--fg-62); }
   .kv b { font-family: var(--hd); font-weight: 500; font-size: 1.05rem; letter-spacing: .01em; text-align: right; white-space: nowrap; }
@@ -46,7 +46,10 @@
   .feed .t { color: var(--fg-62); font-family: var(--hd); font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .checks { display: grid; gap: 6px; font-size: .95rem; }
   .checks .d { color: var(--fg-62); }
-  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .chart-top { display: flex; gap: 6px 16px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs .oc-cta { flex: none; padding: 6px 11px; }
   .tabs .oc-cta.on { background: var(--orange); color: #111; }
   .scroll { max-height: 430px; overflow: auto; margin-top: 10px; }
   .scroll table th { position: sticky; top: 0; background: var(--card); }
@@ -65,13 +68,10 @@
     .c3 { grid-column: span 6; } .c3.wide { grid-column: span 12; }
     .dash { gap: 10px; } .dash .oc-card { padding: 14px 14px; }
     .dash .oc-stat .n { font-size: 1.45rem; } .dash .oc-stat .sub { font-size: .8rem; }
-    .head { padding: 2px 0 10px; gap: 8px; } .head > div { width: 100%; }
-    .head .clockline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-    .clock { text-align: left; font-size: 1.6rem; } #window { text-align: left !important; }
-    .badges { justify-content: flex-start; margin-bottom: 8px; } .card-top .oc-input { width: 100%; }
+    .head { padding: 0 0 8px; } .card-top .oc-input { width: 100%; }
     .oc-table { font-size: .88rem; } .scroll { max-height: 360px; }
     .dash .oc-table th.r { white-space: normal; } .dash .oc-table td.r, .dash .oc-table th.r { padding-left: 8px; }
-    .tabs { gap: 6px; } .tabs .oc-cta { padding: 6px 10px; font-size: 12.5px; }
+    .tabs { gap: 3px; } .tabs .oc-cta { padding: 5px 7px; font-size: 11.5px; }
     .kv { font-size: .92rem; }
   }
 </style>
@@ -86,39 +86,33 @@
   <div id="testnet" class="oc-note test" style="display:none">Réseau de test (<span id="testnet-name"></span>) : difficulté, chances et récompense ne sont pas représentatives.</div>
 
   <div class="head">
-    <div>
-      <span class="oc-label orange" id="title-label">Live Cryptoast · 24 h</span>
-      <h1 style="margin-top:8px">La pool, en direct.</h1>
-    </div>
-    <div>
-      <div class="badges"><span id="phase" class="oc-badge">…</span><span id="state" class="oc-badge">…</span><span id="mode" class="oc-badge">…</span></div>
-      <div class="clockline"><div class="clock" id="clock">–</div>
-      <div class="muted" id="window" style="text-align:right">–</div></div>
-    </div>
+    <h1>La pool, en direct.</h1>
+    <div class="count" id="count">–</div>
   </div>
-  <div class="oc-bar"><span id="progress"></span></div>
+  <div class="badges" id="alerts" style="display:none"><span id="state" class="oc-badge">…</span><span id="mode" class="oc-badge">…</span></div>
+  <div class="oc-bar" id="bar" style="display:none"><span id="progress"></span></div>
 
   <div class="dash">
-    <section class="oc-card c3 oc-stat"><span class="oc-label">Mineurs connectés</span><div class="n" id="miners">–</div><div class="sub" id="miners-sub">–</div><div class="sub" id="miners-sub2"></div></section>
-    <section class="oc-card c3 oc-stat"><span class="oc-label">Hashrate de la pool</span><div class="n" id="hash">–</div><div class="sub" id="hash-sub">–</div><div class="sub" id="hash-sub2"></div></section>
-    <section class="oc-card c3 oc-stat"><span class="oc-label" id="best-label">Meilleure share</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div><div class="sub" id="best-sub2"></div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Mineurs connectés</span><div class="n" id="miners">–</div><div class="sub" id="miners-sub">–</div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Hashrate de la pool</span><div class="n" id="hash">–</div><div class="sub" id="hash-sub">–</div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label" id="best-label">Meilleure share</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div></section>
     <section class="oc-card c3 oc-stat"><span class="oc-label">Chances sur 24 h</span><div class="n" id="p-24n">–</div><div class="sub" id="p-24n-sub">–</div><div class="sub" id="p-24n-sub2"></div></section>
 
     <section class="oc-card c7">
-      <div class="card-top"><span class="oc-label">Courbes</span>
+      <div class="chart-top">
         <div class="tabs" id="tabs">
-          <button class="oc-cta sm on" data-key="hashRate">Hashrate</button>
+          <button class="oc-cta sm on" data-key="hashRate">Hash</button>
           <button class="oc-cta sm" data-key="miners">Mineurs</button>
           <button class="oc-cta sm" data-key="participants">Adresses</button>
-          <button class="oc-cta sm" data-key="pCum">Chances cumulées</button>
-          <button class="oc-cta sm" data-key="bestShare">Meilleure share</button>
+          <button class="oc-cta sm" data-key="pCum">Chances</button>
+          <button class="oc-cta sm" data-key="bestShare">Share</button>
         </div>
-      </div>
-      <div class="tabs" id="ranges" style="margin-top:10px">
-        <button class="oc-cta sm" data-range="1h">1 h</button>
-        <button class="oc-cta sm" data-range="6h">6 h</button>
-        <button class="oc-cta sm" data-range="24h">24 h</button>
-        <button class="oc-cta sm on" data-range="all">Depuis le début</button>
+        <div class="tabs" id="ranges">
+          <button class="oc-cta sm" data-range="1h">1 h</button>
+          <button class="oc-cta sm" data-range="6h">6 h</button>
+          <button class="oc-cta sm" data-range="24h">24 h</button>
+          <button class="oc-cta sm on" data-range="all">Début</button>
+        </div>
       </div>
       <div id="chart"></div>
       <div class="muted small" id="chart-sub"></div>
@@ -210,8 +204,8 @@ const CHARTS = {
   hashRate: [fmtHash, 'Hashrate de la pool.'],
   miners: [v => `${Math.round(v)} mineurs`, 'Mineurs connectés au même moment.'],
   participants: [v => `${Math.round(v)} adresses`, 'Adresses ayant au moins 1 share comptée au registre.'],
-  pCum: [fmtProb, 'Probabilité d’avoir déjà trouvé 1 bloc avec le travail fourni depuis le début.'],
-  bestShare: [fmtCompact, 'Meilleure share relevée, en difficulté. Un bloc demande la difficulté du réseau.'],
+  pCum: [fmtProb, 'Chances cumulées : probabilité d’avoir déjà trouvé 1 bloc avec le travail fourni depuis le début.'],
+  bestShare: [fmtCompact, 'Meilleure share de la pool, en difficulté. Un bloc demande la difficulté du réseau.'],
 };
 function renderChart() {
   if (!HIST) return;
@@ -239,16 +233,16 @@ function renderDash(d) {
   LIVE = d.live; const m = d.miners || {}, ch = d.chances || {}, n = d.network || {}, rw = d.reward, p = d.pool || {}, l = d.live || {}, t = d.template || {}, r = d.rule || {};
   const test = isTestNetwork(d);
   $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', r.network);
-  if (l.start) text('title-label', `Live Cryptoast · 24 h · ${fmtDay(l.start)}`);
-  renderPhaseBadge(l); renderStateBadges(d, 'state', 'mode');
-  text('miners', m.live ?? '–'); text('miners-sub', `${m.liveV1 ?? 0} en Stratum V1, ${m.liveV2 ?? 0} en Stratum V2`); text('miners-sub2', `${pl(m.addresses, 'adresse')} connectée${m.addresses > 1 ? 's' : ''}`);
+  renderStateBadges(d, 'state', 'mode');
+  // The state badges only show when something is off: a pool that is not in order, or the fallback mode while shares count.
+  const stateOff = poolState(d) !== 'ok', modeOff = !!rw && rw.mode === 'fallback' && isCounting(l);
+  $('state').style.display = stateOff ? '' : 'none'; $('mode').style.display = modeOff ? '' : 'none'; $('alerts').style.display = stateOff || modeOff ? 'flex' : 'none';
+  text('miners', m.live ?? '–'); text('miners-sub', `${m.liveV1 ?? 0} en Stratum V1, ${m.liveV2 ?? 0} en Stratum V2`);
   text('hash', fmtHash(m.hashRate)); text('hash-sub', n.networkHashRate > 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du hashrate mondial` : '–');
-  text('hash-sub2', m.live > 0 ? `${fmtHash(m.hashRate / m.live)} par mineur en moyenne` : '');
   text('best-label', ch.bestShareScope === 'pool' ? 'Meilleure share, essais compris' : 'Meilleure share');
   const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', bs.sub);
-  text('best-sub2', ch.bestShareAt ? `à ${fmtTime(ch.bestShareAt)} par ${ch.bestShareName ? `${ch.bestShareName}, ` : ''}${ch.bestShareAddress || '?'}${ch.bestShareDevice ? ` (${ch.bestShareDevice})` : ''}` : '');
   text('p-cum', !isCounting(l) && l.phase !== 'after' ? '–' : fmtProb(ch.pCumulativeSinceStart)); text('p-rem', l.phase === 'live' ? fmtProb(ch.pRemainingWindow) : '–'); text('p-24', fmtProb(ch.pFull24h));
-  text('p-24n', fmtProb(ch.pFull24h)); text('p-24n-sub', `au hashrate actuel, soit ${fmtOdds(ch.pFull24h)}`); text('p-24n-sub2', ch.expectedBlockSeconds ? `1 bloc tous les ${fmtDuration(ch.expectedBlockSeconds)} en moyenne` : '');
+  text('p-24n', fmtProb(ch.pFull24h)); text('p-24n-sub', `soit ${fmtOdds(ch.pFull24h)}`); text('p-24n-sub2', ch.expectedBlockSeconds ? `1 bloc tous les ${fmtDuration(ch.expectedBlockSeconds)}` : '');
   text('eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–'); text('work-ratio', ch.expectedBlocks > 0 ? fmtRatio(ch.expectedBlocks) : '–');
   set('dev-table', (m.devices || []).length ? `<tr><th>appareil</th><th class="r">nombre</th><th class="r">hashrate</th></tr>` + m.devices.slice(0, 7).map(x => `<tr><td>${esc(x.device)}</td><td class="r num">${x.count}</td><td class="r num">${fmtHash(x.hashRate)}</td></tr>`).join('') : '<tr><td class="muted">Aucun mineur connecté.</td></tr>');
   const mc = m.machines || { list: [] };
@@ -281,14 +275,17 @@ function renderDash(d) {
   set('blocks', (p.blocksFound || []).length ? (p.blocksFound).slice(0, 40).map(b => `<div>bloc <b class="hd">${Number(b.height).toLocaleString('fr-FR')}</b> <span class="muted">le ${fmtDateTime(b.time)}, share gagnante de ${b.finder ? finderHtml(b) + ', adresse ' : ''}${esc(b.address || '?')}</span></div>`).join('') : '<span class="muted">Aucun pour l’instant.</span>');
 }
 function tickClock() {
-  text('clock', new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris' }));
   if (!LIVE) return;
   const start = Date.parse(LIVE.start), end = Date.parse(LIVE.end), now = Date.now();
+  $('bar').style.display = now >= start && now < end ? '' : 'none';
   $('progress').style.width = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100)) + '%';
-  const el = $('window');
-  if (now < start) el.textContent = `heure de Paris · début dans ${fmtDuration((start - now) / 1000)}`;
-  else if (now < end) el.textContent = `heure de Paris · écoulé ${fmtDuration((now - start) / 1000)} · restant ${fmtDuration((end - now) / 1000)}`;
-  else el.textContent = 'heure de Paris · live terminé';
+  let label;
+  if (now < start) {
+    const s = Math.ceil((start - now) / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    label = s >= 48 * 3600 ? `J-${Math.floor(s / 86400)}` : h > 0 ? `H-${h} h ${String(m).padStart(2, '0')}` : `H-${m} min`;
+  } else if (now < end) label = `reste ${fmtDuration((end - now) / 1000)}`;
+  else label = 'live terminé';
+  text('count', label);
 }
 document.querySelectorAll('#ranges button').forEach(b => b.addEventListener('click', () => {
   chartRange = b.dataset.range; document.querySelectorAll('#ranges button').forEach(x => x.classList.toggle('on', x === b)); loadHistory();
