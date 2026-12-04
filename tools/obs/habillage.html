@@ -74,7 +74,8 @@ html.infos #nb { display: none; }
   <div class="brand"><img src="img/favicon.svg" alt=""><span>Live <span class="j">24 h</span></span></div>
   <div class="cell"><div class="l" id="l-reste">Temps restant</div><div class="v" id="v-reste">--:--:--</div></div>
   <div class="cell"><div class="l">Hashrate de la pool</div><div class="v" id="v-hash">…</div></div>
-  <div class="cell"><div class="l">Mineurs connectés</div><div class="v" id="v-mineurs">…</div></div>
+  <div class="cell"><div class="l">Mineurs</div><div class="v" id="v-mineurs">…</div></div>
+  <div class="cell"><div class="l">Chances sur 24 h</div><div class="v" id="v-chances">…</div></div>
   <div class="cell"><div class="l">Bloc en cours</div><div class="v" id="v-bloc">…</div></div>
   <div class="cell"><div class="l" id="l-trouve">Bloc trouvé</div><div class="v" id="v-trouve">Pas encore</div></div>
   <div class="url">pool.offchain.media</div>
@@ -118,6 +119,9 @@ function renderBand() {
   const ok = fresh();
   setHtml('v-hash', ok ? fmtHash(d.miners && d.miners.hashRate) : '…');
   setHtml('v-mineurs', ok ? fr((d.miners && d.miners.live) || 0) : '…');
+  // odds of finding a block in 24 h at the current hashrate, written « 1 sur N » rather than as a percentage
+  const p24 = d.chances && d.chances.pFull24h;
+  setHtml('v-chances', ok && p24 > 0 ? (p24 >= .5 ? fr(p24 * 100, 0) + ' %' : '1 sur ' + fr(Math.round(1 / p24))) : '…');
   setHtml('v-bloc', d.template && d.template.height ? fr(d.template.height) : '…');
   const blocks = DEMO ? [] : foundBlocks();
   $('band').className = 'band' + (blocks.length ? ' found' : '');

@@ -27,7 +27,8 @@ const enc = encodeURIComponent;
 const vdoBase = () => '?room=' + enc(vdo.room) + '&password=' + enc(vdo.password);
 const guestId = n => vdo.room + 'i' + n;
 // quality=0 asks the guest's browser for 1080p; OBS pulls each guest alone at up to 8 Mb/s.
-const guestLink = n => VDO + vdoBase() + '&push=' + guestId(n) + '&quality=0&label=' + enc('Invité ' + n);
+// One link for every guest: VDO.Ninja asks for a name, and regie.html places the guests in order of arrival.
+const commonGuestLink = () => VDO + vdoBase() + '&quality=0&label';
 const hostLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'm' + '&label=' + enc('Marius');
 const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&noaudio&videobitrate=8000';
 // Guests' voices come from one audio-only source placed in every on-air scene, so a guest stays audible
@@ -206,7 +207,7 @@ if (vdo) {
     'Ton lien (à ouvrir dans Chrome, avec ton casque) :', hostLink(), '',
     'Téléphone comme 2e caméra (à ouvrir sur le téléphone, puis passer sur la caméra arrière) :', phoneLink(), '',
     ];
-  for (let n = 1; n <= 4; n++) lines.push('Invité ' + n + ' :', guestLink(n), '');
+  lines.push('Lien unique pour tous les invités (chacun tape son nom en arrivant ; la régie, ouverte dans OBS, les place dans l\'ordre d\'arrivée) :', commonGuestLink(), '');
   fs.writeFileSync(path.join(DIR, 'Liens invités.txt'), lines.join('\n'), { mode: 0o600 });
 }
 console.log(OUT + ' : ' + sceneOrder.length + ' scènes, ' + (sources.length - sceneOrder.length) + ' sources' + (collection.AuxAudioDevice1 ? ', micro repris de la collection existante' : ''));

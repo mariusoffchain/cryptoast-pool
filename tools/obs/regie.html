@@ -20,6 +20,10 @@ button.sec { background: #333; color: #fff; }
 .p { border-top: 1px solid #2c2c2c; padding: 8px 0; }
 .p b { display: block; margin-bottom: 6px; }
 .p input { font-size: 12px; color: #bbb; }
+.g { display: flex; gap: 6px; align-items: center; border-top: 1px solid #2c2c2c; padding: 6px 0; }
+.g .n { width: 64px; flex: none; color: #F6B438; font-weight: 700; }
+.g .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.g button { padding: 4px 8px; font-size: 12px; }
 .aide { color: #9a9a9a; font-size: 12px; margin-top: 4px; }
 </style>
 <body>
@@ -30,19 +34,23 @@ button.sec { background: #333; color: #fff; }
   <button id="connecter">Connecter</button>
 </div>
 
-<h2>Places à l'antenne</h2>
-<div id="places"></div>
-<div class="aide">Une personne placée apparaît dans les cases de sa place, avec son nom, et sa voix passe sur le stream. Une personne non placée reste hors antenne.</div>
+<h2>Lien des invités</h2>
+<div class="row"><input id="lien" readonly><button id="copier">Copier</button></div>
+<div class="aide">Le même lien pour tout le monde. L'invité tape son nom en arrivant. Les places 1 à 4 se remplissent dans l'ordre d'arrivée ; si quelqu'un part, les suivants montent. Une personne qui revient sous le même nom dans les 2 min retrouve sa place.</div>
 
-<h2>Invités</h2>
-<div class="row"><input id="nom" placeholder="Nom à afficher, par exemple Paul Dupont"><button id="ajouter">Ajouter</button></div>
-<div id="liste"></div>
+<h2>À l'antenne</h2>
+<div id="antenne"></div>
+<h2>En attente</h2>
+<div id="attente"></div>
+<div class="aide" id="salle-etat">Connexion à la salle…</div>
+<iframe id="vdo" allow="autoplay" style="position:absolute;width:1px;height:1px;left:-10px;top:-10px;border:0"></iframe>
 
 <script src="salle.local.js"></script>
 <script>
 // Guest control panel, opened as a custom browser dock in OBS (or in a browser on the same computer).
-// Each guest gets a personal VDO.Ninja link. Marius picks who sits in places 1 to 4; the panel then changes,
-// through obs-websocket, the URL of the sources « Invité n », « Étiquette invité n » and « Son des invités ».
+// All guests open the same VDO.Ninja link and type their name. A hidden VDO.Ninja director in this page sees who
+// is in the room; places 1 to 4 go to the guests in order of arrival, and the panel sets, through obs-websocket,
+// the URL of the sources « Invité n », « Étiquette invité n » and « Son des invités ».
 const $ = id => document.getElementById(id);
 const SALLE = window.SALLE || null;
 const VDO = 'https://vdo.ninja/';
@@ -53,13 +61,34 @@ const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem('regie.' + k)) ?? d; } catch (e) { return d; } },
   set: (k, v) => localStorage.setItem('regie.' + k, JSON.stringify(v)),
 };
-let personnes = store.get('personnes', []);   // [{ id, nom }]
-let places = store.get('places', [null, null, null, null]);   // person id per place
+// &label with no value asks the guest for a display name
+const commonLink = () => VDO + base() + '&quality=0&label';
+const viewOf = id => VDO + base() + '&view=' + enc(id) + '&solo&noaudio&videobitrate=8000';
+const BACK_MS = 120000;
+let presents = [];   // [{ id, nom, rang }] guests in the room now
+let partis = [];     // [{ nom, rang, at }] who left lately, to give the place back after a network cut
+let exclus = [];     // stream ids put off air by Marius
+let prochain = 1;
+const notGuest = id => id === SALLE.room + 'm' || id === SALLE.room + 'tel';
+const ordre = () => presents.slice().sort((x, y) => x.rang - y.rang);
+const surAntenne = () => ordre().filter(p => !exclus.includes(p.id)).slice(0, 4);
 
-const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'invite';
-const personLink = p => VDO + base() + '&push=' + SALLE.room + 'p' + p.id + '&quality=0&label=' + enc(p.nom);
-const personView = p => VDO + base() + '&view=' + SALLE.room + 'p' + p.id + '&solo&noaudio&videobitrate=8000';
-const byId = id => personnes.find(p => p.id === id) || null;
+function arrive(id, nom) {
+  if (!id || notGuest(id)) return;
+  const deja = presents.find(p => p.id === id);
+  if (deja) { if (nom && deja.nom !== nom) { deja.nom = nom; dessiner(); appliquer(); } return; }
+  const retour = nom && partis.find(x => x.nom === nom && Date.now() - x.at < BACK_MS);
+  if (retour) partis = partis.filter(x => x !== retour);
+  presents.push({ id, nom: nom || '', rang: retour ? retour.rang : prochain++ });
+  dessiner(); appliquer();
+}
+function part(id) {
+  const p = presents.find(x => x.id === id);
+  if (!p) return;
+  presents = presents.filter(x => x !== p);
+  if (p.nom) partis.push({ nom: p.nom, rang: p.rang, at: Date.now() });
+  dessiner(); appliquer();
+}
 
 // ---- obs-websocket 5 ----
 let ws = null, ready = false, reqId = 0;
@@ -116,7 +145,7 @@ function connect() {
       ws.send(JSON.stringify({ op: 1, d }));
     } else if (m.op === 2) {
       ready = true; etat('OBS connecté', true); $('connexion').style.display = 'none';
-      appliquer();
+      appliquer(true);
     } else if (m.op === 7 && pending[m.d.requestId]) {
       pending[m.d.requestId](m.d); delete pending[m.d.requestId];
     }
@@ -137,60 +166,70 @@ function req(type, data) {
 const setUrl = (input, url) => req('SetInputSettings', { inputName: input, inputSettings: { url }, overlay: true });
 
 // ---- apply the places to OBS ----
-async function appliquer() {
+let applique = '';
+async function appliquer(force) {
   if (!ready || !SALLE) return;
-  const sur = [];
+  const sur = surAntenne();
+  const sig = JSON.stringify(sur.map(p => [p.id, p.nom]));
+  if (sig === applique && !force) return;
+  applique = sig;
   for (let n = 1; n <= 4; n++) {
-    const p = byId(places[n - 1]);
-    if (p) sur.push(p);
-    await setUrl('Invité ' + n, p ? personView(p) : 'about:blank');
-    const nom = p ? p.nom : 'Invité ' + n;
+    const p = sur[n - 1];
+    await setUrl('Invité ' + n, p ? viewOf(p.id) : 'about:blank');
+    const nom = p && p.nom ? p.nom : 'Invité ' + n;
     await setUrl('Étiquette invité ' + n, pageUrl('etiquette.html', 'qui=invite' + n + '&nom=' + enc(nom)));
     await setUrl('Étiquette invité ' + n + ' (petite)', pageUrl('etiquette.html', 'qui=invite' + n + '&petit=1&nom=' + enc(nom)));
   }
-  await setUrl('Son des invités', sur.length ? VDO + base() + '&view=' + sur.map(p => SALLE.room + 'p' + p.id).join(',') + '&novideo' : 'about:blank');
+  await setUrl('Son des invités', sur.length ? VDO + base() + '&view=' + sur.map(p => enc(p.id)).join(',') + '&novideo' : 'about:blank');
   etat('OBS connecté, places appliquées', true);
 }
 
 // ---- display ----
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nomDe = (p, n) => p.nom || 'Invité sans nom' + (n ? ' (place ' + n + ')' : '');
 function dessiner() {
-  $('places').innerHTML = [1, 2, 3, 4].map(n => '<div class="row"><label>Place ' + n + '</label><select data-n="' + n + '"><option value="">libre</option>'
-    + personnes.map(p => '<option value="' + p.id + '"' + (places[n - 1] === p.id ? ' selected' : '') + '>' + esc(p.nom) + '</option>').join('') + '</select></div>').join('');
-  $('liste').innerHTML = personnes.length ? personnes.map(p => '<div class="p"><b>' + esc(p.nom) + '</b><div class="row"><input readonly value="' + esc(personLink(p)) + '">'
-    + '<button data-copier="' + p.id + '">Copier le lien</button><button class="sec" data-retirer="' + p.id + '">Retirer</button></div></div>').join('')
-    : '<div class="aide">Aucun invité. Ajoutez un nom, puis envoyez son lien personnel à la personne.</div>';
+  const sur = surAntenne();
+  $('antenne').innerHTML = [0, 1, 2, 3].map(i => {
+    const p = sur[i];
+    return '<div class="g"><span class="n">Place ' + (i + 1) + '</span><span class="who">' + (p ? esc(nomDe(p)) : '<span style="color:#777">libre</span>') + '</span>'
+      + (p ? (i > 0 ? '<button class="sec" data-monter="' + esc(p.id) + '">↑</button>' : '') + '<button class="sec" data-sortir="' + esc(p.id) + '">Hors antenne</button>' : '') + '</div>';
+  }).join('');
+  const attente = ordre().filter(p => !sur.includes(p));
+  $('attente').innerHTML = attente.length ? attente.map(p => '<div class="g"><span class="who">' + esc(nomDe(p)) + (exclus.includes(p.id) ? ' <span style="color:#777">(mis hors antenne)</span>' : '') + '</span>'
+    + (exclus.includes(p.id) ? '<button data-remettre="' + esc(p.id) + '">Remettre</button>' : '<button class="sec" data-monter="' + esc(p.id) + '">↑</button>') + '</div>').join('')
+    : '<div class="aide">Personne en attente.</div>';
 }
-$('places').onchange = e => {
-  const n = +e.target.dataset.n, id = e.target.value || null;
-  places = places.map((v, i) => i === n - 1 ? id : v === id && id ? null : v);   // one person, one place
-  store.set('places', places); dessiner(); appliquer();
-};
-$('ajouter').onclick = () => {
-  const nom = $('nom').value.trim();
-  if (!nom) return;
-  let id = slug(nom), k = 2;
-  while (byId(id)) id = slug(nom).slice(0, 18) + k++;
-  personnes.push({ id, nom }); store.set('personnes', personnes);
-  $('nom').value = ''; dessiner();
-};
-$('nom').onkeydown = e => { if (e.key === 'Enter') $('ajouter').click(); };
-$('liste').onclick = e => {
-  const c = e.target.dataset.copier, r = e.target.dataset.retirer;
-  if (c) {
-    const input = e.target.parentNode.querySelector('input');
-    input.select(); document.execCommand('copy');
-    e.target.textContent = 'Copié'; setTimeout(() => { e.target.textContent = 'Copier le lien'; }, 1500);
-  }
-  if (r && confirm('Retirer ' + byId(r).nom + ' de la liste ?')) {
-    personnes = personnes.filter(p => p.id !== r); places = places.map(v => v === r ? null : v);
-    store.set('personnes', personnes); store.set('places', places); dessiner(); appliquer();
-  }
-};
+document.body.addEventListener('click', e => {
+  const t = e.target.dataset;
+  if (t.sortir) { exclus.push(t.sortir); }
+  else if (t.remettre) { exclus = exclus.filter(x => x !== t.remettre); }
+  else if (t.monter) {
+    // swap with the guest just above in the order
+    const o = ordre(), i = o.findIndex(p => p.id === t.monter);
+    if (i > 0) { const r = o[i].rang; o[i].rang = o[i - 1].rang; o[i - 1].rang = r; }
+  } else return;
+  dessiner(); appliquer();
+});
+$('copier').onclick = () => { $('lien').select(); document.execCommand('copy'); $('copier').textContent = 'Copié'; setTimeout(() => { $('copier').textContent = 'Copier'; }, 1500); };
 $('connecter').onclick = connect;
+
+// ---- the room, seen by a hidden VDO.Ninja director (IFRAME API events) ----
+const iframe = $('vdo');
+window.addEventListener('message', e => {
+  if (e.source !== iframe.contentWindow || !e.data || typeof e.data !== 'object') return;
+  const d = e.data, v = d.value;
+  if (window.DEBUG_REGIE) console.log('vdo', JSON.stringify(d).slice(0, 300));
+  const label = v && typeof v === 'object' && typeof v.label === 'string' ? v.label.trim().slice(0, 40) : '';
+  if (d.action === 'guest-connected' || (d.action === 'push-connection' && v === true)) arrive(d.streamID, label);
+  else if ((d.action === 'push-connection' || d.action === 'view-connection') && v === false) part(d.streamID);
+  else if (d.streamID && label) arrive(d.streamID, label);
+  if (d.action === 'joining-room' || d.action === 'director-connected') $('salle-etat').textContent = 'Salle surveillée : les invités sont placés dès leur arrivée.';
+});
 
 if (!SALLE) etat('Fichier salle.local.js absent : réextraire le dossier du live', false);
 else {
+  $('lien').value = commonLink();
+  iframe.src = VDO + '?director=' + enc(SALLE.room) + '&password=' + enc(SALLE.password) + '&cleanoutput&novideo&noaudio';
   dessiner();
   $('mdp').value = store.get('mdp', '');
   connect();

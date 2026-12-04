@@ -9,7 +9,7 @@ body { position: relative; }
 .tag i { font-style: normal; font-family: Sora, sans-serif; font-weight: 600; font-size: .58em; text-transform: none; margin-left: .7em; }
 .tag.s { font-size: 24px; padding: 8px 11px 6px; }
 
-.band { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; background: #151515; display: flex; align-items: center; padding: 0 36px; gap: 62px; }
+.band { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; background: #151515; display: flex; align-items: center; padding: 0 36px; gap: 40px; }
 .brand { display: flex; align-items: center; gap: 14px; font-family: Anton, Impact, sans-serif; font-size: 42px; text-transform: uppercase; white-space: nowrap; }
 .brand img { width: 58px; height: 58px; display: block; }
 .cell .l { font-weight: 600; font-size: 19px; line-height: 1; color: #F6B438; white-space: nowrap; }
