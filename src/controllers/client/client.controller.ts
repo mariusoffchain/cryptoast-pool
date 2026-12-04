@@ -20,6 +20,9 @@ export class ClientController {
         const workers = await this.clientService.getAllActive();
         const shareCounts = await this.clientStatisticsService.getAcceptedShareCounts();
         const rejectedCounts = await this.clientStatisticsService.getRejectedShareCounts();
+        // Group the counters once: summing them again for every worker made this endpoint quadratic.
+        const shares = sumByWorker(shareCounts);
+        const rejected = sumByWorker(rejectedCounts);
 
         return {
             workersCount: workers.length,
@@ -33,12 +36,8 @@ export class ClientController {
                 hashRate: worker.hashRate,
                 startTime: worker.startTime,
                 lastSeen: worker.updatedAt,
-                shares: sumSharesForWorker(shareCounts, worker.address, worker.clientName),
-                rejectedShares: sumSharesForWorker(
-                    rejectedCounts,
-                    worker.address,
-                    worker.clientName,
-                ),
+                shares: shares.get(worker.address + '\0' + worker.clientName) || 0,
+                rejectedShares: rejected.get(worker.address + '\0' + worker.clientName) || 0,
             })),
         };
     }
@@ -134,17 +133,13 @@ export class ClientController {
     }
 }
 
-function sumSharesForWorker(
-    shareCounts: Map<string, number>,
-    address: string,
-    clientName: string,
-): number {
-    let total = 0;
+/** Counters keyed by address, worker name and session, added up per address and worker name. */
+function sumByWorker(shareCounts: Map<string, number>): Map<string, number> {
+    const totals = new Map<string, number>();
     for (const [key, count] of shareCounts) {
-        const [rowAddress, rowName] = key.split('\0');
-        if (rowAddress === address && rowName === clientName) {
-            total += count;
-        }
+        const [address, name] = key.split('\0');
+        const worker = address + '\0' + name;
+        totals.set(worker, (totals.get(worker) || 0) + count);
     }
-    return total;
+    return totals;
 }
