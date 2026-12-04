@@ -13,8 +13,8 @@ iframe { position: absolute; left: 0; top: 0; border: 0; background: transparent
 // with a shadow to stay readable on any picture. One source per frame size, placed in each scene by
 // make-scenes.js. Parameters from the Social Stream Ninja
 // documentation (parameters.md).
-// Same text size in every frame, close to the labels of the bottom band (Sora 19 px), as Marius asked.
-const SCALE = 1.05;
+// Same text size in every frame, about 28 px on the 1080 px picture, so that it stays readable on a phone.
+const SCALE = 1.45;
 if (window.CHAT && CHAT.session) {
   const f = document.createElement('iframe');
   f.setAttribute('allowtransparency', 'true');
