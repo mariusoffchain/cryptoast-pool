@@ -181,10 +181,9 @@ function drawAlert(b, t) {
   setHtml('s1', b.inLive === false ? btc + ' BTC, trouvé hors des 24 h du défi'
     : n > 1 ? btc + ' BTC partagés entre ' + fr(n) + ' mineurs' : btc + ' BTC de récompense');
 }
-// The demonstration borrows the first machine of the ranking, to show where the finder's name goes.
-function demoFinder(d) {
-  const m = d.miners && d.miners.machines && d.miners.machines.list && d.miners.machines.list[0];
-  return m ? { finder: m.name, finderDevice: m.device } : {};
+// The demonstration shows where the finder's name goes, without naming a real participant.
+function demoFinder() {
+  return { finder: 'nom de la machine', finderDevice: 'modèle' };
 }
 function playAlert(b) {
   if (playing) return;
@@ -224,10 +223,10 @@ if (DEMO) {
   onData(d => {
     if (done || !d.template) return;
     done = true;
-    document.fonts.ready.then(() => setTimeout(() => playAlert({ height: d.template.height, coinbaseValue: d.template.coinbaseValue, paid: (d.miners && d.miners.live) || 0, inLive: true, ...demoFinder(d) }), 600));
+    document.fonts.ready.then(() => setTimeout(() => playAlert({ height: d.template.height, coinbaseValue: d.template.coinbaseValue, paid: (d.miners && d.miners.live) || 0, inLive: true, ...demoFinder() }), 600));
   });
   // no answer from the site: the demonstration still plays, with round figures
-  setTimeout(() => { if (!done) { done = true; playAlert({ height: 978000, coinbaseValue: 312500000, paid: 0, inLive: true }); } }, 5000);
+  setTimeout(() => { if (!done) { done = true; playAlert({ height: 978000, coinbaseValue: 312500000, paid: 0, inLive: true, ...demoFinder() }); } }, 5000);
 } else if (!INFOS) {
   onData(checkBlocks);
 }
