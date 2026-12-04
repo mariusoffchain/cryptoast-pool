@@ -381,7 +381,7 @@ describe('StratumV1Client', () => {
         jest.spyOn(client as any, 'write').mockImplementation((data) => Promise.resolve(true));
 
         emitMessage(MockRecording1.MINING_SUBSCRIBE);
-        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [0]}`);
+        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [1e-10]}`);
         emitMessage(MockRecording1.MINING_AUTHORIZE);
         await new Promise((r) => setTimeout(r, 100));
         emitMessage(MockRecording1.MINING_SUBMIT);
@@ -410,7 +410,7 @@ describe('StratumV1Client', () => {
 
 
         emitMessage(MockRecording1.MINING_SUBSCRIBE);
-        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [0]}`);
+        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [1e-10]}`);
         emitMessage(MockRecording1.MINING_AUTHORIZE);
 
 
@@ -445,7 +445,7 @@ describe('StratumV1Client', () => {
         const fullBlockSpy = jest.spyOn(MiningJob.prototype, 'copyAndUpdateBlock');
 
         emitMessage(MockRecording1.MINING_SUBSCRIBE);
-        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [0]}`);
+        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [1e-10]}`);
         emitMessage(MockRecording1.MINING_AUTHORIZE);
         await new Promise((r) => setTimeout(r, 100));
 
@@ -463,7 +463,7 @@ describe('StratumV1Client', () => {
         jest.spyOn(client as any, 'write').mockImplementation((data) => Promise.resolve(true));
 
         emitMessage(MockRecording1.MINING_SUBSCRIBE);
-        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [0]}`);
+        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [1e-10]}`);
         emitMessage(MockRecording1.MINING_AUTHORIZE);
         await new Promise((r) => setTimeout(r, 100));
 
@@ -497,7 +497,7 @@ describe('StratumV1Client', () => {
         const clientUpdateIfHigherSpy = jest.spyOn(clientService as any, 'updateBestDifficultyIfHigher').mockResolvedValue({ affected: 1 });
 
         emitMessage(MockRecording1.MINING_SUBSCRIBE);
-        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [0]}`);
+        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [1e-10]}`);
         emitMessage(MockRecording1.MINING_AUTHORIZE);
         await new Promise((r) => setTimeout(r, 100));
 
@@ -553,6 +553,8 @@ describe('StratumV1Client', () => {
             blockData: { networkDifficulty: 1e12, height: 1 },
         } as any);
 
+        (client as any).jobDifficulties.set('1', 1);
+
         const submitMsg = plainToInstance(MiningSubmitMessage, JSON.parse(MockRecording1.MINING_SUBMIT));
         await (client as any).handleMiningSubmission(submitMsg);
         await (client as any).handleMiningSubmission(submitMsg);
@@ -562,12 +564,105 @@ describe('StratumV1Client', () => {
         );
     });
 
+    describe('share accounting against a dishonest miner', () => {
+        const SUBMIT = (jobId: string, extraNonce2 = 'c708000000000000', ntime = '64b3f3ec', nonce = 'ed460d91', mask = '00002000') =>
+            plainToInstance(MiningSubmitMessage, { id: 5, method: 'mining.submit', params: ['tb1qumezefzdeqqwn5zfvgdrhxjzc5ylr39uhuxcz4.bitaxe3', jobId, extraNonce2, ntime, nonce, mask] });
+        let recordShare: jest.Mock;
+        let submitBlock: jest.Mock;
+
+        const arm = (shareDifficulty: number, networkDifficulty = 1e12) => {
+            (client as any).write = jest.fn().mockResolvedValue(true);
+            jest.spyOn(client as any, 'calculateDifficulty').mockReturnValue({ submissionDifficulty: shareDifficulty, submissionHash: 'share' });
+            jest.spyOn(client as any, 'ensureClientEntity').mockResolvedValue(undefined);
+            jest.spyOn(client as any, 'recordRejectedShare').mockResolvedValue(undefined);
+            (client as any).stratumInitialized = true;
+            (client as any).entity = { address: 'tb1qumezefzdeqqwn5zfvgdrhxjzc5ylr39uhuxcz4', clientName: 'bitaxe3', bestDifficulty: 1e15, updatedAt: new Date() };
+            (client as any).statistics = { addShares: jest.fn().mockResolvedValue(undefined), hashRate: 0 };
+            (client as any).clientAuthorization = { address: 'tb1qumezefzdeqqwn5zfvgdrhxjzc5ylr39uhuxcz4', worker: 'bitaxe3' };
+            (client as any).clientSubscription = { userAgent: 'test' };
+            (client as any).extraNonceAndSessionId = MockRecording1.EXTRA_NONCE;
+            recordShare = jest.fn();
+            (client as any).rewardSplitService = { recordShare, enabled: true };
+            submitBlock = jest.fn().mockResolvedValue('SUCCESS!');
+            (client as any).bitcoinRpcService = { SUBMIT_BLOCK: submitBlock };
+            (client as any).blocksService = { existsByHeight: jest.fn().mockResolvedValue(true), save: jest.fn().mockResolvedValue(undefined) };
+            // The header depends on the numeric fields only, like the real one.
+            const job = {
+                jobTemplateId: '1',
+                buildHeaderBuffer: jest.fn((_t, mask: number, nonce: number, _e1, extraNonce2: string, time: number) => Buffer.from(`${mask}:${nonce}:${extraNonce2.toLowerCase()}:${time}`.padEnd(80, '.'))),
+                copyAndUpdateBlock: jest.fn().mockReturnValue({ toHex: () => 'blockhex' }),
+            };
+            jest.spyOn(stratumV1JobsService, 'getJobById').mockReturnValue(job as any);
+            jest.spyOn(stratumV1JobsService, 'getJobTemplateById').mockReturnValue({ blockData: { networkDifficulty, height: 1 } } as any);
+        };
+
+        it('credits one share once, however it is rewritten or whichever own job id carries it', async () => {
+            arm(8);
+            (client as any).jobDifficulties.set('1', 4);
+            (client as any).jobDifficulties.set('2', 4);
+            await (client as any).handleMiningSubmission(SUBMIT('1'));
+            await (client as any).handleMiningSubmission(SUBMIT('1', 'C708000000000000', '64B3F3EC', 'ED460D91', '2000'));
+            await (client as any).handleMiningSubmission(SUBMIT('2'));
+            expect(recordShare).toHaveBeenCalledTimes(1);
+        });
+
+        it('refuses malformed fields and jobs that were not sent on this connection', async () => {
+            arm(8);
+            (client as any).jobDifficulties.set('1', 4);
+            await (client as any).handleMiningSubmission(SUBMIT('1', 'c708000000000000', '64b3f3eczz'));
+            await (client as any).handleMiningSubmission(SUBMIT('1', 'c7080000'));
+            await (client as any).handleMiningSubmission(SUBMIT('7'));
+            expect(recordShare).not.toHaveBeenCalled();
+        });
+
+        it('credits the difficulty the job was sent with, not a difficulty changed afterwards', async () => {
+            arm(1000);
+            (client as any).jobDifficulties.set('1', 4);
+            (client as any).sessionDifficulty = 1000;
+            await (client as any).handleMiningSubmission(SUBMIT('1'));
+            expect(recordShare).toHaveBeenCalledWith(expect.anything(), 'bitaxe3', 'v1', 4);
+        });
+
+        it('keeps accepted shares in the duplicate set when rejected submissions flood in', async () => {
+            arm(8);
+            (client as any).jobDifficulties.set('1', 4);
+            await (client as any).handleMiningSubmission(SUBMIT('1'));
+            (client as any).calculateDifficulty.mockReturnValue({ submissionDifficulty: 1, submissionHash: 'low' });
+            for (let i = 0; i < 300; i++) {
+                await (client as any).handleMiningSubmission(SUBMIT('1', 'c708000000000000', '64b3f3ec', i.toString(16).padStart(8, '0')));
+            }
+            (client as any).calculateDifficulty.mockReturnValue({ submissionDifficulty: 8, submissionHash: 'share' });
+            await (client as any).handleMiningSubmission(SUBMIT('1'));
+            expect(recordShare).toHaveBeenCalledTimes(1);
+            expect((client as any).miningSubmissionHashes.size).toBe(1);
+        });
+
+        it('submits a block even when the miner socket is already dead', async () => {
+            arm(1e13, 1e12);
+            (client as any).write = jest.fn().mockResolvedValue(false);
+            (client as any).jobDifficulties.set('1', 4);
+            await (client as any).handleMiningSubmission(SUBMIT('1'));
+            expect(submitBlock).toHaveBeenCalledWith('blockhex');
+        });
+
+        it('ignores a difficulty the pool cannot honour', async () => {
+            jest.spyOn(client as any, 'write').mockImplementation(() => Promise.resolve(true));
+            const before = (client as any).sessionDifficulty;
+            for (const bad of ['0', '-5', '1e30']) {
+                emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [${bad}]}`);
+            }
+            await new Promise((r) => setTimeout(r, 50));
+            expect((client as any).sessionDifficulty).toBe(before);
+            expect((client as any).usedSuggestedDifficulty).toBeFalsy();
+        });
+    });
+
     it('should reject submissions for unknown jobs', async () => {
         jest.spyOn(client as any, 'write').mockImplementation((data) => Promise.resolve(true));
         const hashSpy = jest.spyOn(MiningSubmitMessage.prototype, 'hash');
 
         emitMessage(MockRecording1.MINING_SUBSCRIBE);
-        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [0]}`);
+        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [1e-10]}`);
         emitMessage(MockRecording1.MINING_AUTHORIZE);
         await new Promise((r) => setTimeout(r, 100));
 
@@ -583,7 +678,7 @@ describe('StratumV1Client', () => {
         jest.spyOn(client as any, 'write').mockImplementation((data) => Promise.resolve(true));
 
         emitMessage(MockRecording1.MINING_SUBSCRIBE);
-        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [0]}`);
+        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [1e-10]}`);
         emitMessage(MockRecording1.MINING_AUTHORIZE);
         await new Promise((r) => setTimeout(r, 100));
         stratumV1JobsService.blocks = {};
@@ -685,7 +780,7 @@ describe('StratumV1Client', () => {
         jest.spyOn(addressSettings, 'resetBestDifficultyAndShares').mockResolvedValue(undefined);
 
         emitMessage(MockRecording1.MINING_SUBSCRIBE);
-        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [0]}`);
+        emitMessage(`{"id": 4, "method": "mining.suggest_difficulty", "params": [1e-10]}`);
         emitMessage(MockRecording1.MINING_AUTHORIZE);
         await new Promise((r) => setTimeout(r, 100));
 

@@ -7,6 +7,7 @@ import { readFileSync } from 'fs';
 import * as ecc from 'tiny-secp256k1';
 
 import { AppModule } from './app.module';
+import { RewardSplitService } from './reward/reward-split.service';
 import { markShuttingDown } from './shutdown';
 
 async function bootstrap() {
@@ -39,16 +40,31 @@ async function bootstrap() {
     }),
   );
 
-  process.on('SIGINT', () => {
+  // Write the share ledger before leaving: without this every restart loses up to 10 s of shares.
+  let stopping = false;
+  const stop = async () => {
+    if (stopping) {
+      return;
+    }
+    stopping = true;
     console.log(`Stopping services`);
     markShuttingDown();
+    try {
+      await Promise.race([
+        app.get(RewardSplitService).onModuleDestroy(),
+        new Promise(resolve => setTimeout(resolve, 7000)),
+      ]);
+    } catch (e) {
+      console.error('Ledger not flushed on shutdown', e);
+    }
     process.exit(0);
-  });
+  };
+  process.on('SIGINT', () => void stop());
+  process.on('SIGTERM', () => void stop());
 
-  process.on('SIGTERM', () => {
-    console.log(`Stopping services`);
-    markShuttingDown();
-    process.exit(0);
+  // One failing connection must not take the pool down with it.
+  process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled rejection', reason);
   });
 
   app.enableCors();

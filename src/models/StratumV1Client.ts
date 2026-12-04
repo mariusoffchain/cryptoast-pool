@@ -25,7 +25,7 @@ import { ConfigurationMessage } from './stratum-messages/ConfigurationMessage';
 import { MiningSubmitMessage } from './stratum-messages/MiningSubmitMessage';
 import { StratumErrorMessage } from './stratum-messages/StratumErrorMessage';
 import { SubscriptionMessage } from './stratum-messages/SubscriptionMessage';
-import { EXTRANONCE1_SIZE_BYTES } from './stratum.constants';
+import { EXTRANONCE1_SIZE_BYTES, EXTRANONCE2_SIZE_BYTES } from './stratum.constants';
 import { SuggestDifficulty } from './stratum-messages/SuggestDifficultyMessage';
 import { StratumV1ClientStatistics } from './StratumV1ClientStatistics';
 import { ExternalSharesService } from '../services/external-shares.service';
@@ -35,6 +35,22 @@ const BLOCKED_USER_AGENT_LOG_INTERVAL_MS = 60 * 1000;
 const VALIDATION_ERROR_LOG_INTERVAL_MS = 60 * 1000;
 /** Cap duplicate-share set so long blocks / stalled tips cannot grow forever. */
 const MAX_SUBMISSION_HASHES = 10_000;
+const MAX_TRACKED_JOBS = 1_000;
+const MAX_CLIENT_DIFFICULTY = 1e13;
+
+/** A difficulty chosen by the miner (suggest_difficulty, password d=) that the pool can honour. */
+function isUsableDifficulty(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= MAX_CLIENT_DIFFICULTY;
+}
+
+/** Plain hexadecimal fields of the expected size, so that one share has one spelling. */
+function isSubmissionWellFormed(submission: MiningSubmitMessage): boolean {
+    const hex = (v: unknown, min: number, max: number) => typeof v === 'string' && v.length >= min && v.length <= max && /^[0-9a-fA-F]+$/.test(v);
+    return hex(submission.nonce, 1, 8)
+        && hex(submission.ntime, 1, 8)
+        && (submission.versionMask == null || hex(submission.versionMask, 1, 8))
+        && hex(submission.extraNonce2, EXTRANONCE2_SIZE_BYTES * 2, EXTRANONCE2_SIZE_BYTES * 2);
+}
 /** Drop connections that send a huge incomplete line (DoS / corrupt client). */
 const MAX_INBOUND_BUFFER_CHARS = 256 * 1024;
 const MAX_SOCKET_BUFFER_BYTES = 256 * 1024;
@@ -75,6 +91,8 @@ export class StratumV1Client {
     private pendingSocketWriteBytes = 0;
 
     private miningSubmissionHashes = new Set<string>()
+    /** Difficulty of each job sent on this connection, by job id. */
+    private jobDifficulties = new Map<string, number>();
     /** Height at which miningSubmissionHashes was last cleared (same tip → keep dup set). */
     private submissionHashResetHeight: number | null = null;
 
@@ -314,7 +332,7 @@ export class StratumV1Client {
 
                 if (errors.length === 0) {
                     this.clientAuthorization = authorizationMessage;
-                    if (this.clientSuggestedDifficulty == null && this.clientAuthorization.startingDiff != null && this.clientAuthorization.startingDiff > 0) { // Cryptoast live: password d=<n> may also lower the difficulty (vardiff takes over after 5 shares)
+                    if (this.stratumInitialized == false && this.clientSuggestedDifficulty == null && isUsableDifficulty(this.clientAuthorization.startingDiff)) { // Cryptoast live: password d=<n> may also lower the difficulty (vardiff takes over after 5 shares)
                         this.sessionDifficulty = this.clientAuthorization.startingDiff;
                     }
                     const success = await this.write(JSON.stringify(this.clientAuthorization.response()) + '\n');
@@ -354,6 +372,10 @@ export class StratumV1Client {
 
                 const errors = await validate(suggestDifficultyMessage, validatorOptions);
 
+                if (errors.length === 0 && !isUsableDifficulty(suggestDifficultyMessage.suggestedDifficulty)) {
+                    // zero, negative, not a number or absurdly large: keep the current difficulty
+                    break;
+                }
                 if (errors.length === 0) {
 
                     this.clientSuggestedDifficulty = suggestDifficultyMessage;
@@ -492,7 +514,7 @@ export class StratumV1Client {
 
         this.backgroundWork.push(
             setInterval(() => {
-                Promise.resolve().then(() => this.checkDifficulty());
+                Promise.resolve().then(() => this.checkDifficulty()).catch(e => console.error(`Difficulty check failed for ${this.extraNonceAndSessionId}`, e));
             }, 60 * 1000)
         );
 
@@ -558,6 +580,11 @@ export class StratumV1Client {
         );
 
         this.stratumV1JobsService.addJob(job);
+        // A share is validated and credited at the difficulty its job was sent with, and only for jobs sent to this connection.
+        this.jobDifficulties.set(job.jobId, this.sessionDifficulty);
+        if (this.jobDifficulties.size > MAX_TRACKED_JOBS) {
+            this.jobDifficulties.delete(this.jobDifficulties.keys().next().value);
+        }
 
 
         const success = await this.write(job.response(jobTemplate));
@@ -631,7 +658,8 @@ export class StratumV1Client {
 
     private async handleMiningSubmission(submission: MiningSubmitMessage) {
 
-        const job = this.stratumV1JobsService.getJobById(submission.jobId);
+        const jobDifficulty = this.jobDifficulties.get(submission.jobId);
+        const job = jobDifficulty == null ? null : this.stratumV1JobsService.getJobById(submission.jobId);
 
         // a miner may submit a job that doesn't exist anymore if it was removed by a new block notification (or expired, 5 min)
         if (job == null) {
@@ -663,29 +691,17 @@ export class StratumV1Client {
             return false;
         }
 
-        const submissionHash = [
-            submission.jobId,
-            submission.extraNonce2,
-            submission.ntime,
-            submission.nonce,
-            submission.versionMask ?? ''
-        ].join(':');
-        if (this.miningSubmissionHashes.has(submissionHash)) {
+        if (!isSubmissionWellFormed(submission)) {
             const err = new StratumErrorMessage(
                 submission.id,
-                eStratumErrorCode.DuplicateShare,
-                'Duplicate share').response();
+                eStratumErrorCode.OtherUnknown,
+                'Malformed share').response();
             const success = await this.write(err);
             if (!success) {
                 return false;
             }
             await this.recordRejectedShare();
             return false;
-        } else {
-            if (this.miningSubmissionHashes.size >= MAX_SUBMISSION_HASHES) {
-                this.miningSubmissionHashes.clear();
-            }
-            this.miningSubmissionHashes.add(submissionHash);
         }
 
         const versionMask = parseInt(submission.versionMask, 16);
@@ -702,15 +718,29 @@ export class StratumV1Client {
         );
         const { submissionDifficulty } = this.calculateDifficulty(header);
 
-        //console.log(`DIFF: ${submissionDifficulty} of ${this.sessionDifficulty} from ${this.clientAuthorization.worker + '.' + this.extraNonceAndSessionId}`);
-
-
-        if (submissionDifficulty >= this.sessionDifficulty) {
-            const success = await this.write(JSON.stringify(submission.response()) + '\n');
+        // The 80 header bytes identify the work itself: the same share written differently, or sent under another job id, is the same key.
+        const submissionHash = header.toString('hex');
+        if (this.miningSubmissionHashes.has(submissionHash)) {
+            const err = new StratumErrorMessage(
+                submission.id,
+                eStratumErrorCode.DuplicateShare,
+                'Duplicate share').response();
+            const success = await this.write(err);
             if (!success) {
                 return false;
             }
+            await this.recordRejectedShare();
+            return false;
+        }
 
+        if (submissionDifficulty >= jobDifficulty) {
+            // Remember accepted shares only, oldest out first: rejected submissions cannot push a share out of the set.
+            if (this.miningSubmissionHashes.size >= MAX_SUBMISSION_HASHES) {
+                this.miningSubmissionHashes.delete(this.miningSubmissionHashes.values().next().value);
+            }
+            this.miningSubmissionHashes.add(submissionHash);
+
+            // A block is submitted before anything is written back: a dead miner socket must not lose it.
             if (submissionDifficulty >= jobTemplate.blockData.networkDifficulty) {
                 console.log('!!! BLOCK FOUND !!!');
                 const updatedJobBlock = job.copyAndUpdateBlock(
@@ -749,10 +779,14 @@ export class StratumV1Client {
                     await this.addressSettingsService.resetBestDifficultyAndShares();
                 }
             }
+            const success = await this.write(JSON.stringify(submission.response()) + '\n');
+            if (!success) {
+                return false;
+            }
             await this.ensureClientEntity();
-            this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v1', this.sessionDifficulty);
+            this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v1', jobDifficulty);
             try {
-                await this.statistics.addShares(this.entity, this.sessionDifficulty);
+                await this.statistics.addShares(this.entity, jobDifficulty);
                 const now = new Date();
                 // only update every minute
                 if (this.entity.updatedAt == null || now.getTime() - this.entity.updatedAt.getTime() > 1000 * 60) {

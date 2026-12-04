@@ -6,11 +6,19 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Repository } from 'typeorm';
 
-import { poolEvents, RewardModeEvent } from './pool-events';
+import { BlockSubmittedEvent, poolEvents, RewardModeEvent } from './pool-events';
 import { computeSplit, fallbackOnly, isValidAddressForNetwork, PayoutOutput, RewardNetwork, SplitConfig, SplitResult, validateOutputs } from './reward-split';
 import { ShareLedgerEntity } from './share-ledger.entity';
 
+/** CSV field with doubled quotes; control characters would break the line structure. */
+function csvField(value: string): string {
+    return '"' + String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/"/g, '""') + '"';
+}
+
 const BUCKET_MS = 5 * 60 * 1000;
+// A job stays minable for 5 minutes: keep the splits of the last 10 to recognise the one a found block carries.
+const RECENT_SPLIT_MS = 10 * 60 * 1000;
+const RECENT_SPLIT_MAX = 500;
 
 interface LedgerKey {
     address: string;
@@ -77,6 +85,8 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
     private lastComputedAt: number | null = null;
     private lastMode: string | null = null;
     private forcedCache: { at: number; value: boolean } = { at: 0, value: false };
+    private recentSplits: { at: number; coinbaseValue: number; result: SplitResult }[] = [];
+    private readonly onBlockSubmitted = (e: BlockSubmittedEvent) => this.writeSettlement(e);
 
     private timers: NodeJS.Timeout[] = [];
 
@@ -120,6 +130,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         }
         fs.mkdirSync(this.snapshotDir, { recursive: true });
         await this.loadFromDatabase();
+        poolEvents.on('blockSubmitted', this.onBlockSubmitted);
         // Write the ledger files right away: after a restart the exports must not look stale for a whole interval.
         void this.exportAll();
         this.timers.push(setInterval(() => void this.flush(), 10_000));
@@ -130,6 +141,8 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
 
     async onModuleDestroy() {
         this.timers.forEach(t => clearInterval(t));
+        this.timers = [];
+        poolEvents.off('blockSubmitted', this.onBlockSubmitted);
         await this.flush();
         await this.exportAll();
     }
@@ -201,6 +214,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         this.lastResult = result;
         this.lastCoinbaseValue = coinbaseValue;
         this.lastComputedAt = Date.now();
+        this.rememberSplit(coinbaseValue, result);
         const modeKey = `${result.mode}:${result.reason || ''}`;
         if (modeKey !== this.lastMode) {
             const line = `REWARD MODE ${result.mode.toUpperCase()}${result.reason ? ' (' + result.reason + ')' : ''} outputs=${result.outputs.length} participants=${result.paidParticipants}`;
@@ -220,6 +234,69 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         const result = computeSplit(this.totals, coinbaseValue, this.config);
         this.cache = { version: this.ledgerVersion, coinbaseValue, at: now, result };
         return result;
+    }
+
+    private rememberSplit(coinbaseValue: number, result: SplitResult): void {
+        const last = this.recentSplits[this.recentSplits.length - 1];
+        if (last && last.result === result && last.coinbaseValue === coinbaseValue) {
+            return;
+        }
+        const now = Date.now();
+        this.recentSplits.push({ at: now, coinbaseValue, result });
+        while (this.recentSplits.length > RECENT_SPLIT_MAX || (this.recentSplits.length > 1 && now - this.recentSplits[0].at > RECENT_SPLIT_MS)) {
+            this.recentSplits.shift();
+        }
+    }
+
+    /**
+     * When a block is submitted, write down the split its coinbase really carries: who was paid in the block and
+     * who is still owed what. The ledger keeps growing after the block, so the hand redistribution must start
+     * from this file and not from the final ledger.
+     */
+    private writeSettlement(e: BlockSubmittedEvent): void {
+        if (!this.enabled) {
+            return;
+        }
+        try {
+            const key = (outputs: { address: string | null; value: number }[]) => outputs
+                .filter(o => o.address && o.value > 0)
+                .map(o => `${this.normalizeAddress(o.address)}:${o.value}`)
+                .sort()
+                .join('|');
+            const inBlock = key(e.coinbaseOutputs);
+            const match = [...this.recentSplits].reverse().find(s => key(s.result.outputs) === inBlock) || null;
+            const settlement = {
+                time: new Date(e.at).toISOString(),
+                height: e.height,
+                hash: e.hash,
+                nodeResponse: e.response,
+                network: this.config.network,
+                fallbackAddress: this.config.fallbackAddress,
+                minOutput: this.config.minOutput,
+                maxOutputs: this.config.maxOutputs,
+                // false: the coinbase matches no recent split (forced fallback is the usual reason); use ledgerAtSubmission.
+                matched: match != null,
+                splitComputedAt: match ? new Date(match.at).toISOString() : null,
+                mode: match ? match.result.mode : null,
+                reason: match ? (match.result.reason || null) : null,
+                coinbaseValue: match ? match.coinbaseValue : null,
+                totalWeight: match ? match.result.totalWeight : null,
+                paidInBlock: e.coinbaseOutputs.filter(o => o.address && o.value > 0),
+                stillOwed: match ? match.result.excluded : null,
+                ledgerAtSubmission: {
+                    time: new Date().toISOString(),
+                    ledgerSha256: this.ledgerHash(),
+                    totals: [...this.totals.entries()].sort((a, b) => b[1] - a[1]).map(([address, weight]) => ({ address, weight })),
+                },
+            };
+            const dir = path.join(this.snapshotDir, 'blocks');
+            fs.mkdirSync(dir, { recursive: true });
+            const name = `settlement-${e.height ?? 'unknown'}-${(e.hash || 'nohash').slice(-12)}-${e.at}.json`;
+            fs.writeFileSync(path.join(dir, name), JSON.stringify(settlement, null, 1));
+            console.log(`Block settlement written: ${name} (matched=${settlement.matched})`);
+        } catch (err) {
+            console.error('writeSettlement failed', err);
+        }
     }
 
     private isForced(): boolean {
@@ -342,7 +419,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
             await this.flush();
             const rows = [...this.workers.values()].sort((a, b) => b.weight - a.weight);
             const csv = ['address,clientName,protocol,weight,count,firstSeen,lastSeen']
-                .concat(rows.map(w => [w.address, JSON.stringify(w.clientName), w.protocol, w.weight, w.count, new Date(w.firstSeen).toISOString(), new Date(w.lastSeen).toISOString()].join(',')))
+                .concat(rows.map(w => [w.address, csvField(w.clientName), w.protocol, w.weight, w.count, new Date(w.firstSeen).toISOString(), new Date(w.lastSeen).toISOString()].join(',')))
                 .join('\n') + '\n';
             const file = path.join(this.snapshotDir, 'ledger.csv');
             fs.writeFileSync(file + '.tmp', csv);

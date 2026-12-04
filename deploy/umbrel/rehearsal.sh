@@ -14,6 +14,8 @@ MIN=${1:-60}
 
 [ "$(id -u)" -eq 0 ] || { echo "run with sudo"; exit 1; }
 cd "$LIVE"
+# The live ledger is open since 2026-12-04: a rehearsal window would reload the ledger without the shares already counted.
+[ "${ALLOW_REHEARSAL:-}" = "yes" ] || { echo "registre du live ouvert : répétition refusée (ALLOW_REHEARSAL=yes pour forcer, hors live seulement)"; exit 1; }
 [ ! -f .env.before-rehearsal ] || { echo "une répétition est déjà en cours (.env.before-rehearsal existe)"; exit 1; }
 
 cp -p .env .env.before-rehearsal

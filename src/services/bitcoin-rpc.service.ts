@@ -32,6 +32,10 @@ const DIFFICULTY_ADJ_CACHE_MS = 30_000;
 const WAIT_FOR_BLOCK_TIMEOUT_MS = 30_000;
 const LOAD_BLOCK_TEMPLATE_TIMEOUT_MS = 30_000;
 const ZMQ_RECONNECT_DELAY_MS = 5_000;
+const ZMQ_FALLBACK_POLL_MS = 5_000;
+const SUBMIT_BLOCK_ATTEMPTS = 10;
+const SUBMIT_BLOCK_RETRY_DELAY_MS = 1_000;
+const SUBMIT_BLOCK_TIMEOUT_MS = 60_000;
 
 @Injectable()
 export class BitcoinRpcService implements OnModuleInit {
@@ -90,6 +94,9 @@ export class BitcoinRpcService implements OnModuleInit {
             // Don't await — reconnect loop runs for process lifetime.
             void this.runZmqListener();
             await this.pollMiningInfo();
+            // ZMQ only speaks when a block arrives. If the node was not ready at startup, or a message is lost,
+            // this poll gets the pool going again instead of waiting for the next block of the network.
+            setInterval(() => void this.pollMiningInfo().catch(() => undefined), ZMQ_FALLBACK_POLL_MS);
 
         } else {
             setInterval(this.pollMiningInfo.bind(this), 500);
@@ -314,7 +321,7 @@ export class BitcoinRpcService implements OnModuleInit {
         // hangs or the process dies, the block can still be resubmitted by hand.
         const archive = this.archiveRawBlock(hexdata);
         try {
-            response = await this.callRpc<string>('submitblock', [hexdata]);
+            response = await this.submitBlockWithRetry(hexdata);
             if (response == null) {
                 response = 'SUCCESS!';
             }
@@ -322,8 +329,9 @@ export class BitcoinRpcService implements OnModuleInit {
             console.log(hexdata);
             console.log(JSON.stringify(response));
         } catch (e) {
-            response = e;
-            console.log(`BLOCK SUBMISSION RESPONSE ERROR: ${e}`);
+            const detail = (e as any)?.response?.data ?? (e as any)?.message ?? e;
+            response = typeof detail === 'string' ? detail : JSON.stringify(detail);
+            console.log(`BLOCK SUBMISSION RESPONSE ERROR: ${response}`);
         }
         try {
             if (archive.file) {
@@ -375,6 +383,35 @@ export class BitcoinRpcService implements OnModuleInit {
         } catch (e) {
             console.error('archiveRawBlock: cannot write file', (e as Error).message);
             return { file: null, hash, height, coinbaseOutputs };
+        }
+    }
+
+    /**
+     * submitblock with its own long timeout. Retries only when the node did not answer (connection refused,
+     * reset, timeout, 503): an answer from the node, accepted or rejected, is final. A block that went through
+     * on a timed-out attempt comes back as « duplicate » on the next one.
+     */
+    private async submitBlockWithRetry(hexdata: string): Promise<string> {
+        for (let attempt = 1; ; attempt++) {
+            try {
+                const response = await this.client.post('', {
+                    jsonrpc: '1.0',
+                    id: ++this.rpcRequestId,
+                    method: 'submitblock',
+                    params: [hexdata],
+                }, { timeout: SUBMIT_BLOCK_TIMEOUT_MS });
+                if (response.data.error != null) {
+                    throw response.data.error;
+                }
+                return response.data.result;
+            } catch (e) {
+                const noAnswer = (e as any)?.isAxiosError === true && ((e as any).response == null || (e as any).response.status === 503);
+                if (!noAnswer || attempt >= SUBMIT_BLOCK_ATTEMPTS) {
+                    throw e;
+                }
+                console.error(`submitblock attempt ${attempt} got no answer from the node (${(e as any).code ?? (e as any).message}), retrying`);
+                await new Promise(r => setTimeout(r, SUBMIT_BLOCK_RETRY_DELAY_MS));
+            }
         }
     }
 

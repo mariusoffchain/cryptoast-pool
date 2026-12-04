@@ -206,6 +206,9 @@ export class StratumV1ClientStatistics {
             return pre;
         }, 0);
         const diffSeconds = (this.submissionCache[this.submissionCache.length - 1].time.getTime() - this.submissionCache[0].time.getTime()) / 1000;
+        if (!(diffSeconds > 0)) {
+            return null;
+        }
 
         const difficultyPerSecond = sum / diffSeconds;
 
@@ -223,26 +226,23 @@ export class StratumV1ClientStatistics {
     }
 
     private nearestPowerOfTwo(val): number {
-        if (val === 0) {
+        // The value can come from the miner (suggested difficulty, password d=): never loop or recurse on it.
+        if (!Number.isFinite(val) || val <= 0) {
             return null;
         }
         if (val < MIN_DIFF) {
             return MIN_DIFF;
         }
-        let x = val | (val >> 1);
-        x = x | (x >> 2);
-        x = x | (x >> 4);
-        x = x | (x >> 8);
-        x = x | (x >> 16);
-        x = x | (x >> 32);
-        const res = x - (x >> 1);
-        if (res == 0 && val * 100 < MIN_DIFF) {
-            return MIN_DIFF;
-        }
-        if (res == 0) {
+        if (val < 1) {
             return this.nearestPowerOfTwo(val * 100) / 100;
         }
-        return res;
+        let power = 2 ** Math.floor(Math.log2(val));
+        if (power * 2 <= val) {
+            power *= 2;
+        } else if (power > val) {
+            power /= 2;
+        }
+        return power;
     }
 
 }

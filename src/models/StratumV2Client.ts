@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { getAddressInfo, validate as validateAddress } from 'bitcoin-address-validation';
+import { isPayableAddress } from '../utils/payable-address.utils';
 import { RewardSplitService } from '../reward/reward-split.service';
 import * as bitcoinjs from 'bitcoinjs-lib';
 import * as crypto from 'crypto';
@@ -66,6 +66,7 @@ const DEFAULT_MAX_SOCKET_BUFFER_BYTES = 256 * 1024;
 const DEFAULT_SOCKET_WRITE_TIMEOUT_MS = 2_000;
 /** Cap duplicate-share set so long-lived sessions cannot grow forever. */
 const MAX_SUBMISSION_HASHES = 10_000;
+const CLIENT_UPDATE_MIN_INTERVAL_MS = 10_000;
 /** Keep a bounded window of recent jobs per channel across mempool refreshes. */
 const MAX_CHANNEL_JOBS = 32;
 const BIP320_CONSENSUS_VERSION_MASK = 0xe0001fff;
@@ -76,6 +77,8 @@ interface ChannelJobState {
     tipKey: string;
     nBits: number;
     prevHash: Buffer;
+    /** Channel difficulty when the job was sent: shares of this job are validated and credited at this value. */
+    difficulty: number;
     /** Precomputed merkle root for standard channels. */
     merkleRoot?: Buffer;
     /** Patched coinbase split for extended channels. */
@@ -91,6 +94,8 @@ interface ChannelState {
     /** Miner-controlled extranonce bytes (8 standard / negotiated extended). */
     extranonceSize: number;
     sessionDifficulty: number;
+    /** Last time an UpdateChannel from the miner changed the difficulty. */
+    lastClientUpdateAt?: number;
     maxTarget: Buffer;
     readyForJobs: boolean;
     activeTipKey: string | null;
@@ -156,7 +161,7 @@ export class StratumV2Client {
 
         this.backgroundWork.push(
             setInterval(() => {
-                void this.checkDifficulty();
+                this.checkDifficulty().catch(e => console.error(`[SV2 ${this.sessionId}] difficulty check failed`, e));
             }, 60 * 1000),
         );
 
@@ -571,23 +576,6 @@ export class StratumV2Client {
             return;
         }
 
-        const submissionKey = [
-            submission.channelId,
-            submission.jobId,
-            submission.nonce,
-            submission.ntime,
-            submission.version,
-        ].join(':');
-        if (this.submissionHashes.has(submissionKey)) {
-            await this.sendShareError(
-                submission.channelId,
-                submission.sequenceNumber,
-                Sv2SubmitSharesErrorCode.DUPLICATE_SHARE,
-            );
-            return;
-        }
-        this.rememberSubmission(submissionKey);
-
         const jobVersion = jobState.jobTemplate.block.version >>> 0;
         const submitVersion = submission.version >>> 0;
         if (((submitVersion ^ jobVersion) & BIP320_CONSENSUS_VERSION_MASK) !== 0) {
@@ -610,7 +598,17 @@ export class StratumV2Client {
             submission.ntime >>> 0,
         );
         const { submissionDifficulty, hashBuffer } = DifficultyUtils.calculateDifficulty(header);
-        const target = DifficultyUtils.difficultyToTarget(channel.sessionDifficulty);
+        // The 80 header bytes identify the work itself, whatever job id or channel carries it.
+        const submissionKey = header.toString('hex');
+        if (this.submissionHashes.has(submissionKey)) {
+            await this.sendShareError(
+                submission.channelId,
+                submission.sequenceNumber,
+                Sv2SubmitSharesErrorCode.DUPLICATE_SHARE,
+            );
+            return;
+        }
+        const target = DifficultyUtils.difficultyToTarget(jobState.difficulty);
         const meetsJobTarget = DifficultyUtils.meetsTarget(hashBuffer, target);
         const isBlockCandidate = DifficultyUtils.meetsCompactTarget(hashBuffer, jobState.nBits)
             || submissionDifficulty >= jobState.jobTemplate.blockData.networkDifficulty;
@@ -619,7 +617,7 @@ export class StratumV2Client {
             console.warn(
                 `[SV2 ${this.sessionId}] difficulty-too-low (standard) `
                 + `job=${submission.jobId} shareDiff=${submissionDifficulty.toFixed(2)} `
-                + `targetDiff=${channel.sessionDifficulty} version=0x${submitVersion.toString(16)}`,
+                + `targetDiff=${jobState.difficulty} version=0x${submitVersion.toString(16)}`,
             );
             await this.sendShareError(
                 submission.channelId,
@@ -628,6 +626,8 @@ export class StratumV2Client {
             );
             return;
         }
+
+        this.rememberSubmission(submissionKey);
 
         if (isBlockCandidate) {
             console.log('!!! BLOCK FOUND (SV2) !!!');
@@ -667,9 +667,9 @@ export class StratumV2Client {
         }
 
         await this.ensureClientEntity(channel);
-        this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v2', channel.sessionDifficulty);
+        this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v2', jobState.difficulty);
         try {
-            await this.statistics.addShares(this.entity, channel.sessionDifficulty);
+            await this.statistics.addShares(this.entity, jobState.difficulty);
             const now = new Date();
             if (this.entity.updatedAt == null || now.getTime() - this.entity.updatedAt.getTime() > 60_000) {
                 await this.clientService.heartbeat(
@@ -710,7 +710,7 @@ export class StratumV2Client {
                 channelId: submission.channelId,
                 lastSequenceNumber: submission.sequenceNumber,
                 newSubmitsAcceptedCount: 1,
-                newSharesSum: BigInt(Math.max(1, Math.floor(channel.sessionDifficulty))),
+                newSharesSum: BigInt(Math.max(1, Math.floor(jobState.difficulty))),
             }),
             SV2_CHANNEL_MSG_FLAG,
         );
@@ -750,24 +750,6 @@ export class StratumV2Client {
             return;
         }
 
-        const submissionKey = [
-            submission.channelId,
-            submission.jobId,
-            submission.nonce,
-            submission.ntime,
-            submission.version,
-            submission.extranonce.toString('hex'),
-        ].join(':');
-        if (this.submissionHashes.has(submissionKey)) {
-            await this.sendShareError(
-                submission.channelId,
-                submission.sequenceNumber,
-                Sv2SubmitSharesErrorCode.DUPLICATE_SHARE,
-            );
-            return;
-        }
-        this.rememberSubmission(submissionKey);
-
         const coinbaseTxBytes = Buffer.concat([
             jobState.coinbasePrefix,
             channel.extranoncePrefix,
@@ -802,7 +784,17 @@ export class StratumV2Client {
         header.writeUInt32LE(submission.nonce >>> 0, 76);
 
         const { submissionDifficulty, hashBuffer } = DifficultyUtils.calculateDifficulty(header);
-        const target = DifficultyUtils.difficultyToTarget(channel.sessionDifficulty);
+        // The 80 header bytes identify the work itself, whatever job id or channel carries it.
+        const submissionKey = header.toString('hex');
+        if (this.submissionHashes.has(submissionKey)) {
+            await this.sendShareError(
+                submission.channelId,
+                submission.sequenceNumber,
+                Sv2SubmitSharesErrorCode.DUPLICATE_SHARE,
+            );
+            return;
+        }
+        const target = DifficultyUtils.difficultyToTarget(jobState.difficulty);
         const meetsJobTarget = DifficultyUtils.meetsTarget(hashBuffer, target);
         const isBlockCandidate = DifficultyUtils.meetsCompactTarget(hashBuffer, jobState.nBits)
             || submissionDifficulty >= jobState.jobTemplate.blockData.networkDifficulty;
@@ -811,7 +803,7 @@ export class StratumV2Client {
             console.warn(
                 `[SV2 ${this.sessionId}] difficulty-too-low `
                 + `job=${submission.jobId} shareDiff=${submissionDifficulty.toFixed(2)} `
-                + `targetDiff=${channel.sessionDifficulty} version=0x${submitVersion.toString(16)}`,
+                + `targetDiff=${jobState.difficulty} version=0x${submitVersion.toString(16)}`,
             );
             await this.sendShareError(
                 submission.channelId,
@@ -820,6 +812,8 @@ export class StratumV2Client {
             );
             return;
         }
+
+        this.rememberSubmission(submissionKey);
 
         if (isBlockCandidate) {
             console.log('!!! BLOCK FOUND (SV2 extended) !!!');
@@ -858,9 +852,9 @@ export class StratumV2Client {
         }
 
         await this.ensureClientEntity(channel);
-        this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v2', channel.sessionDifficulty);
+        this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v2', jobState.difficulty);
         try {
-            await this.statistics.addShares(this.entity, channel.sessionDifficulty);
+            await this.statistics.addShares(this.entity, jobState.difficulty);
             const now = new Date();
             if (this.entity.updatedAt == null || now.getTime() - this.entity.updatedAt.getTime() > 60_000) {
                 await this.clientService.heartbeat(
@@ -901,7 +895,7 @@ export class StratumV2Client {
                 channelId: submission.channelId,
                 lastSequenceNumber: submission.sequenceNumber,
                 newSubmitsAcceptedCount: 1,
-                newSharesSum: BigInt(Math.max(1, Math.floor(channel.sessionDifficulty))),
+                newSharesSum: BigInt(Math.max(1, Math.floor(jobState.difficulty))),
             }),
             SV2_CHANNEL_MSG_FLAG,
         );
@@ -938,6 +932,11 @@ export class StratumV2Client {
             return;
         }
 
+        // A declared hashrate moves the difficulty at most once every 10 s, and only for jobs sent from now on.
+        const now = Date.now();
+        if (now - (channel.lastClientUpdateAt ?? 0) < CLIENT_UPDATE_MIN_INTERVAL_MS) {
+            return;
+        }
         const nextDifficulty = this.resolveChannelDifficulty(
             message.nominalHashRate,
             channel.maxTarget,
@@ -945,6 +944,7 @@ export class StratumV2Client {
         if (nextDifficulty === channel.sessionDifficulty) {
             return;
         }
+        channel.lastClientUpdateAt = now;
 
         console.log(
             `[SV2 ${this.sessionId}] Channel ${channel.channelId} update `
@@ -960,6 +960,25 @@ export class StratumV2Client {
             }),
             SV2_CHANNEL_MSG_FLAG,
         );
+        await this.refreshJobsForChannel(channel);
+    }
+
+    /** Sends fresh jobs at the channel's current difficulty and drops the jobs sent at the previous one. */
+    private async refreshJobsForChannel(channel: ChannelState): Promise<void> {
+        const jobTemplate = this.stratumV2Service.getLatestCanonicalJob();
+        if (jobTemplate == null) {
+            return;
+        }
+        const nextTimestamp = Math.max(
+            jobTemplate.block.timestamp,
+            Math.floor(Date.now() / 1000),
+            (this.lastSentMiningJobTimestamp ?? 0) + 1,
+        );
+        await this.sendJobsForChannel(channel, {
+            ...jobTemplate,
+            block: Object.assign(new bitcoinjs.Block(), jobTemplate.block, { timestamp: nextTimestamp }),
+            blockData: { ...jobTemplate.blockData, clearJobs: true },
+        });
     }
 
     private handleCloseChannel(payload: Buffer): void {
@@ -1047,7 +1066,6 @@ export class StratumV2Client {
 
         if (sendPrevHash || jobTemplate.blockData.clearJobs) {
             channel.jobs.clear();
-            this.submissionHashes.clear();
         }
 
         channel.jobs.set(jobId, {
@@ -1057,6 +1075,7 @@ export class StratumV2Client {
             tipKey,
             nBits: jobTemplate.block.bits >>> 0,
             prevHash: Buffer.from(jobTemplate.block.prevHash),
+            difficulty: channel.sessionDifficulty,
         });
         this.trimChannelJobs(channel);
 
@@ -1127,7 +1146,6 @@ export class StratumV2Client {
 
         if (sendPrevHash || jobTemplate.blockData.clearJobs) {
             channel.jobs.clear();
-            this.submissionHashes.clear();
         }
 
         channel.jobs.set(jobId, {
@@ -1136,6 +1154,7 @@ export class StratumV2Client {
             tipKey,
             nBits: jobTemplate.block.bits >>> 0,
             prevHash: Buffer.from(jobTemplate.block.prevHash),
+            difficulty: channel.sessionDifficulty,
             coinbasePrefix,
             coinbaseSuffix,
             merklePath,
@@ -1194,7 +1213,7 @@ export class StratumV2Client {
 
     private rememberSubmission(submissionKey: string): void {
         if (this.submissionHashes.size >= MAX_SUBMISSION_HASHES) {
-            this.submissionHashes.clear();
+            this.submissionHashes.delete(this.submissionHashes.values().next().value);
         }
         this.submissionHashes.add(submissionKey);
     }
@@ -1406,11 +1425,7 @@ export class StratumV2Client {
 
     private isValidAddress(address: string): boolean {
         // Must be a valid address for the configured network, not just well formed.
-        try {
-            return validateAddress(address, this.configService.get('NETWORK'));
-        } catch {
-            return false;
-        }
+        return isPayableAddress(address, this.configService.get('NETWORK'));
     }
 
     private getInitialDifficulty(): number {

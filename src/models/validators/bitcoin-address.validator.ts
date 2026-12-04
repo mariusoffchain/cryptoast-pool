@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { validate } from 'bitcoin-address-validation';
+import { isPayableAddress } from '../../utils/payable-address.utils';
 import { registerDecorator, ValidationOptions, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
 
 
@@ -13,7 +13,7 @@ export class BitcoinAddressValidator implements ValidatorConstraintInterface {
     ) { }
 
     validate(value: string): boolean {
-        return validate(value, this.configService.get('NETWORK'));
+        return isPayableAddress(value, this.configService.get('NETWORK'));
     }
 
     defaultMessage(): string {

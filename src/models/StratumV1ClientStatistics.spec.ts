@@ -212,4 +212,15 @@ describe('StratumV1ClientStatistics', () => {
             reason: 'vardiff',
         });
     });
+    it('rounds a miner-supplied difficulty without looping', () => {
+        const stats = Object.create(StratumV1ClientStatistics.prototype) as any;
+        expect(stats.nearestPowerOfTwo(1000)).toBe(512);
+        expect(stats.nearestPowerOfTwo(1024)).toBe(1024);
+        expect(stats.nearestPowerOfTwo(2 ** 31)).toBe(2 ** 31);
+        expect(stats.nearestPowerOfTwo(3e9)).toBe(2 ** 31);
+        expect(stats.nearestPowerOfTwo(1e30)).toBe(2 ** 99);
+        for (const bad of [0, -1, NaN, Infinity]) {
+            expect(stats.nearestPowerOfTwo(bad)).toBeNull();
+        }
+    });
 });

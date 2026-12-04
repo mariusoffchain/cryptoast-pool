@@ -149,3 +149,64 @@ describe('StratumV2Client address validation', () => {
         expect(isValid('mainnet', '')).toBe(false);
     });
 });
+
+describe('RewardSplitService block settlement and exports', () => {
+    const { poolEvents } = require('./pool-events');
+    const A = 'bcrt1qsn57m9drscflq5nl76z6ny52hck5w4x5x00mg3';
+    const B = 'bcrt1quajperm67xnqgjpp6hatzk5q4f42w4l69dhe2u';
+    const C = 'bcrt1qhp35ztuauch6upclzpwft0gyndy5zswydvjxve';
+    const created: RewardSplitService[] = [];
+    afterEach(async () => {
+        for (const s of created.splice(0)) await s.onModuleDestroy();
+    });
+    const settlements = (dir: string) => {
+        const blocks = path.join(dir, 'blocks');
+        return fs.existsSync(blocks) ? fs.readdirSync(blocks).filter(f => f.startsWith('settlement-')).map(f => JSON.parse(fs.readFileSync(path.join(blocks, f), 'utf8'))) : [];
+    };
+
+    it('writes who was paid in the block and who is still owed, from the split of that block', async () => {
+        // 3 outputs = 2 miners + the fallback: the smallest of the 3 miners is paid by hand
+        const { service, dir } = makeService({ REWARD_MAX_OUTPUTS: '3', REWARD_MIN_OUTPUT: '1' });
+        created.push(service);
+        await service.onModuleInit();
+        service.recordShare(A, 'w', 'v1', 600);
+        service.recordShare(B, 'w', 'v1', 300);
+        service.recordShare(C, 'w', 'v1', 100);
+        const outputs = service.getPayouts(1_000_000, A);
+        expect(outputs.map(o => o.address).sort()).toEqual([A, B, FALLBACK].sort());
+
+        // the ledger moves on after the job was sent: a newcomer must not appear in the settlement of this block
+        service.recordShare('bcrt1qft5p2uhsdcdc3l2ua4ap5qqfg4pjaqlp250x7us7a8qqhrxrxfsqseac85', 'late', 'v1', 5000);
+        service.getPayouts(1_000_500, A);
+
+        poolEvents.emit('blockSubmitted', { hash: 'ab'.repeat(32), height: 123, response: 'SUCCESS!', file: null, at: Date.now(), coinbaseOutputs: [...outputs, { address: null, value: 0 }] });
+        const [s] = settlements(dir);
+        expect(s.matched).toBe(true);
+        expect(s.coinbaseValue).toBe(1_000_000);
+        expect(s.paidInBlock.map(o => o.address).sort()).toEqual([A, B, FALLBACK].sort());
+        expect(s.stillOwed).toEqual([expect.objectContaining({ address: C, reason: 'over-max-outputs', owed: 100_000 })]);
+        expect(s.ledgerAtSubmission.totals).toHaveLength(4);
+    });
+
+    it('says so when the coinbase matches no recent split', async () => {
+        const { service, dir } = makeService({});
+        created.push(service);
+        await service.onModuleInit();
+        service.recordShare(A, 'w', 'v1', 600);
+        poolEvents.emit('blockSubmitted', { hash: 'cd'.repeat(32), height: 124, response: 'SUCCESS!', file: null, at: Date.now(), coinbaseOutputs: [{ address: FALLBACK, value: 1_000_000 }] });
+        const [s] = settlements(dir);
+        expect(s.matched).toBe(false);
+        expect(s.stillOwed).toBeNull();
+        expect(s.ledgerAtSubmission.totals).toEqual([{ address: A, weight: 600 }]);
+    });
+
+    it('writes worker names so that they cannot shift the columns of ledger.csv', async () => {
+        const { service, dir } = makeService({});
+        created.push(service);
+        await service.onModuleInit();
+        service.recordShare(A, 'w",v1,999999999999,1,x,y,"', 'v1', 10);
+        await service.exportAll();
+        const line = fs.readFileSync(path.join(dir, 'ledger.csv'), 'utf8').trim().split('\n')[1];
+        expect(line.startsWith(`${A},"w"",v1,999999999999,1,x,y,""",v1,10,1,`)).toBe(true);
+    });
+});

@@ -1,4 +1,4 @@
-import { validate as validateAddress } from 'bitcoin-address-validation';
+import { isPayableAddress } from '../utils/payable-address.utils';
 
 /**
  * Pure reward-split logic for the Cryptoast 24 h live.
@@ -54,11 +54,7 @@ export interface SplitResult {
 const WEIGHT_SCALE = 1_000_000;
 
 export function isValidAddressForNetwork(address: string, network: RewardNetwork): boolean {
-    try {
-        return validateAddress(address, network as any);
-    } catch {
-        return false;
-    }
+    return isPayableAddress(address, network);
 }
 
 export function assertSplitConfig(config: SplitConfig): void {

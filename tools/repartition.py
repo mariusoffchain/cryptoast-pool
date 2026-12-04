@@ -227,7 +227,7 @@ def main():
     p.add_argument("--fallback", help="fallback address (required unless --compare)")
     p.add_argument("--network", default="mainnet", choices=["mainnet", "testnet", "regtest"])
     p.add_argument("--min-output", type=int, default=2100)
-    p.add_argument("--max-outputs", type=int, default=250)
+    p.add_argument("--max-outputs", type=int, default=51)
     p.add_argument("--compare", help="current.json to compare against (uses its coinbaseValue and config)")
     p.add_argument("--out", help="CSV for Sparrow send-to-many (address,amount,label)")
     p.add_argument("--out-excluded", help="CSV of the shares beyond the output cap, to pay by hand; prints the total below the minimum output")
