@@ -32,6 +32,12 @@ export class AppService implements OnModuleInit {
         // //6Gb
         // await this.dataSource.query(`PRAGMA mmap_size = 6000000000;`);
 
+        if (process.env.NODE_APP_INSTANCE == null) {
+            // Single process: no miner is connected yet, so every session row left by the previous run is dead.
+            // Without this they count as extra machines until the stale cutoff, about 2 min after each restart.
+            await this.clientService.softDeleteAllSessions();
+        }
+
         if (process.env.NODE_APP_INSTANCE == null || process.env.NODE_APP_INSTANCE == '0') {
 
             setInterval(async () => {

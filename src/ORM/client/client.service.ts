@@ -60,6 +60,15 @@ export class ClientService {
             .execute();
     }
 
+    /** Soft-delete every session row. Only meaningful at startup, before any miner connects. */
+    public async softDeleteAllSessions() {
+        return await this.clientRepository
+            .createQueryBuilder()
+            .softDelete()
+            .where('deletedAt IS NULL')
+            .execute();
+    }
+
     /** Soft-delete older sessions of an address.worker once they have stopped reporting. */
     public async pruneDuplicateSessions() {
         const workers = await this.clientRepository.find({
