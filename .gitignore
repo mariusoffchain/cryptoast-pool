@@ -57,3 +57,5 @@ regtest/data*/
 /tools/obs/invites.local.json
 /tools/obs/Liens invités.txt
 /tools/obs/salle.local.js
+/tools/obs/chat.local.js
+/tools/obs/Liens chat.txt
