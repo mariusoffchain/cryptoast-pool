@@ -1,7 +1,8 @@
 #!/bin/bash
 # External watchdog, run every 60 s by cryptoast-healthcheck.timer.
 # The pool cannot alert when it is down or unreachable: this script does, from the VPS.
-# State file keeps the last status so Telegram only gets transitions (+ a reminder every 30 min).
+# State file keeps the last status so Telegram only gets transitions (+ a reminder every 10 min),
+# and the last share count, to catch a pool that answers but no longer counts shares.
 set -u
 source /etc/cryptoast/vps.env
 STATE=/run/cryptoast-healthcheck.state
@@ -46,6 +47,8 @@ if [ -z "$AGG" ]; then
 else
     AGE=$(echo "$AGG" | jq -r '.ageSeconds // -1')
     if [ "$AGE" -lt 0 ]; then PROBLEMS+=("agrégateur sans aucune donnée de la pool"); elif [ "$AGE" -gt 60 ]; then PROBLEMS+=("agrégateur en retard de $AGE s"); fi
+    SHARES=$(echo "$AGG" | jq -r '.pool.sharesAccepted // empty')
+    LIVE=$(echo "$AGG" | jq -r '.miners.live // 0')
 fi
 systemctl is-active --quiet haproxy || PROBLEMS+=("haproxy arrêté")
 
@@ -55,9 +58,27 @@ if [ -f /srv/cryptoast/exports/current.json ]; then
     [ "$EAGE" -gt 900 ] && PROBLEMS+=("copie des exports vieille de $EAGE s")
 fi
 
-if [ ${#PROBLEMS[@]} -eq 0 ]; then STATUS=ok; else STATUS=bad; fi
-PREV_STATUS=ok; PREV_AT=0
+PREV_STATUS=ok; PREV_AT=0; SHARES_LAST=; SHARES_AT=$NOW
 [ -f "$STATE" ] && source "$STATE"
+
+# 6. shares still counted: with machines connected, the count must move at least once in 3 min
+STALLED=0
+if [ -n "${SHARES:-}" ]; then
+    if [ "$SHARES" != "${SHARES_LAST:-}" ]; then
+        SHARES_LAST=$SHARES; SHARES_AT=$NOW
+    elif [ "${LIVE:-0}" -gt 0 ] && [ $((NOW - SHARES_AT)) -ge 180 ]; then
+        PROBLEMS+=("aucune share comptée depuis $(( (NOW - SHARES_AT) / 60 )) min alors que ${LIVE} machines sont connectées")
+        STALLED=1
+    fi
+fi
+
+if [ ${#PROBLEMS[@]} -eq 0 ]; then STATUS=ok; else STATUS=bad; fi
+# what to do when the Umbrel itself no longer answers or no longer counts
+HINT=
+if [ -z "$HEALTH" ] || [ "$STALLED" = 1 ]; then
+    HINT="
+👉 Si ça dure plus de 2 min : débranche puis rebranche l'Umbrel. La pool repart seule et le registre est gardé."
+fi
 
 send() {
     [ -z "${TELEGRAM_BOT_TOKEN:-}" ] && { logger -t cryptoast-healthcheck "$1"; return; }
@@ -66,12 +87,12 @@ send() {
     logger -t cryptoast-healthcheck "$1"
 }
 
-if [ "$STATUS" = bad ] && { [ "$PREV_STATUS" = ok ] || [ $((NOW - PREV_AT)) -gt 1800 ]; }; then
+if [ "$STATUS" = bad ] && { [ "$PREV_STATUS" = ok ] || [ $((NOW - PREV_AT)) -gt 600 ]; }; then
     send "🔴 VPS healthcheck ${POOL_DOMAIN}
-$(printf '%s\n' "${PROBLEMS[@]}")"
+$(printf '%s\n' "${PROBLEMS[@]}")${HINT}"
     PREV_AT=$NOW
 elif [ "$STATUS" = ok ] && [ "$PREV_STATUS" = bad ]; then
     send "🟢 VPS healthcheck ${POOL_DOMAIN} : tout est rétabli (pool ${MODE:-?}, état ${OVERALL:-?})"
     PREV_AT=$NOW
 fi
-printf 'PREV_STATUS=%s\nPREV_AT=%s\n' "$STATUS" "$PREV_AT" > "$STATE"
+printf 'PREV_STATUS=%s\nPREV_AT=%s\nSHARES_LAST=%s\nSHARES_AT=%s\n' "$STATUS" "$PREV_AT" "${SHARES_LAST:-}" "$SHARES_AT" > "$STATE"
