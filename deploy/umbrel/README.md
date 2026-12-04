@@ -96,3 +96,21 @@ the first start (the SV2 public key published on the page derives from it).
 | Update code | rsync from the Mac (step 2), then `sudo bash ~/cryptoast-pool/deploy/umbrel/install.sh` |
 | Raw block copy | `ls ~/cryptoast-live/DB/reward/blocks/`. The pool already retries `submitblock` 10 times when the node does not answer. By hand, a block is too large for a command-line argument: pipe it, `bitcoin-cli -stdin submitblock < file.hex` (inside the Bitcoin container, `docker exec -i <container> bitcoin-cli -stdin submitblock < file.hex`). « duplicate » means the node already has it |
 | After a block | `DB/reward/blocks/settlement-<height>-….json` holds the split that block really carries: `entitlements` lists every address with `entitled`, `paidInBlock`, `owed` and `settle` (`paid-in-block`, `pay-by-hand`, `below-min-output` for OpenSats, `operator-own-part`), and `owedTotal` is what the fallback output must redistribute. Start the hand redistribution from this file, not from the final ledger, which keeps growing after the block. In fallback mode everybody is listed as owed |
+
+## Redémarrage automatique en cas de gel (`watchdog/`)
+
+L'Umbrel s'est figé une fois sans laisser de trace (2026-12-04) et seul un débranchement l'a relancé.
+`watchdog/` lance un petit conteneur qui nourrit le watchdog matériel de la carte mère (`/dev/watchdog`, 30 s)
+tant que l'API de la pool répond. La carte redémarre la machine toute seule si le système entier est bloqué,
+ou si la pool ne répond plus depuis 150 s. Docker relance ensuite la pool, le tunnel et ce conteneur.
+
+```bash
+sudo docker compose -f ~/cryptoast-pool/deploy/umbrel/watchdog/docker-compose.yml up -d     # lancer
+sudo docker compose -f ~/cryptoast-pool/deploy/umbrel/watchdog/docker-compose.yml down      # arrêter (désarme)
+sudo docker logs --tail 30 cryptoast-watchdog                                                # journal
+```
+
+- Il ne s'arme qu'après une 1re réponse de la pool, et un arrêt propre le désarme.
+- Après 3 redémarrages déclenchés en 1 h, il se contente d'observer, pour éviter une boucle.
+- À arrêter avant toute maintenance qui laisse la pool éteinte plus de 2 min.
+- Un redémarrage par le watchdog est brutal, comme un débranchement.

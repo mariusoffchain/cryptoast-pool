@@ -59,3 +59,5 @@ regtest/data*/
 /tools/obs/salle.local.js
 /tools/obs/chat.local.js
 /tools/obs/Liens chat.txt
+# reset log of the hardware watchdog on the Umbrel
+deploy/umbrel/watchdog/state/

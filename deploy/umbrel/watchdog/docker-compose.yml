@@ -1,0 +1,30 @@
+# Hardware watchdog next to the pool on the Umbrel (see watchdog.js).
+# Separate project from ~/cryptoast-live: starting or stopping it never touches the pool.
+#
+#   start :  sudo docker compose -f ~/cryptoast-pool/deploy/umbrel/watchdog/docker-compose.yml up -d
+#   stop  :  sudo docker compose -f ~/cryptoast-pool/deploy/umbrel/watchdog/docker-compose.yml down
+#   logs  :  sudo docker logs --tail 30 cryptoast-watchdog
+#
+# Stop it before any maintenance that keeps the pool down for more than 2 min.
+# It reuses the pool image only for its Node runtime.
+services:
+  watchdog:
+    image: cryptoast-pool:live
+    container_name: cryptoast-watchdog
+    restart: unless-stopped
+    network_mode: host
+    user: root
+    devices:
+      - /dev/watchdog:/dev/watchdog
+    entrypoint: ["node", "--max-old-space-size=64", "/watchdog/watchdog.js"]
+    working_dir: /watchdog
+    volumes:
+      - ./watchdog.js:/watchdog/watchdog.js:ro
+      - ./state:/state
+    mem_limit: 256m
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
