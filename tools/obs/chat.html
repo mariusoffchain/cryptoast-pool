@@ -11,16 +11,17 @@ iframe { position: absolute; left: 0; top: 0; border: 0; background: transparent
 // Chat on screen: the chat page of the Social Stream Ninja session (chat.local.js, kept out of Git) used as a
 // stream chat. The latest messages pile up from the bottom and go away after 90 s, without boxes or avatars,
 // with a shadow to stay readable on any picture. One source per frame size, placed in each scene by
-// make-scenes.js; ?zoom= makes the text smaller in narrow frames. Parameters from the Social Stream Ninja
+// make-scenes.js. Parameters from the Social Stream Ninja
 // documentation (parameters.md).
-const zoom = parseFloat(new URLSearchParams(location.search).get('zoom')) || 1;
+// Same text size in every frame, close to the labels of the bottom band (Sora 19 px), as Marius asked.
+const SCALE = 1.05;
 if (window.CHAT && CHAT.session) {
   const f = document.createElement('iframe');
   f.setAttribute('allowtransparency', 'true');
   f.style.width = '100%'; f.style.height = '100%';
   f.src = 'https://socialstream.ninja/dock.html?session=' + encodeURIComponent(CHAT.session)
     + '&darkmode&hidemenu&transparent&compact&alignbottom&noavatar&notime&hideshadow&bubbleopacity=0&bolder'
-    + '&limit=8&showtime=90000&fadeout&scale=' + (0.9 * zoom).toFixed(2);
+    + '&limit=8&showtime=90000&fadeout&scale=' + SCALE;
   document.body.appendChild(f);
 }
 </script>
