@@ -23,6 +23,17 @@ html.infos, html.infos body { width: 480px; height: 72px; }
 html.infos .band { right: auto; bottom: auto; top: 0; width: 480px; height: 72px; padding: 0 22px; justify-content: space-between; gap: 0; }
 html.infos .brand, html.infos .band .url, html.infos .cell .l, html.infos .cell:nth-child(n+4) { display: none; }
 html.infos .cell .v { margin-top: 0; font-size: 46px; }
+/* small alerts (new miner, record, block found elsewhere): they take the band for 7 s */
+#nb { position: absolute; left: 310px; right: 0; bottom: 0; height: 104px; background: #F6B438; color: #000; display: flex; align-items: center; gap: 28px; padding: 0 36px; transform: translateY(110%); }
+#nb .nt { background: #000; color: #F6B438; font-family: Anton, Impact, sans-serif; font-size: 34px; text-transform: uppercase; padding: 10px 16px 8px; transform: rotate(-1.5deg); white-space: nowrap; }
+#nb .nw { font-family: Anton, Impact, sans-serif; font-size: 52px; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+#nb .nd { font-weight: 600; font-size: 22px; margin-top: 6px; white-space: nowrap; }
+html.sansbande #nb { left: 0; }
+html.infos #nb { display: none; }
+#nb.go { animation: nbin 380ms cubic-bezier(.2, .8, .2, 1) both, nbout 340ms cubic-bezier(.6, 0, .9, .4) 7000ms forwards; }
+#nb.still { transform: none; }
+@keyframes nbin { from { transform: translateY(110%); } to { transform: none; } }
+@keyframes nbout { from { transform: none; } to { transform: translateY(110%); } }
 #demo { position: absolute; right: 70px; bottom: 70px; background: #151515; color: #F6B438; font-size: 84px; line-height: 1; padding: 20px 30px 12px; transform: rotate(-3deg); display: none; }
 
 @keyframes pan { to { transform: translateX(0) skewX(-12deg); } }
@@ -69,6 +80,8 @@ html.infos .cell .v { margin-top: 0; font-size: 46px; }
   <div class="url">pool.offchain.media</div>
 </div>
 
+<div id="nb"><div class="nt" id="nb-t"></div><div><div class="nw" id="nb-w"></div><div class="nd" id="nb-d"></div></div></div>
+
 <div id="al">
   <div class="pan" id="p1"></div>
   <div class="pan" id="p2"></div>
@@ -91,7 +104,7 @@ html.infos .cell .v { margin-top: 0; font-size: 46px; }
 const DEMO = Q.get('demo') === '1';
 // ?bande=0: announcement only, without the bottom band. ?infos=1: the band alone, as a block (no announcement).
 const SANS_BANDE = Q.get('bande') === '0', INFOS = Q.get('infos') === '1';
-if (SANS_BANDE) $('band').style.display = 'none';
+if (SANS_BANDE) { $('band').style.display = 'none'; document.documentElement.classList.add('sansbande'); }
 if (INFOS) document.documentElement.classList.add('infos');
 const DUREE = 14100;
 
@@ -234,5 +247,64 @@ onData(renderBand);
 setInterval(renderBand, 250);
 startReglages();
 startPolling(10000);
+// ---- petites alertes ----
+// From the pool's live view: a machine seen for the first time (a reconnection is not new), a new best share,
+// a block found elsewhere in the network. One at a time, never during the block announcement.
+// reglages.js: alertes: false turns them off. ?alerte=machine|record|reseau shows one, still, for a preview.
+const NB_MS = 7400, NB_STORE = 'alertes-machines-vues';
+const nbQueue = [];
+let nbBusy = false;
+function nbShow(a, still) {
+  $('nb-t').textContent = a.tag; $('nb-w').textContent = a.what; $('nb-d').textContent = a.detail || '';
+  const e = $('nb'); e.className = ''; void e.offsetWidth; e.className = still ? 'still' : 'go';
+}
+function nbPump() {
+  if ($('al').classList.contains('go')) { setTimeout(nbPump, 2000); return; }
+  const a = nbQueue.shift();
+  if (!a) { nbBusy = false; return; }
+  nbBusy = true; nbShow(a); setTimeout(nbPump, NB_MS + 600);
+}
+function nbPush(a) { if (nbQueue.length < 10) nbQueue.push(a); if (!nbBusy) nbPump(); }
+const NB_DEMO = {
+  machine: { tag: 'Nouveau mineur', what: 'Colgate', detail: 'Bitaxe, en Stratum V2' },
+  record: { tag: 'Nouveau record', what: 'Share de 48,2 M', detail: 'par Q, Antminer. Un bloc demande une difficulté 3 millions de fois plus haute.' },
+  reseau: { tag: 'Bloc trouvé ailleurs', what: 'Bloc 978 744', detail: 'Toutes les machines repartent sur un nouveau modèle de bloc' },
+};
+if (!INFOS) {
+  if (NB_DEMO[Q.get('alerte')]) nbShow(NB_DEMO[Q.get('alerte')], true);
+  else {
+    let known, best = 0, tip = 0, first = true;
+    try { known = new Set(JSON.parse(localStorage.getItem(NB_STORE) || '[]')); } catch (e) { known = new Set(); }
+    const times = n => n >= 1e9 ? fr(n / 1e9, 0) + ' milliards' : n >= 1e6 ? fr(n / 1e6, 0) + ' millions' : fr(Math.round(n));
+    const model = m => m.device && m.device !== 'Autre' ? m.device : '';
+    async function nbTick() {
+      if (DEMO || REGLAGES.alertes === false) return;
+      let l;
+      try { const r = await fetch(SRC + '/live.json', { cache: 'no-store' }); l = await r.json(); if (!l.ok) return; } catch (e) { return; }
+      for (const m of l.machines || []) {
+        const key = m.machine + '|' + m.address + '|' + m.device;
+        if (known.has(key)) continue;
+        known.add(key);
+        if (!first) nbPush({ tag: 'Nouveau mineur', what: m.machine, detail: (model(m) || 'machine') + ', en Stratum ' + (m.protocol === 'v2' ? 'V2' : 'V1') });
+      }
+      try { localStorage.setItem(NB_STORE, JSON.stringify([...known].slice(-5000))); } catch (e) { /* full: keep going */ }
+      const top = (l.best || [])[0];
+      if (top && top.difficulty > best) {
+        const net = l.template && l.template.networkDifficulty;
+        if (!first && best > 0 && !top.block) nbPush({ tag: 'Nouveau record', what: 'Share de ' + fmtBig(top.difficulty), detail: 'par ' + top.machine + (model(top) ? ', ' + model(top) : '') + '.' + (net ? ' Un bloc demande une difficulté ' + times(net / top.difficulty) + ' de fois plus haute.' : '') });
+        best = top.difficulty;
+      }
+      const t = (l.tips || [])[0];
+      if (t && t.height > tip) {
+        // a block of this pool has the big announcement
+        const ours = (l.shares || []).concat(l.best || []).some(x => x.block && x.hash === t.hash);
+        if (!first && tip > 0 && !ours) nbPush({ tag: 'Bloc trouvé ailleurs', what: 'Bloc ' + fr(t.height), detail: 'Toutes les machines repartent sur un nouveau modèle de bloc' });
+        tip = t.height;
+      }
+      first = false;
+    }
+    nbTick(); setInterval(nbTick, 5000);
+  }
+}
 </script>
 </body>

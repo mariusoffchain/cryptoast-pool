@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pilote automatique</title>
+<link rel="stylesheet" href="obs.css">
+<style>
+html, body { background: #151515 !important; }
+iframe { position: absolute; inset: 0; width: 1920px; height: 1080px; border: 0; opacity: 0; transition: opacity 600ms ease; }
+iframe.on { opacity: 1; }
+</style>
+<body>
+<script src="obs.js"></script>
+<script>
+// The pages turn by themselves, for the hours when nobody is on camera. All of them stay loaded,
+// so that each one is up to date when it comes on screen. Order and time per page: reglages.js.
+const PAGES = { dashboard: 'dashboard.html', classement: 'classement.html', capot: 'capot.html?cam=0', rejoindre: 'rejoindre.html' };
+const DEFAULT_ORDER = ['dashboard', 'classement', 'capot', 'rejoindre'];
+const extra = Q.get('src') ? 'src=' + encodeURIComponent(Q.get('src')) : '';
+const frames = {};
+for (const [name, url] of Object.entries(PAGES)) {
+  const f = document.createElement('iframe');
+  f.src = url + (extra ? (url.includes('?') ? '&' : '?') + extra : '');
+  document.body.appendChild(f);
+  frames[name] = f;
+}
+let step = -1, timer = null;
+function order() {
+  const o = Array.isArray(REGLAGES.pilotePages) ? REGLAGES.pilotePages.filter(n => frames[n]) : [];
+  return o.length ? o : DEFAULT_ORDER;
+}
+function next() {
+  const o = order();
+  step = (step + 1) % o.length;
+  for (const [name, f] of Object.entries(frames)) f.classList.toggle('on', name === o[step]);
+  clearTimeout(timer);
+  timer = setTimeout(next, Math.max(20, Number(REGLAGES.piloteSecondes) || 150) * 1000);
+}
+let started = false;
+onReglages(() => { if (!started) { started = true; next(); } });
+startReglages();
+</script>

@@ -6,7 +6,10 @@ Pages shown in OBS as browser sources, and the script that builds the scene coll
 
 | File | Role |
 | --- | --- |
-| `habillage.html` | Bottom band (time left, pool hashrate, miners, block being mined, block found) and the full-screen block announcement. One single source, reused in every scene. `?demo=1` plays the announcement at load with a « Démonstration » label and never turns the band yellow. |
+| `habillage.html` | Bottom band (time left, pool hashrate, miners, block being mined, block found) and the full-screen block announcement. One single source, reused in every scene. `?demo=1` plays the announcement at load with a « Démonstration » label and never turns the band yellow. Small alerts take the band for 7 s (in the Xbox scene, where there is no band, they come up from the bottom): a machine seen for the first time, a new best share, a block found elsewhere in the network. They read `/live.json` of the site; `alertes: false` in `reglages.js` turns them off, `?alerte=machine`, `record` or `reseau` shows one still for a preview. |
+| `capot.html` | « Sous le capot » for video: the block being mined, the latest shares with their hash, then in turn the 80-byte header of one machine and the coinbase. Reads `/live.json` every 2 s. Leaves the top right free for the camera; `?cam=0` uses the whole width. |
+| `pilote.html` | Autopilot for the hours with nobody on camera: shows the dashboard, the ranking, « Sous le capot » and the join page in turn. `pilotePages` (list) and `piloteSecondes` in `reglages.js` set the order and the time per page (150 s by default). |
+| `rejoindre.html`, `img/qr-rejoindre.svg` | Join page with a large QR code to `pool.offchain.media/rejoindre` and the Stratum settings. |
 | `dashboard.html` | Pool dashboard drawn for video: hashrate curve, miners, reward, odds, best share. |
 | `classement.html` | Machine ranking: the 8 best machines by best share, with pseudo, device and hashrate (`?n=` for fewer). |
 | `debut.html`, `pause.html` | Countdown before the start, break card. |
@@ -16,7 +19,7 @@ Pages shown in OBS as browser sources, and the script that builds the scene coll
 | `invites.local.json` | VDO.Ninja room name and password, generated once. Not in Git. |
 | `Liens invités.txt` | Written by `make-scenes.js`: Marius's link and the 4 guest links. Not in Git, not to be published. |
 | `reglages.js` | Names and topic, edited by hand during the live. Pages reload it every 5 s. |
-| `make-scenes.js` | Writes `Live 24 h.json`, the scene collection to import in OBS. |
+| `make-scenes.js` | Writes `Live 24 h.json`, the scene collection to import in OBS. With `--windows` it adds « Musique (Spotify) », the sound of the Spotify app alone, at a low constant level in every scene but the demonstration. Scenes 23 to 25 (« Sous le capot », « Pilote automatique », « Rejoindre la pool ») come after the demonstration so that the older numbers do not move. |
 | `son/alerte.wav` | Sound of the announcement. Not in Git, see below. |
 
 ## Install

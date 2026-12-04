@@ -73,6 +73,12 @@ browser('Page avant le début', page('debut.html'), W, H);
 browser('Page pause', page('pause.html'), W, H);
 browser('Page dashboard', page('dashboard.html'), W, H);
 browser('Page classement', page('classement.html'), W, H);
+browser('Page sous le capot', page('capot.html'), W, H);
+browser('Page pilote automatique', page('pilote.html'), W, H);
+browser('Page rejoindre', page('rejoindre.html'), W, H);
+// Background music from the Spotify app (a playlist cleared for streaming, autoplay off), at a constant low level.
+// On the PC only: OBS captures the sound of Spotify.exe alone, so no other sound of the computer goes on air.
+if (WIN) source('Musique (Spotify)', 'wasapi_process_output_capture', { window: ':Chrome_WidgetWin_0:Spotify.exe', priority: 2 }, { volume: 0.18 });
 browser('Case invité vide', page('invite.html'), 1280, 720);
 browser('Téléphone', vdo ? phoneView() : page('invite.html'), W, H);
 browser('Sujet du moment', page('sujet.html'), 408, 242);
@@ -91,6 +97,7 @@ const sceneOrder = [];
 const OFF_AIR = ['Avant le début', 'Pause', 'DÉMO bloc trouvé'];
 function scene(title, items) {
   if (vdo && !OFF_AIR.includes(title)) items = [['Son des invités', [0, 0, 2, 2], 'stretch'], ...items];
+  if (WIN && title !== 'DÉMO bloc trouvé') items = [['Musique (Spotify)', [0, 0]], ...items];
   const name = String(sceneOrder.length + 1).padStart(2, '0') + ' ' + title;
   items = items.flatMap(it => Array.isArray(it[0]) ? it : [it]);
   let id = 0;
@@ -162,6 +169,10 @@ for (let g = 1; g <= 3; g++) {
 }
 scene('Pause', [['Page pause', [0, 0]], habillage]);
 scene('DÉMO bloc trouvé', [cam(0, 0, W, H), ['Démonstration bloc trouvé', [0, 0]]]);
+// Added on 2026-12-04, after the demonstration so that the existing numbers stay the same.
+scene('Sous le capot', [['Page sous le capot', [0, 0]], cam(1468, 44, 408, 544), tag('Marius', 1468, 44, 544, true), ['Sujet du moment', [1468, 612]], habillage]);
+scene('Pilote automatique', [['Page pilote automatique', [0, 0]], habillage]);
+scene('Rejoindre la pool', [['Page rejoindre', [0, 0]], cam(1735, 791, 185, 185), habillage]);
 
 const collection = {
   // On the PC the name carries the build time, so the collection loaded in OBS can be told apart from an older one.

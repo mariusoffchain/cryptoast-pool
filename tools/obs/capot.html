@@ -1,0 +1,139 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sous le capot</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sora:wght@600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="obs.css">
+<style>
+html, body { background: #151515 !important; }
+/* the camera and the topic box sit at the right (x 1468), as in the ranking scene; ?cam=0 gives the whole width */
+:root { --w: 1376px; }
+html.nocam { --w: 1832px; }
+.mono { font-family: 'JetBrains Mono', Consolas, monospace; }
+#t { position: absolute; left: 44px; top: 34px; }
+#t .h { font-size: 92px; line-height: 1; }
+#t .s { font-weight: 600; font-size: 26px; color: #F6B438; margin-top: 14px; }
+#fig { position: absolute; left: 44px; top: 214px; width: var(--w); display: flex; justify-content: space-between; }
+#fig .l { font-weight: 600; font-size: 22px; color: #F6B438; white-space: nowrap; }
+#fig .v { font-family: Anton, Impact, sans-serif; font-size: 64px; line-height: 1; margin-top: 8px; white-space: nowrap; }
+#fig .v small { font-family: Sora, sans-serif; font-weight: 600; font-size: 24px; margin-left: 8px; color: #9a9a9a; }
+#sh { position: absolute; left: 44px; top: 350px; width: var(--w); }
+.lab { font-weight: 600; font-size: 22px; color: #F6B438; }
+#target { font-size: 24px; color: #8a8a8a; margin-top: 8px; white-space: nowrap; overflow: hidden; }
+#target b, .hz { color: #F6B438; font-weight: 700; }
+.row { display: grid; grid-template-columns: 290px 1fr 170px; align-items: baseline; height: 50px; }
+.row .m { font-family: Anton, Impact, sans-serif; font-size: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 16px; }
+.row .x { font-size: 28px; color: #7d7d7d; white-space: nowrap; overflow: hidden; }
+.row .d { font-family: Anton, Impact, sans-serif; font-size: 34px; text-align: right; }
+.row.new { animation: arrive 500ms ease-out both; }
+@keyframes arrive { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+#pan { position: absolute; left: 44px; top: 706px; width: var(--w); height: 250px; }
+#pan .lab span { color: #fff; }
+#hex { margin-top: 12px; line-height: 1.45; word-break: break-all; }
+#hex.hdr { font-size: 30px; }
+#hex.cb { font-size: 19px; }
+#key { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 12px; font-weight: 600; font-size: 20px; }
+.c-ver { color: #9ad0ff; } .c-in { color: #6f6f6f; } .c-h { color: #b8ffbf; } .c-tag { color: #ffbd82; }
+.c-ex { color: #fff; text-decoration: underline dotted; text-underline-offset: 4px; } .c-val { color: #F6B438; } .c-sc { color: #d8d8d8; }
+.c-wit { color: #c6a8ff; } .c-prev { color: #8a8a8a; } .c-mk { color: #ffbd82; } .c-time { color: #b8ffbf; } .c-bits { color: #c6a8ff; } .c-nonce { color: #F6B438; }
+.rolled { text-decoration: underline dotted; text-underline-offset: 4px; }
+#off { position: absolute; left: 44px; top: 400px; font-size: 64px; display: none; }
+</style>
+<body>
+<div id="t"><div class="an h">Sous le <span class="j">capot</span></div><div class="s">Ce que la pool prépare, et ce que les machines lui renvoient, en direct</div></div>
+<div id="fig">
+  <div><div class="l">Bloc visé</div><div class="v" id="f-h">…</div></div>
+  <div><div class="l">Transactions</div><div class="v" id="f-tx">…</div></div>
+  <div><div class="l">Frais à prendre</div><div class="v" id="f-fees">…</div></div>
+  <div><div class="l">Bloc rempli</div><div class="v" id="f-w">…</div></div>
+</div>
+<div id="sh">
+  <div class="lab">Les derniers essais des machines. Pour gagner le bloc, un hash doit passer sous la cible.</div>
+  <div class="mono" id="target">…</div>
+  <div id="rows" style="margin-top:6px"></div>
+</div>
+<div id="pan"><div class="lab" id="pan-l">…</div><div class="mono" id="hex"></div><div id="key"></div></div>
+<div id="off" class="an">Vue en direct indisponible</div>
+<script src="obs.js"></script>
+<script>
+if (Q.get('cam') === '0') document.documentElement.classList.add('nocam');
+const ROWS = 5, PANEL_MS = 20000;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const rev = hex => (hex.match(/../g) || []).reverse().join('');
+const zeros = h => { const z = (h || '').match(/^0*/)[0].length; return `<span class="hz">${h.slice(0, z)}</span>${h.slice(z)}`; };
+const sp = (c, t) => `<span class="${c}">${t}</span>`;
+let L = null, panel = 0, machineIdx = 0;
+
+function figures(l) {
+  const t = l.template;
+  if (!t) return;
+  setHtml('f-h', fr(t.height));
+  setHtml('f-tx', fr(t.transactionsKept));
+  setHtml('f-fees', fr(t.fees / 1e8, 3) + '<small>BTC</small>');
+  setHtml('f-w', t.blockWeight ? fr(t.blockWeight / 1e6, 2) + '<small>M sur 4 M</small>' : '…');
+  const z = t.target.match(/^0*/)[0].length;
+  setHtml('target', `cible du réseau <b>${t.target.slice(0, z)}</b>${t.target.slice(z, z + 28)}…`);
+}
+
+// About 7 shares a second reach the pool: the list takes the 2 newest at each reading, so that it scrolls at a readable pace.
+let shown = [];
+function shares(l) {
+  const known = new Set(shown.map(s => s.header));
+  const incoming = (l.shares || []).filter(s => !known.has(s.header)).slice(0, 2).reverse();
+  for (const s of incoming) s.isNew = true;
+  shown.forEach(s => { s.isNew = false; });
+  shown = [...incoming.reverse(), ...shown].slice(0, ROWS);
+  const html = shown.map(s => `<div class="row${s.isNew ? ' new' : ''}"><div class="m">${esc(s.machine)}</div><div class="x mono">${zeros(s.hash)}</div><div class="d">${fmtBig(s.difficulty)}</div></div>`).join('');
+  $('rows').innerHTML = html;
+}
+
+function headerPanel(l) {
+  // a stable order, so that the machine shown does not change at each refresh
+  const ms = (l.machines || []).slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  if (!ms.length) return false;
+  const s = ms[machineIdx % ms.length], h = s.header, f = (a, b) => h.slice(a * 2, b * 2);
+  const version = parseInt(rev(f(0, 4)), 16) >>> 0, time = parseInt(rev(f(68, 72)), 16);
+  const parts = [['c-ver', 0, 4, version !== s.jobVersion], ['c-prev', 4, 36], ['c-mk', 36, 68, true], ['c-time', 68, 72, time !== s.jobTime], ['c-bits', 72, 76], ['c-nonce', 76, 80, true]];
+  setHtml('pan-l', `L’en-tête que hache <span>${esc(s.machine)}</span>, 80 octets. Souligné, ce que la machine change à chaque essai.`);
+  $('hex').className = 'mono hdr';
+  setHtml('hex', parts.map(([c, a, b, r]) => sp(c + (r ? ' rolled' : ''), f(a, b))).join(''));
+  setHtml('key', [['c-ver', 'version'], ['c-prev', 'bloc précédent'], ['c-mk', 'racine de Merkle'], ['c-time', 'heure'], ['c-bits', 'difficulté'], ['c-nonce', 'nonce']].map(([c, t]) => sp(c, t)).join(''));
+  return true;
+}
+
+function coinbasePanel(l) {
+  const c = l.coinbase;
+  if (!c) return false;
+  const k = c.fields;
+  const out = [sp('c-ver', k.version), sp('c-in', k.inputCount + k.previousOutput + k.scriptLength), sp('c-h', k.height), sp('c-tag', k.tag),
+    sp('c-ex', 'x'.repeat(k.extranonceBytes * 2)), sp('c-in', k.sequence + k.outputCount)];
+  for (const o of c.outputs) out.push(sp('c-val', o.valueHex) + sp('c-in', o.scriptLengthHex) + sp(o.role === 'witness' ? 'c-wit' : 'c-sc', esc(o.scriptHex)));
+  out.push(sp('c-in', k.locktime));
+  setHtml('pan-l', `La coinbase, qui paie <span>${c.outputs.filter(o => o.role !== 'witness').length} adresses</span> au prorata de leurs shares. Adresses tronquées.`);
+  $('hex').className = 'mono cb';
+  setHtml('hex', out.join(''));
+  setHtml('key', [['c-ver', 'version'], ['c-h', 'hauteur'], ['c-tag', 'signature de la pool'], ['c-ex', 'extranonce de chaque machine'], ['c-val', 'montant'], ['c-sc', 'adresse'], ['c-wit', 'engagement SegWit']].map(([c, t]) => sp(c, t)).join(''));
+  return true;
+}
+
+function drawPanel() {
+  if (!L) return;
+  if (!(panel === 0 ? headerPanel(L) : coinbasePanel(L))) panel === 0 ? coinbasePanel(L) : headerPanel(L);
+}
+
+async function tick() {
+  try {
+    const r = await fetch(SRC + '/live.json', { cache: 'no-store' });
+    const l = await r.json();
+    if (!l.ok) throw new Error(l.error);
+    L = l;
+    $('off').style.display = 'none';
+    figures(l); shares(l); drawPanel();
+  } catch (e) {
+    if (!L) $('off').style.display = 'block';
+  }
+}
+tick();
+setInterval(tick, 2000);
+// the bottom panel alternates: the header of one machine (a different one each time), then the coinbase
+setInterval(() => { panel = 1 - panel; if (panel === 0) machineIdx++; drawPanel(); }, PANEL_MS);
+</script>
