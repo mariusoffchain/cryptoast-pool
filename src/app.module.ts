@@ -8,6 +8,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AddressController } from './controllers/address/address.controller';
 import { ClientController } from './controllers/client/client.controller';
+import { LiveController } from './controllers/live/live.controller';
 import { BitcoinAddressValidator } from './models/validators/bitcoin-address.validator';
 import { AddressSettingsModule } from './ORM/address-settings/address-settings.module';
 import { BlocksModule } from './ORM/blocks/blocks.module';
@@ -76,6 +77,7 @@ const ORMModules = [
         NotificationsController,
         LogsController,
         RewardHealthController,
+        LiveController,
     ],
     providers: [
         DiscordService,

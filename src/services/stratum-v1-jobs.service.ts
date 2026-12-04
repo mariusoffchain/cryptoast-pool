@@ -9,6 +9,7 @@ import { IBlockTemplate } from '../models/bitcoin-rpc/IBlockTemplate';
 import { IMiningInfo } from '../models/bitcoin-rpc/IMiningInfo';
 import { BitcoinRpcService } from './bitcoin-rpc.service';
 import { fitTemplateForCoinbase, maxCoinbaseOutputs } from '../utils/template-fit.utils';
+import { liveFeed } from './live-feed';
 
 export interface IJobTemplate {
 
@@ -103,10 +104,25 @@ export class StratumV1JobsService {
                 if (fit.dropped > 0) {
                     console.log(`Template trimmed for the coinbase: ${fit.dropped} transactions dropped, ${blockTemplate.coinbasevalue - fit.coinbasevalue} sats of fees given up`);
                 }
+                const bits = parseInt(blockTemplate.bits, 16);
+                liveFeed.noteTemplate({
+                    height: blockTemplate.height,
+                    previousBlockHash: blockTemplate.previousblockhash,
+                    version: blockTemplate.version,
+                    bits: blockTemplate.bits,
+                    target: blockTemplate.target,
+                    time: timestamp,
+                    networkDifficulty: this.calculateNetworkDifficulty(bits),
+                    clearJobs,
+                    transactions: blockTemplate.transactions,
+                    keptTransactions: fit.transactions,
+                    templateCoinbaseValue: blockTemplate.coinbasevalue,
+                    coinbaseValue: fit.coinbasevalue,
+                });
 
                 return {
                     version: blockTemplate.version,
-                    bits: parseInt(blockTemplate.bits, 16),
+                    bits,
                     prevHash: this.convertToLittleEndian(blockTemplate.previousblockhash),
                     transactions: fit.transactions.map(t => bitcoinjs.Transaction.fromHex(t.data)),
                     coinbasevalue: fit.coinbasevalue,

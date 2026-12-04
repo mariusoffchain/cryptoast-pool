@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sous le capot · Pool du live Cryptoast 24 h</title>
+<meta name="description" content="Le bloc que prépare la pool du live Cryptoast 24 h, la transaction qui paie les mineurs, l’en-tête que hachent les machines et les shares reçues, en direct.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pool du live Cryptoast 24 h">
+<meta property="og:title" content="Sous le capot de la pool du live Cryptoast 24 h">
+<meta property="og:description" content="Le bloc en préparation, la coinbase, l’en-tête et les shares, en direct.">
+<meta property="og:url" content="__ORIGIN__/capot">
+<meta property="og:image" content="__ORIGIN__/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .wrap { max-width: 1400px; }
+  .dash { display: grid; gap: var(--gap); grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: var(--gap); }
+  .c5 { grid-column: span 5; } .c6 { grid-column: span 6; } .c7 { grid-column: span 7; } .c12 { grid-column: span 12; }
+  .oc-card { min-width: 0; }
+  .dash .oc-label { white-space: normal; }
+  .dash .oc-card { padding: 18px 20px; }
+  .head { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; padding: 4px 0 4px; }
+  .head h1 { font-size: clamp(1.25rem, 2.6vw, 2rem); white-space: nowrap; }
+  .head .t { color: var(--fg-62); font-family: var(--hd); font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lede { color: var(--fg-85); margin: 0; max-width: 52rem; }
+  .why { color: var(--fg-62); font-size: .9rem; margin: 0 0 12px; }
+  .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; align-items: baseline; font-size: .98rem; }
+  .kv .k { color: var(--fg-62); }
+  .kv b { font-family: var(--hd); font-weight: 500; font-size: 1.05rem; text-align: right; white-space: nowrap; }
+  .mono { font-family: var(--mono); }
+
+  .weight { display: flex; height: 14px; background: var(--fg-14); margin: 16px 0 8px; overflow: hidden; }
+  .weight span { display: block; height: 100%; }
+  .weight .tx { background: var(--fg-62); } .weight .cb { background: var(--orange); }
+  .legend { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: .85rem; color: var(--fg-62); }
+  .legend b { font-weight: 600; }
+  .tips { list-style: none; margin: 8px 0 0; padding: 0; font-size: .92rem; }
+  .tips li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--fg-14); }
+  .tips li:last-child { border-bottom: 0; }
+  .tips .h { font-family: var(--mono); font-size: .8rem; color: var(--fg-62); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .hex { font-family: var(--mono); font-size: .82rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-all; background: var(--bg); padding: 12px 14px; margin: 0; }
+  .f-version { color: #9ad0ff; } .f-input { color: var(--fg-40); } .f-height { color: var(--green); } .f-tag { color: var(--peach); }
+  .f-extra { color: var(--fg); text-decoration: underline dotted; } .f-value { color: var(--orange); } .f-script { color: var(--fg-85); } .f-witness { color: #c6a8ff; } .f-count { color: var(--fg-40); }
+  .keys { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: .82rem; margin: 10px 0 0; }
+  .outs { margin-top: 12px; }
+  .outs td.mono { font-size: .85rem; }
+
+  .pick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 12px; }
+  .pick::-webkit-scrollbar { display: none; }
+  .pick .oc-cta { flex: none; }
+  .pick .oc-cta.on { background: var(--orange); color: #111; }
+  .hdr { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 16px; font-size: .92rem; }
+  .hdr > div { padding: 8px 0; border-bottom: 1px solid var(--fg-14); min-width: 0; }
+  .hdr .k { font-family: var(--hd); font-weight: 600; }
+  .hdr .k small { display: block; font-weight: 400; color: var(--fg-62); font-size: .78rem; }
+  .hdr .v .mono { display: block; font-size: .82rem; overflow-wrap: anywhere; word-break: break-all; }
+  .hdr .v .d { display: block; color: var(--fg-62); font-size: .85rem; overflow-wrap: anywhere; word-break: break-word; }
+  .hdr .rolled .k { color: var(--orange); }
+  .hdr .rolled .mono { color: var(--orange); }
+  .tries { margin: 14px 0 0; font-family: var(--hd); font-weight: 500; font-size: 1.05rem; }
+
+  .target { font-family: var(--mono); font-size: .8rem; color: var(--fg-62); margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .target b { color: var(--green); font-weight: 400; }
+  .shares { width: 100%; border-collapse: collapse; font-size: .9rem; table-layout: fixed; }
+  .shares td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--fg-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shares td.r { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+  .shares .t { width: 5.6em; color: var(--fg-62); font-variant-numeric: tabular-nums; }
+  .shares .m { width: 8.5em; }
+  .shares .h { font-family: var(--mono); font-size: .8rem; color: var(--fg-40); }
+  .shares .h b { color: var(--orange); font-weight: 400; }
+  .shares .d { width: 5em; }
+  .shares tr.blk td { color: var(--green); }
+  .scroll { max-height: 520px; overflow: auto; }
+  .small { font-size: .85rem; }
+
+  @media (max-width: 1180px) { .c5, .c6, .c7 { grid-column: span 12; } }
+  @media (max-width: 640px) {
+    .dash { gap: 10px; } .dash .oc-card { padding: 14px 14px; }
+    .hdr { grid-template-columns: 1fr; } .hdr > div { padding: 4px 0; } .hdr .k { border-bottom: 0; padding-bottom: 0; }
+    /* the hash gets the room: the time is dropped on a phone, the newest line is on top anyway */
+    .shares .t { display: none; } .shares .m { width: 5.8em; } .shares .d { width: 4.2em; }
+    .hex { font-size: .76rem; padding: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="stale" class="stale">Vue en direct indisponible, la pool ne répond pas</div>
+<div class="wrap">
+  <header class="oc-topbar">
+    <a class="oc-brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32"><em>Pool du live <span>24 h</span></em></a>
+    <nav class="oc-nav"><a href="/">Accueil</a><a href="/rejoindre">Rejoindre</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a></nav>
+  </header>
+
+  <div class="head">
+    <h1>Sous le capot.</h1>
+    <div class="t" id="updated">–</div>
+  </div>
+  <p class="lede">Ce que la pool prépare, envoie aux machines et reçoit d’elles, en direct. Mise à jour toutes les 2 s.</p>
+
+  <main class="dash">
+    <section class="oc-card c5"><span class="oc-label">Le bloc en préparation</span>
+      <p class="why">La pool demande au nœud Bitcoin un modèle de bloc, puis le renouvelle chaque minute et à chaque nouveau bloc du réseau.</p>
+      <div class="kv">
+        <span class="k">Hauteur visée</span><b id="b-height">–</b>
+        <span class="k">Transactions</span><b id="b-tx">–</b>
+        <span class="k">Frais</span><b id="b-fees">–</b>
+        <span class="k">Subvention</span><b id="b-subsidy">–</b>
+        <span class="k">Récompense totale</span><b id="b-reward">–</b>
+        <span class="k">Modèle mis à jour</span><b id="b-age">–</b>
+        <span class="k">Jobs envoyés aux machines</span><b id="b-jobs">–</b>
+      </div>
+      <div class="weight" id="b-weight"><span class="tx" id="w-tx"></span><span class="cb" id="w-cb"></span></div>
+      <div class="legend"><span><b style="color:var(--fg-62)">■</b> transactions</span><span><b style="color:var(--orange)">■</b> coinbase</span><span id="w-text">–</span></div>
+      <p class="why" id="b-dropped" style="margin:10px 0 0"></p>
+      <span class="oc-label" style="display:block;margin-top:16px">Derniers blocs du réseau</span>
+      <ul class="tips" id="tips"><li class="muted">aucun depuis le démarrage de la pool</li></ul>
+    </section>
+
+    <section class="oc-card c7"><span class="oc-label">La coinbase</span>
+      <p class="why">La 1re transaction du bloc. Elle crée la récompense et la verse aux mineurs, au prorata de leurs shares. Chaque machine la reçoit et y glisse son extranonce. Adresses tronquées.</p>
+      <pre class="hex" id="cb-hex">–</pre>
+      <div class="keys">
+        <span class="f-version">version</span><span class="f-input">entrée vide</span><span class="f-height">hauteur du bloc</span><span class="f-tag">signature de la pool</span><span class="f-extra">extranonce de chaque machine</span><span class="f-value">montant</span><span class="f-script">adresse</span><span class="f-witness">engagement SegWit</span>
+      </div>
+      <div class="outs scroll" style="max-height:300px">
+        <table class="oc-table"><thead><tr><th>#</th><th>Adresse</th><th class="r">Montant</th></tr></thead><tbody id="cb-outs"></tbody></table>
+      </div>
+      <p class="why" id="cb-sum" style="margin:10px 0 0"></p>
+    </section>
+
+    <section class="oc-card c7"><span class="oc-label">L’en-tête que hachent les machines</span>
+      <p class="why">80 octets. Une machine les hache des milliards de fois par seconde en changeant le nonce, et parfois l’heure, la version ou l’extranonce. Elle n’envoie que les essais qui passent la difficulté de sa share. Voici le dernier reçu de chaque machine.</p>
+      <div class="pick" id="pick"></div>
+      <div class="hdr" id="hdr"><div class="muted">en attente d’une share</div></div>
+      <p class="tries" id="tries"></p>
+    </section>
+
+    <section class="oc-card c5"><span class="oc-label">Les shares en direct</span>
+      <p class="why">Chaque ligne est un essai réussi d’une machine. Pour gagner le bloc, son hash doit passer sous la cible du réseau, en vert. Plus il commence par des zéros, plus il s’en approche.</p>
+      <p class="target" id="target">–</p>
+      <div class="scroll"><table class="shares"><tbody id="shares"></tbody></table></div>
+    </section>
+
+    <section class="oc-card c6"><span class="oc-label">Meilleurs essais depuis le dernier bloc du réseau</span>
+      <p class="why">Remis à zéro à chaque nouveau bloc du réseau, puisque tout le monde repart sur un nouveau modèle.</p>
+      <table class="shares"><tbody id="best-tip"></tbody></table>
+    </section>
+    <section class="oc-card c6"><span class="oc-label">Meilleurs essais depuis le démarrage de la pool</span>
+      <p class="why" id="best-since">–</p>
+      <table class="shares"><tbody id="best"></tbody></table>
+    </section>
+  </main>
+
+  <footer class="oc-footer"><div>Données lues dans la pool toutes les 2 s. Adresses tronquées, noms de machines filtrés comme sur le dashboard.</div><div class="links"><a href="/">Accueil</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="https://offchain.media/legal" rel="noopener">Mentions légales</a><a href="https://offchain.media/privacy" rel="noopener">Confidentialité</a></div></footer>
+</div>
+<script src="/common.js"></script>
+<script>
+let L = null, picked = null, failures = 0;
+
+const span = (cls, hex, title) => `<span class="${cls}"${title ? ` title="${esc(title)}"` : ''}>${esc(hex)}</span>`;
+const rev = hex => (hex.match(/../g) || []).reverse().join('');
+const ago = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `il y a ${s} s` : s < 3600 ? `il y a ${Math.floor(s / 60)} min` : `il y a ${fmtDuration(s)}`; };
+const clock = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Paris' });
+const fmtNum = n => Number(n).toLocaleString('fr-FR');
+const fmtBig = n => n >= 1e12 ? `${fr((n / 1e12).toFixed(1))} mille milliards` : n >= 1e9 ? `${fr((n / 1e9).toFixed(1))} milliards` : n >= 1e6 ? `${fr((n / 1e6).toFixed(1))} millions` : fmtNum(Math.round(n));
+
+function hashHtml(h) {
+  if (!h) return '–';
+  const z = h.match(/^0*/)[0].length;
+  return `<b>${h.slice(0, z)}</b>${h.slice(z)}`;
+}
+
+function renderTemplate(l) {
+  const t = l.template;
+  if (!t) return;
+  text('b-height', fmtNum(t.height));
+  text('b-tx', `${fmtNum(t.transactionsKept)}${t.transactionsKept !== t.transactions ? ` sur ${fmtNum(t.transactions)}` : ''}`);
+  text('b-fees', `${(t.fees / 1e8).toLocaleString('fr-FR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} BTC`);
+  text('b-subsidy', fmtBtc3(t.subsidy));
+  text('b-reward', fmtBtc3(t.coinbaseValue));
+  text('b-age', ago(Date.parse(l.time) - t.at));
+  text('b-jobs', `${fmtNum(l.jobs.v1 + l.jobs.v2)} (V1 ${fmtNum(l.jobs.v1)}, V2 ${fmtNum(l.jobs.v2)})`);
+  const max = 4_000_000, cbw = l.coinbase ? l.coinbase.weight : 0;
+  $('w-tx').style.width = `${Math.min(100, (t.transactionsWeight / max) * 100)}%`;
+  $('w-cb').style.width = `${Math.max(cbw > 0 ? 0.4 : 0, (cbw / max) * 100)}%`;
+  text('w-text', t.blockWeight ? `${fr((t.blockWeight / 1e6).toFixed(3))} M sur 4 M unités de poids` : '–');
+  const dropped = t.transactions - t.transactionsKept;
+  text('b-dropped', dropped > 0
+    ? `${fmtNum(dropped)} transaction${dropped > 1 ? 's' : ''} retirée${dropped > 1 ? 's' : ''} pour laisser la place à la coinbase et à ses ${l.coinbase ? l.coinbase.outputs.length - 1 : '…'} sorties, soit ${fmtNum(t.feesGivenUp)} sats de frais laissés.`
+    : 'Toutes les transactions du modèle tiennent dans le bloc avec la coinbase.');
+  set('tips', l.tips.length ? l.tips.map(b => `<li><span class="num">${fmtNum(b.height)}</span><span class="h">${esc(b.hash)}</span><span class="muted">${clock(b.at)}</span></li>`).join('')
+    : '<li class="muted">aucun depuis le démarrage de la pool</li>');
+}
+
+function renderCoinbase(l) {
+  const c = l.coinbase;
+  if (!c) return;
+  const f = c.fields;
+  const parts = [
+    span('f-version', f.version, 'version'),
+    span('f-input', f.inputCount + f.previousOutput, 'entrée vide, aucune pièce dépensée'),
+    span('f-count', f.scriptLength, 'longueur du script'),
+    span('f-height', f.height, 'hauteur du bloc'),
+    span('f-tag', f.tag, `signature de la pool, ${f.tagText}`),
+    span('f-extra', 'xx'.repeat(f.extranonceBytes), `${f.extranonceBytes} octets remplis par chaque machine`),
+    span('f-input', f.sequence, 'séquence'),
+    span('f-count', f.outputCount, `${c.outputs.length} sorties`),
+  ];
+  for (const o of c.outputs) {
+    parts.push(span('f-value', o.valueHex, `${fmtNum(o.value)} sats`));
+    parts.push(span('f-count', o.scriptLengthHex, ''));
+    parts.push(span(o.role === 'witness' ? 'f-witness' : 'f-script', o.scriptHex, o.address || (o.role === 'witness' ? 'engagement SegWit' : '')));
+  }
+  parts.push(span('f-input', f.locktime, 'locktime'));
+  set('cb-hex', parts.join(''));
+  set('cb-outs', c.outputs.map((o, i) => {
+    const who = o.role === 'witness' ? '<span class="muted">engagement SegWit, 0 sat</span>'
+      : `<code>${esc(o.address || '?')}</code>${o.role === 'fallback' ? ' <span class="muted">repli</span>' : ''}`;
+    return `<tr><td class="muted">${i + 1}</td><td>${who}</td><td class="r num">${o.value ? fmtSats(o.value) : ''}</td></tr>`;
+  }).join(''));
+  text('cb-sum', `${fmtNum(c.sizeBytes)} octets, ${fmtNum(c.weight)} unités de poids, ${fmtBtc3(c.outputsTotal)} versés au total.`);
+}
+
+function headerRows(s) {
+  const h = s.header, field = (a, b) => h.slice(a * 2, b * 2);
+  const version = parseInt(rev(field(0, 4)), 16) >>> 0, time = parseInt(rev(field(68, 72)), 16), nonce = parseInt(rev(field(76, 80)), 16) >>> 0;
+  const rows = [
+    ['Version', 'règles suivies', field(0, 4), `0x${version.toString(16)}`, version !== s.jobVersion ? 'bits de version changés par la machine' : 'telle qu’envoyée par la pool'],
+    ['Bloc précédent', 'le dernier bloc du réseau', field(4, 36), rev(field(4, 36)), 'le même pour toutes les machines'],
+    ['Racine de Merkle', 'résumé de toutes les transactions', field(36, 68), '', 'propre à chaque machine, puisqu’elle contient son extranonce'],
+    ['Heure', 'horodatage du bloc', field(68, 72), new Date(time * 1000).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), time !== s.jobTime ? `avancée de ${time - s.jobTime} s par la machine` : 'telle qu’envoyée par la pool'],
+    ['Difficulté', 'cible du réseau, compressée', field(72, 76), `0x${rev(field(72, 76))}`, 'la même pour toutes les machines'],
+    ['Nonce', 'le compteur que la machine fait tourner', field(76, 80), fmtNum(nonce), 'changé à chaque essai'],
+  ];
+  const rolled = i => i === 2 || i === 5 || (i === 0 && version !== s.jobVersion) || (i === 3 && time !== s.jobTime);
+  return rows.map((r, i) => `<div class="k${rolled(i) ? ' rolled' : ''}">${r[0]}<small>${r[1]}</small></div><div class="v${rolled(i) ? ' rolled' : ''}"><span class="mono">${r[2]}</span><span class="d">${r[3] ? `${esc(r[3])}, ` : ''}${esc(r[4])}</span></div>`).join('');
+}
+
+function machineKey(s) { return `${s.machine}|${s.address}|${s.device}|${s.protocol}`; }
+
+function renderHeader(l) {
+  // listed by name, so that the buttons do not move every 2 s
+  const list = (l.machines || []).slice().sort((a, b) => machineKey(a).localeCompare(machineKey(b), 'fr'));
+  if (!list.length) return;
+  const keys = list.map(machineKey);
+  if (!picked || !keys.includes(picked)) picked = machineKey(l.machines[0]);
+  set('pick', list.map((s, i) => `<button class="oc-cta sm${keys[i] === picked ? ' on' : ''}" data-k="${esc(keys[i])}">${esc(s.machine)}<span class="muted"> · ${esc(s.device)}</span></button>`).join(''));
+  const s = list[keys.indexOf(picked)];
+  $('hdr').classList.toggle('muted', false);
+  set('hdr', headerRows(s));
+  const tries = s.jobDifficulty * TWO32;
+  text('tries', `Reçu ${ago(Date.parse(l.time) - s.at)}, en ${s.protocol.toUpperCase()}. Il faut en moyenne ${fmtBig(tries)} d’essais pour en trouver 1 qui passe la difficulté de sa share (${fmtCompact(s.jobDifficulty)}).`);
+}
+
+function shareRows(list) {
+  return list.map(s => `<tr${s.block ? ' class="blk"' : ''}><td class="t">${clock(s.at)}</td><td class="m">${esc(s.machine)}</td><td class="h">${hashHtml(s.hash)}</td><td class="r d" title="difficulté de l’essai">${fmtCompact(s.difficulty)}</td></tr>`).join('')
+    || '<tr><td class="muted">aucune share pour l’instant</td></tr>';
+}
+
+function renderShares(l) {
+  const t = l.template;
+  if (t && t.target) {
+    const z = t.target.match(/^0*/)[0].length;
+    set('target', `cible <b>${t.target.slice(0, z)}</b>${esc(t.target.slice(z, z + 12))}…, difficulté du réseau ${fmtCompact(t.networkDifficulty)}`);
+  }
+  set('shares', shareRows(l.shares));
+  set('best-tip', shareRows(l.bestOnTip));
+  set('best', shareRows(l.best));
+  text('best-since', `Démarrage de la pool le ${fmtDateTime(l.poolStartedAt)}. ${fmtNum(l.sharesSeen.v1 + l.sharesSeen.v2)} shares reçues depuis.`);
+}
+
+function render(l) {
+  L = l;
+  text('updated', `à jour à ${clock(Date.parse(l.time))}`);
+  renderTemplate(l); renderCoinbase(l); renderHeader(l); renderShares(l);
+}
+
+$('pick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]');
+  if (!b) return;
+  picked = b.dataset.k;
+  if (L) renderHeader(L);
+});
+
+async function tick() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch('/live.json', { cache: 'no-store' });
+    const l = await r.json();
+    if (!l.ok) throw new Error(l.error || 'indisponible');
+    failures = 0;
+    $('stale').style.display = 'none';
+    render(l);
+  } catch (e) {
+    if (++failures >= 2) $('stale').style.display = 'block';
+  }
+}
+tick();
+setInterval(tick, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+</script>
+</body>
+</html>

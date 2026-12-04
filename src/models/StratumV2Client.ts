@@ -1,3 +1,4 @@
+import { liveFeed } from '../services/live-feed';
 import { ConfigService } from '@nestjs/config';
 import { isPayableAddress } from '../utils/payable-address.utils';
 import { RewardSplitService } from '../reward/reward-split.service';
@@ -689,6 +690,20 @@ export class StratumV2Client {
 
         await this.ensureClientEntity(channel);
         this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v2', jobState.difficulty);
+        liveFeed.noteShare({
+            protocol: 'v2',
+            sessionId: this.entity.sessionId,
+            address: this.entity.address,
+            worker: this.entity.clientName,
+            device: this.userAgent,
+            header,
+            hash: hashBuffer,
+            difficulty: submissionDifficulty,
+            jobDifficulty: jobState.difficulty,
+            block: isBlockCandidate,
+            jobVersion: jobState.jobTemplate.block.version,
+            jobTime: jobState.jobTemplate.block.timestamp,
+        });
         try {
             await this.statistics.addShares(this.entity, jobState.difficulty);
             const now = new Date();
@@ -892,6 +907,20 @@ export class StratumV2Client {
 
         await this.ensureClientEntity(channel);
         this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v2', jobState.difficulty);
+        liveFeed.noteShare({
+            protocol: 'v2',
+            sessionId: this.entity.sessionId,
+            address: this.entity.address,
+            worker: this.entity.clientName,
+            device: this.userAgent,
+            header,
+            hash: hashBuffer,
+            difficulty: submissionDifficulty,
+            jobDifficulty: jobState.difficulty,
+            block: isBlockCandidate,
+            jobVersion: jobState.jobTemplate.block.version,
+            jobTime: jobState.jobTemplate.block.timestamp,
+        });
         try {
             await this.statistics.addShares(this.entity, jobState.difficulty);
             const now = new Date();
@@ -1130,6 +1159,7 @@ export class StratumV2Client {
             }),
             SV2_CHANNEL_MSG_FLAG,
         );
+        liveFeed.noteJob('v2', miningJob, jobTemplate.blockData.height);
 
         if (sendPrevHash) {
             await this.sendFrame(
@@ -1216,6 +1246,7 @@ export class StratumV2Client {
             }),
             SV2_CHANNEL_MSG_FLAG,
         );
+        liveFeed.noteJob('v2', miningJob, jobTemplate.blockData.height);
 
         if (sendPrevHash) {
             await this.sendFrame(

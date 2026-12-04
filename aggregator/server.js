@@ -424,6 +424,50 @@ function chartHistory(range) {
     return { range: span ? range : 'all', from: new Date(from).toISOString(), to: new Date(to).toISOString(), stepMinutes: step, points: sampled };
 }
 
+// ---------------------------------------------------------------- under the hood
+
+// The pool's live view (template, coinbase, shares) is only fetched while someone looks at it,
+// every 2 s at most, and served to every visitor from the same copy.
+const LIVE_REFRESH_MS = 2000;
+let live = { json: null, at: 0, error: null, inFlight: null };
+
+function publicShare(s) {
+    return {
+        at: s.at, protocol: s.protocol === 'v2' ? 'v2' : 'v1',
+        machine: machineName(s.worker), device: deviceLabel(s.device), address: truncate(s.address),
+        header: /^[0-9a-f]{160}$/.test(s.header) ? s.header : null,
+        hash: /^[0-9a-f]{64}$/.test(s.hash) ? s.hash : null,
+        difficulty: Number(s.difficulty) || 0, jobDifficulty: Number(s.jobDifficulty) || 0, block: !!s.block,
+        jobVersion: Number(s.jobVersion) >>> 0, jobTime: Number(s.jobTime) >>> 0,
+    };
+}
+
+function publicLive(j) {
+    readHiddenNames(Date.now());
+    const c = j.coinbase;
+    return {
+        time: j.time, poolStartedAt: j.startedAt, template: j.template, tips: j.tips, jobs: j.jobs, sharesSeen: j.sharesSeen,
+        coinbase: c && { ...c, outputs: c.outputs.map(o => ({ ...o, address: o.address && truncate(o.address) })) },
+        shares: (j.shares || []).map(publicShare),
+        best: (j.best || []).map(publicShare),
+        bestOnTip: (j.bestOnTip || []).map(publicShare),
+        machines: (j.machines || []).map(publicShare),
+    };
+}
+
+async function liveJson() {
+    if (live.json && Date.now() - live.at < LIVE_REFRESH_MS) return live.json;
+    if (!live.inFlight) {
+        live.inFlight = getJson('/api/live?shares=60', 4000)
+            .then(j => { live.json = JSON.stringify({ ok: true, ...publicLive(j) }); live.at = Date.now(); live.error = null; })
+            .catch(e => { live.error = e.name === 'AbortError' ? 'timeout' : e.message; })
+            .finally(() => { live.inFlight = null; });
+    }
+    await live.inFlight;
+    // an older copy is better than nothing; none at all means the pool does not offer this view yet
+    return live.json || JSON.stringify({ ok: false, error: live.error || 'indisponible' });
+}
+
 // ---------------------------------------------------------------- http
 
 const addressCache = new Map(); // addr -> { at, body, status }
@@ -502,6 +546,7 @@ async function handle(req, res) {
     if (p === '/data.json') return send(res, 200, dataJson);
     if (p === '/outputs.json') return send(res, 200, outputsJson);
     if (p === '/history.json') return send(res, 200, JSON.stringify(chartHistory(url.searchParams.get('range'))));
+    if (p === '/live.json') return send(res, 200, await liveJson());
     if (p === '/healthz') return send(res, data && data.upstream.ok ? 200 : 503, JSON.stringify({ ok: !!(data && data.upstream.ok), ageSeconds: data?.ageSeconds ?? null }));
 
     if (p.startsWith('/address/')) {
@@ -537,6 +582,7 @@ async function handle(req, res) {
     if (p === '/rejoindre' || p === '/join') return serveStatic(res, 'rejoindre.html');
     if (p === '/dashboard') return serveStatic(res, 'dashboard.html');
     if (p === '/verifier' || p === '/verify') return serveStatic(res, 'verifier.html');
+    if (p === '/capot' || p === '/sous-le-capot') return serveStatic(res, 'capot.html');
     return serveStatic(res, p.slice(1));
 }
 

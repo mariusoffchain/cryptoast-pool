@@ -24,6 +24,7 @@ import { AuthorizationMessage } from './stratum-messages/AuthorizationMessage';
 import { ConfigurationMessage } from './stratum-messages/ConfigurationMessage';
 import { MiningSubmitMessage } from './stratum-messages/MiningSubmitMessage';
 import { DifficultyUtils } from '../utils/difficulty.utils';
+import { liveFeed } from '../services/live-feed';
 import { StratumErrorMessage } from './stratum-messages/StratumErrorMessage';
 import { SubscriptionMessage } from './stratum-messages/SubscriptionMessage';
 import { EXTRANONCE1_SIZE_BYTES, EXTRANONCE2_SIZE_BYTES } from './stratum.constants';
@@ -598,6 +599,7 @@ export class StratumV1Client {
         if (!success) {
             return;
         }
+        liveFeed.noteJob('v1', job, jobTemplate.blockData.height);
         this.lastSentMiningJobTimestamp = jobTemplate.block.timestamp;
 
 
@@ -757,7 +759,8 @@ export class StratumV1Client {
         }
 
         // The exact integer comparison decides, the float one is kept as a second chance to submit.
-        const isBlockCandidate = DifficultyUtils.meetsCompactTarget(DifficultyUtils.calculateDifficulty(header).hashBuffer, jobTemplate.block.bits >>> 0)
+        const { hashBuffer } = DifficultyUtils.calculateDifficulty(header);
+        const isBlockCandidate = DifficultyUtils.meetsCompactTarget(hashBuffer, jobTemplate.block.bits >>> 0)
             || submissionDifficulty >= jobTemplate.blockData.networkDifficulty;
 
         if (submissionDifficulty >= jobDifficulty || isBlockCandidate) {
@@ -777,6 +780,20 @@ export class StratumV1Client {
             this.miningSubmissionHashes.add(submissionHash);
             // Credited as soon as it is accepted: neither a dead socket nor a slow database can lose valid work.
             this.rewardSplitService?.recordShare(this.clientAuthorization.address, this.clientAuthorization.worker, 'v1', jobDifficulty);
+            liveFeed.noteShare({
+                protocol: 'v1',
+                sessionId: this.extraNonceAndSessionId,
+                address: this.clientAuthorization.address,
+                worker: this.clientAuthorization.worker,
+                device: this.clientSubscription?.userAgent,
+                header,
+                hash: hashBuffer,
+                difficulty: submissionDifficulty,
+                jobDifficulty,
+                block: isBlockCandidate,
+                jobVersion: jobTemplate.block.version,
+                jobTime: jobTemplate.block.timestamp,
+            });
 
             // A block is submitted before anything is written back: a dead miner socket must not lose it.
             if (isBlockCandidate) {

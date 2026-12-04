@@ -31,6 +31,11 @@ describe('StratumV2Client share identity and difficulty', () => {
         expect(source.match(/this\.forgetSubmissionsOnNewTip\(tipKey\)/g)).toHaveLength(2);
     });
 
+    it('shows every accepted share on the live page, on both channels', () => {
+        expect(source.match(/liveFeed\.noteShare\(\{\s*protocol: 'v2'/g)).toHaveLength(2);
+        expect(source.match(/liveFeed\.noteJob\('v2', miningJob/g)).toHaveLength(2);
+    });
+
     it('refuses a time outside the job window on both channels', () => {
         expect(source.match(/jobTime \+ MAX_NTIME_AHEAD_SECONDS/g)).toHaveLength(2);
     });
