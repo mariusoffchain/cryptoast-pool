@@ -1,0 +1,9 @@
+[Unit]
+Description=Cryptoast pool status report, every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=false
+
+[Install]
+WantedBy=timers.target

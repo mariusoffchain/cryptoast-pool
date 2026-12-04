@@ -35,6 +35,11 @@ if [ -z "$HEALTH" ]; then
 else
     OVERALL=$(echo "$HEALTH" | jq -r '.overall // "unknown"')
     MODE=$(echo "$HEALTH" | jq -r '.reward.mode // "?"')
+    # early signs of the Umbrel running short of memory, before it stops answering
+    LOAD=$(echo "$HEALTH" | jq -r '.system.loadAvg1 // 0 | floor')
+    RSS=$(echo "$HEALTH" | jq -r '.system.rssMb // 0 | floor')
+    [ "$LOAD" -ge 16 ] && PROBLEMS+=("Umbrel très chargé (charge $LOAD pour 8 cœurs)")
+    [ "$RSS" -ge 1200 ] && PROBLEMS+=("mémoire de la pool anormalement haute ($RSS Mo)")
     if [ "$OVERALL" = "down" ]; then
         PROBLEMS+=("pool en état down ($(echo "$HEALTH" | jq -r '[.checks | to_entries[] | select(.value.state=="bad") | .key + ": " + .value.detail] | join("; ")'))")
     fi

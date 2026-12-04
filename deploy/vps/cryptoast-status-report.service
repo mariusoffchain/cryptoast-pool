@@ -1,0 +1,7 @@
+[Unit]
+Description=Cryptoast pool hourly status report (Telegram, silent)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cryptoast-status-report.sh

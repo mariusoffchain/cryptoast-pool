@@ -139,6 +139,12 @@ cp "$HERE/cryptoast-healthcheck.service" "$HERE/cryptoast-healthcheck.timer" /et
 systemctl daemon-reload
 systemctl enable -q --now cryptoast-healthcheck.timer
 
+echo "== hourly status report"
+cp "$HERE/status-report.sh" /usr/local/bin/cryptoast-status-report.sh && chmod +x /usr/local/bin/cryptoast-status-report.sh
+cp "$HERE/cryptoast-status-report.service" "$HERE/cryptoast-status-report.timer" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable -q --now cryptoast-status-report.timer
+
 echo "== nginx + certificate"
 render "$HERE/nginx-pool.conf" /etc/nginx/sites-available/pool
 ln -sf /etc/nginx/sites-available/pool /etc/nginx/sites-enabled/pool
