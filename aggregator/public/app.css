@@ -136,6 +136,9 @@ button.oc-cta { font-family: var(--hd); }
 .cel-box { position: relative; text-align: center; max-width: 880px; }
 .cel-title { font-family: var(--hd); font-weight: 800; font-size: clamp(3rem, 13vw, 9rem); line-height: .95; letter-spacing: -.05em; text-transform: uppercase; color: var(--fg); animation: cel-pop .7s cubic-bezier(.2, 1.5, .4, 1) .15s both; }
 .cel-height { font-family: var(--hd); font-weight: 800; font-size: clamp(2.2rem, 9vw, 6rem); line-height: 1.1; letter-spacing: -.03em; color: var(--orange); margin-top: 8px; animation: cel-up .6s ease-out .5s both; }
+.cel-finder { font-family: var(--hd); font-weight: 800; font-size: clamp(1.3rem, 3.4vw, 2rem); color: var(--orange); margin: 14px auto 0; max-width: 40rem; animation: cel-up .6s ease-out .7s both; }
+.cel-finder b { color: var(--fg); }
+.cel-finder .muted { color: var(--fg-85); font-weight: 600; }
 .cel-sub { font-size: clamp(1rem, 2.4vw, 1.3rem); color: var(--fg-85); margin: 18px auto 0; max-width: 36rem; animation: cel-up .6s ease-out .9s both; }
 .cel-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; margin-top: 26px; animation: cel-up .6s ease-out 1.2s both; }
 @keyframes cel-bg { 0% { background: #ff815e; } 35% { background: #ff815e; } 100% { background: rgba(17,17,17,.97); } }
@@ -147,6 +150,9 @@ button.oc-cta { font-family: var(--hd); }
 .found-card { background: var(--green); color: #111; border-radius: var(--r); padding: 24px 26px; margin-bottom: var(--gap); display: flex; gap: 16px 30px; align-items: center; justify-content: space-between; flex-wrap: wrap; scroll-margin-top: 60px; }
 .found-card h2 { color: #111; font-size: clamp(1.6rem, 4vw, 2.4rem); }
 .found-card p { color: rgba(17,17,17,.78); margin: 8px 0 0; max-width: 40rem; }
+.found-card .finder { color: #111; font-family: var(--hd); font-weight: 800; font-size: clamp(1.15rem, 2.6vw, 1.5rem); margin: 10px 0 0; }
+.found-card .finder .muted { color: rgba(17,17,17,.62); font-weight: 600; }
+.found-card b, .found-card .mono { color: #111; }
 .found-card .acts { display: flex; gap: 10px; flex-wrap: wrap; }
 .found-card .oc-cta { background: #111; color: var(--fg); }
 .found-card .oc-cta:hover { background: #333; }

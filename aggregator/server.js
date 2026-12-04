@@ -307,7 +307,8 @@ function build() {
         if (b && b.height != null && !blocks.some(x => x.height === b.height)) {
             // by the time the block shows up the pool already works on the next one: the figures of the found block are those of the previous poll
             const t = lastTemplate && lastTemplate.height === b.height ? lastTemplate : {};
-            blocks.push({ height: b.height, at: now, confirmed: false, address: truncate(b.minerAddress), coinbaseValue: t.coinbaseValue ?? null, paid: t.paid ?? null, participants: t.participants ?? null });
+            const finder = machines[b.minerAddress + '.' + String(b.worker || '').toLowerCase()];
+            blocks.push({ height: b.height, at: now, confirmed: false, address: truncate(b.minerAddress), worker: String(b.worker || ''), device: finder ? finder.device : null, coinbaseValue: t.coinbaseValue ?? null, paid: t.paid ?? null, participants: t.participants ?? null });
             newBlock = true;
         }
     }
@@ -319,7 +320,7 @@ function build() {
         if (b && !b.confirmed) { b.confirmed = true; b.at = Date.parse(e.time) || b.at; newBlock = true; }
     }
     if (newBlock) saveState();
-    const blocksFound = blocks.filter(b => b.confirmed).slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), inLive: b.at >= COUNT_START && b.at <= LIVE_END + PLAYER_LEAD_MS, coinbaseValue: b.coinbaseValue ?? null, paid: b.paid ?? null, participants: b.participants ?? null }));
+    const blocksFound = blocks.filter(b => b.confirmed).slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), finder: b.worker != null ? machineName(b.worker) : null, finderDevice: b.device || null, inLive: b.at >= COUNT_START && b.at <= LIVE_END + PLAYER_LEAD_MS, coinbaseValue: b.coinbaseValue ?? null, paid: b.paid ?? null, participants: b.participants ?? null }));
 
     // --- block being mined: subsidy from the height, fees are the rest of the coinbase value
     const templateHeight = health?.template?.height ?? null;

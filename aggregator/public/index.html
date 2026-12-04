@@ -197,7 +197,7 @@ function renderHome(d) {
   set('top-table', top.length ? `<tr><th>#</th><th>adresse</th><th class="r">part</th></tr>` + top.slice(0, 6).map((o, i) => `<tr><td class="muted">${i + 1}</td><td class="mono">${esc(o.address)}</td><td class="r num">${fmtSharePercent(o.sharePercent)}</td></tr>`).join('') : '');
   text('top-sub', top.length ? `${pl(rw.participants, 'adresse')} au registre, ${rw.paidParticipants} dans le bloc s’il tombait maintenant.` : !isCounting(l) && l.phase !== 'after' ? `Le registre est vide, le compteur démarre le ${fmtDateTime(countStartOf(l))}.` : 'Aucune share comptée pour l’instant.');
   const fb = ((d.pool || {}).blocksFound || []).find(x => x.inLive);
-  set('bloc', fb ? `<div class="found-card"><div><h2>Un bloc a été trouvé.</h2><p>La pool a miné le bloc ${Number(fb.height).toLocaleString('fr-FR')} le ${fmtDateTime(fb.time)}, heure de Paris. ${blockSentence(fb)}</p></div>
+  set('bloc', fb ? `<div class="found-card"><div><h2>Un bloc a été trouvé.</h2>${fb.finder ? `<p class="finder">Trouvé par ${finderHtml(fb)}</p>` : ''}<p>La pool a miné le bloc ${Number(fb.height).toLocaleString('fr-FR')} le ${fmtDateTime(fb.time)}, heure de Paris. ${fb.finder ? `La share gagnante vient de l’adresse <span class="mono">${esc(fb.address || '?')}</span>. Le trouveur n’a pas de prime. ` : ''}${blockSentence(fb)}</p></div>
     <div class="acts"><a class="oc-cta" href="/verifier">Voir ma part</a><a class="oc-cta" href="https://mempool.space/block/${Number(fb.height)}" rel="noopener">Voir le bloc</a><button class="oc-cta" type="button" id="replay">Revoir l’annonce</button></div></div>` : '');
   if (fb) $('replay').addEventListener('click', () => celebrateBlock(fb));
   tick();

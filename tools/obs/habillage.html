@@ -51,8 +51,12 @@ html.infos .cell .v { margin-top: 0; font-size: 46px; }
 #al.go #w1 { animation: slam 190ms cubic-bezier(.6, 0, 1, .7) 610ms both; }
 #al.go #w2 { animation: slam 190ms cubic-bezier(.6, 0, 1, .7) 930ms both; }
 #al.go #num div { animation: drop 560ms cubic-bezier(.3, 0, .4, 1) 1100ms both; }
-#al.go #s1 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 2300ms both, hide 260ms linear 7400ms forwards; }
-#al.go #s2 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 7700ms both; }
+#al.go #s1 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 2300ms both, hide 260ms linear 5600ms forwards; }
+#al.go #sf { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 5900ms both, hide 260ms linear 9800ms forwards; }
+#al.go #s2 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 10100ms both; }
+#al.go.nofinder #s1 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 2300ms both, hide 260ms linear 7400ms forwards; }
+#al.go.nofinder #sf { animation: none; }
+#al.go.nofinder #s2 { animation: up 320ms cubic-bezier(.2, .7, .2, 1) 7700ms both; }
 </style>
 <body>
 <div class="band" id="band">
@@ -75,6 +79,7 @@ html.infos .cell .v { margin-top: 0; font-size: 46px; }
       <div id="titre" class="an"><span id="w1">Bloc</span> <span id="w2">trouvé</span></div>
       <div id="num"><div class="an">N° <span id="n"></span></div></div>
       <div class="sub" id="s1"></div>
+      <div class="sub" id="sf"></div>
       <div class="sub" id="s2">Vérifiez votre part sur pool.offchain.media</div>
     </div></div></div></div></div>
     <div id="demo" class="an">Démonstration</div>
@@ -176,11 +181,19 @@ function drawAlert(b, t) {
   setHtml('s1', b.inLive === false ? btc + ' BTC, trouvé hors des 24 h du défi'
     : n > 1 ? btc + ' BTC partagés entre ' + fr(n) + ' mineurs' : btc + ' BTC de récompense');
 }
+// The demonstration borrows the first machine of the ranking, to show where the finder's name goes.
+function demoFinder(d) {
+  const m = d.miners && d.miners.machines && d.miners.machines.list && d.miners.machines.list[0];
+  return m ? { finder: m.name, finderDevice: m.device } : {};
+}
 function playAlert(b) {
   if (playing) return;
   playing = true;
   $('demo').style.display = DEMO ? 'block' : 'none';
   const al = $('al');
+  const finder = String(b.finder || '').trim();
+  $('sf').textContent = finder ? 'Trouvé par ' + finder + (b.finderDevice ? ' · ' + b.finderDevice : '') : '';
+  al.classList.toggle('nofinder', !finder);
   al.classList.remove('go'); void al.offsetWidth; al.classList.add('go');
   playSound();
   const t0 = performance.now();
@@ -211,7 +224,7 @@ if (DEMO) {
   onData(d => {
     if (done || !d.template) return;
     done = true;
-    document.fonts.ready.then(() => setTimeout(() => playAlert({ height: d.template.height, coinbaseValue: d.template.coinbaseValue, paid: (d.miners && d.miners.live) || 0, inLive: true }), 600));
+    document.fonts.ready.then(() => setTimeout(() => playAlert({ height: d.template.height, coinbaseValue: d.template.coinbaseValue, paid: (d.miners && d.miners.live) || 0, inLive: true, ...demoFinder(d) }), 600));
   });
   // no answer from the site: the demonstration still plays, with round figures
   setTimeout(() => { if (!done) { done = true; playAlert({ height: 978000, coinbaseValue: 312500000, paid: 0, inLive: true }); } }, 5000);

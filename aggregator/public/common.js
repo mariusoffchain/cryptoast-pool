@@ -213,6 +213,11 @@ function blocksNote(j) {
   return `<div class="oc-note found" style="margin:0 0 16px"><b>La pool a trouvé le bloc ${Number(b.height).toLocaleString('fr-FR')}</b>, le ${fmtDateTime(b.time)}. Si votre adresse était dans le bloc à ce moment-là, votre part figure dans sa transaction coinbase, visible sur un explorateur de blocs et dépensable après 100 confirmations.</div>`;
 }
 function fmtBtc3(sats) { return (sats / 1e8).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' BTC'; }
+/** who found the block: the machine name is chosen by its owner, so it is escaped */
+function finderHtml(b) {
+  if (!b || !b.finder) return '';
+  return `<b>${esc(b.finder)}</b>${b.finderDevice ? ` <span class="muted">${esc(b.finderDevice)}</span>` : ''}`;
+}
 function blockSentence(b) {
   if (!b.coinbaseValue) return 'La récompense est partagée dans le bloc, au prorata du travail de chacun.';
   return `${fmtBtc3(b.coinbaseValue)} partagés ${b.paid ? `entre ${pl(b.paid, 'adresse')}` : 'entre les mineurs'}, directement dans le bloc.`;
@@ -250,6 +255,7 @@ function celebrateBlock(b) {
   o.innerHTML = `<canvas aria-hidden="true"></canvas><div class="cel-box">
     <div class="cel-title">Bloc trouvé</div>
     <div class="cel-height num" id="cel-height">${Number(b.height).toLocaleString('fr-FR')}</div>
+    ${b.finder ? `<p class="cel-finder">Trouvé par ${finderHtml(b)}</p>` : ''}
     <p class="cel-sub">La pool vient de miner le bloc ${Number(b.height).toLocaleString('fr-FR')} de Bitcoin. ${blockSentence(b)}</p>
     <div class="cel-actions"><a class="oc-cta orange" href="/verifier">Voir ma part</a><a class="oc-cta" href="/dashboard">Voir la répartition</a><button class="oc-cta sm" type="button" id="cel-close">Fermer</button></div>
   </div>`;
