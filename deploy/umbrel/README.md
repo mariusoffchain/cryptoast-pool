@@ -73,7 +73,8 @@ wallet screen, its pin (`echo -n <addr> | sha256sum`), the live window, Telegram
 token and chat id. The pool refuses to start if the address or the pin is wrong.
 Then run `install.sh` again.
 
-Expected in the log: `Reward split enabled: fallback … 0 addresses loaded`,
+Expected in the log: `Reward split enabled: fallback … N addresses loaded` (0 on a first
+install, the addresses of the ledger after a restart inside the window),
 `Stratum V2 listening on 4444`, `Stratum server is listening on port 3333`,
 `[ALERT] 🚀 pool démarrée` (and the Telegram message).
 Check: `curl -s localhost:2299/api/reward/health | jq .overall`.

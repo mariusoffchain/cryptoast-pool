@@ -6,20 +6,41 @@ Companion dashboard: [`lido-ui`](https://github.com/KevinGuest/lido-ui) · Umbre
 
 ## Cryptoast live fork (branch `cryptoast`)
 
-This branch adds a coinbase reward split for a public 24 h solo-mining live
-(2026-12-05, 10:00 Europe/Paris). 100 % of the coinbase is split pro rata to accepted share
-difficulty; whatever cannot be paid in the coinbase goes to a single fallback
-address controlled by the operator. From there, shares below the minimum output
-are pooled and donated to OpenSats, and shares beyond the output cap are paid by
-hand from the exported ledger (`tools/repartition.py --out-excluded`).
+This branch is a modified version of [Lido](https://github.com/KevinGuest/lido), changed by
+Marius Farashi (Offchain Media) between 2026-10 and 2026-12 and distributed under the same
+GPL-3.0 licence. It adds a coinbase reward split for a public 24 h mining live
+(2026-12-05, 10:00 Europe/Paris; shares are counted from 2026-12-04, 07:00).
+
+100 % of the coinbase is split pro rata to accepted share difficulty. The 50 largest parts
+are paid in the block itself (`REWARD_MAX_OUTPUTS=51`, fallback output included). Whatever
+cannot be paid in the coinbase goes to a single fallback address controlled by the operator:
+parts below the minimum output are pooled and donated to OpenSats, parts beyond the 50
+addresses are paid by hand. Each submitted block gets a settlement file
+(`DB/reward/blocks/settlement-<height>-….json`) with the split that block carries and what
+is still owed; the hand redistribution starts from that file, because the ledger keeps
+growing after the block.
+
+Limits worth knowing before pointing a machine at it:
+
+- Stratum V1 miners rebuild the whole coinbase. With 50 payouts it is about 2.3 KB.
+  NerdMiner 1.8.3 only reads 255 bytes of it and cannot mine here. Bitaxe (ESP-Miner
+  2.15.4) copies it onto an 8 KB task stack, which is why the cap is 50 and not higher.
+- Bitcoin Core reserves about 8 000 weight units for the coinbase. The pool drops the last
+  transactions of the template until the heaviest coinbase it may build fits
+  (`src/utils/template-fit.utils.ts`).
+- Several machines may share one `address.worker`: they are listed as one row with their
+  summed hashrate.
 
 | Piece | Where |
 | --- | --- |
 | Pure split rule, self-validated before every job | `src/reward/reward-split.ts` (+ `.spec.ts`) |
 | Ledger (`share_ledger`, 5 min buckets, never pruned), exports, kill switch | `src/reward/reward-split.service.ts` |
 | Health, events, Telegram alerts | `src/reward/reward-watchdog.service.ts` |
+| Room for the coinbase in the block template | `src/utils/template-fit.utils.ts` |
+| Address check shared by authorization, split and coinbase | `src/utils/payable-address.utils.ts` |
 | Raw copy of every submitted block | `DB/reward/blocks/*.hex` (+ `.json` with decoded coinbase) |
-| Manual redistribution (Sparrow send-to-many CSV) | `tools/repartition.py` |
+| Split carried by a found block, and what is still owed | `DB/reward/blocks/settlement-*.json` |
+| Manual redistribution from a ledger (Sparrow send-to-many CSV) | `tools/repartition.py` |
 | Simulated miner (e2e and load tests) | `tools/sim-miner.js` |
 | Publish the ledger after the live (truncated addresses, served under `/exports/`) | `tools/publish-ledger.js` |
 | Public aggregator and pages (VPS) | `aggregator/` |
@@ -36,12 +57,16 @@ Endpoints (prefix `/api`):
 | `GET /reward/events?limit=100` | startup, mode changes, blocks submitted, health transitions |
 
 Kill switch: create the file `REWARD_FORCE_FALLBACK_FILE` (default `DB/FORCE_FALLBACK`)
-to pay 100 % to the fallback address within 1 s; delete it to resume the split.
+to pay 100 % to the fallback address; delete it to resume the split. It applies to jobs built
+after the file appears: jobs already sent keep their split until the next template, at most
+60 s later.
 
 Configuration: see the "Cryptoast live" block at the end of `.env.example`.
 `SV1_START_DIFFICULTY` sets the starting difficulty of SV1 sessions (Lido default 100000);
-the password `d=<n>` may raise or lower it, `mining.suggest_difficulty` always wins, and
-sessions without any share for 180 s are dropped by Lido's vardiff.
+the password `d=<n>` may raise or lower it before the first job, `mining.suggest_difficulty`
+wins when it is sent, and sessions without any share for 180 s are dropped by Lido's vardiff.
+A share is validated and credited at the difficulty its job was sent with, so a difficulty
+change only applies to later jobs.
 The pool refuses to start if `REWARD_FALLBACK_ADDRESS` is not valid for
 `NETWORK` or does not match `REWARD_FALLBACK_ADDRESS_PIN`.
 
