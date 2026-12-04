@@ -12,7 +12,7 @@ iframe.on { opacity: 1; }
 <script>
 // The pages turn by themselves, for the hours when nobody is on camera. All of them stay loaded,
 // so that each one is up to date when it comes on screen. Order and time per page: reglages.js.
-const PAGES = { dashboard: 'dashboard.html', classement: 'classement.html', capot: 'capot.html?cam=0', rejoindre: 'rejoindre.html' };
+const PAGES = { dashboard: 'dashboard.html', classement: 'classement.html', capot: 'capot.html', rejoindre: 'rejoindre.html' };
 const DEFAULT_ORDER = ['dashboard', 'classement', 'capot', 'rejoindre'];
 const extra = Q.get('src') ? 'src=' + encodeURIComponent(Q.get('src')) : '';
 const frames = {};

@@ -95,9 +95,15 @@ for (let n = 1; n <= 4; n++) {
 if (vdo) browser('Son des invités', guestsAudioLink(), 320, 180, { reroute_audio: true });
 
 // Chat on screen, per scene: [x, y, width, height, text zoom]. The message sits at the bottom of its frame.
-// Scenes left out (before the start, phone, dashboard, demonstration, autopilot) show no chat.
+// Every scene has a chat frame, where the scene leaves room (asked by Marius on 2026-12-04).
 const colonne = [1488, 720, 408, 240, 0.85];
 const CHAT_AT = {
+  'Avant le début': [80, 760, 1000, 200, 1],
+  'Téléphone': [40, 500, 560, 440, 1],
+  'Dashboard': [730, 50, 560, 260, 1],
+  'DÉMO bloc trouvé': [36, 520, 700, 350, 1],
+  // the autopilot pages all leave the bottom right free (the camera place of their scenes)
+  'Pilote automatique': [1420, 660, 460, 300, 1],
   'Plein écran': [36, 520, 700, 350, 1],
   'Écran + caméra': colonne,
   // the column above the camera is 177 px wide, too narrow to read: the chat sits on the corner of the screen
