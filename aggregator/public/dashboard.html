@@ -100,6 +100,12 @@
           <button class="oc-cta sm" data-key="bestShare">Meilleure share</button>
         </div>
       </div>
+      <div class="tabs" id="ranges" style="margin-top:10px">
+        <button class="oc-cta sm" data-range="1h">1 h</button>
+        <button class="oc-cta sm" data-range="6h">6 h</button>
+        <button class="oc-cta sm" data-range="24h">24 h</button>
+        <button class="oc-cta sm on" data-range="all">Tout</button>
+      </div>
       <div id="chart"></div>
       <div class="muted small" id="chart-sub"></div>
     </section>
@@ -176,9 +182,10 @@
 </div>
 <script src="/common.js"></script>
 <script>
-let LIVE = null, HIST = null, OUT = null, chartKey = 'hashRate';
+let LIVE = null, HIST = null, OUT = null, chartKey = 'hashRate', chartRange = 'all';
+const RANGE_TEXT = { '1h': 'Dernière heure.', '6h': '6 dernières heures.', '24h': '24 dernières heures.', all: 'Depuis l’ouverture du registre.' };
 const CHARTS = {
-  hashRate: [fmtHash, 'Hashrate de la pool, 1 relevé par minute.'],
+  hashRate: [fmtHash, 'Hashrate de la pool.'],
   miners: [v => `${Math.round(v)} mineurs`, 'Mineurs connectés au même moment.'],
   participants: [v => `${Math.round(v)} adresses`, 'Adresses ayant au moins 1 share comptée au registre.'],
   pCum: [fmtProb, 'Probabilité d’avoir déjà trouvé 1 bloc avec le travail fourni depuis le début.'],
@@ -188,9 +195,16 @@ function renderChart() {
   if (!HIST) return;
   const [fmt, sub] = CHARTS[chartKey];
   drawChart($('chart'), HIST.points, chartKey, fmt, { from: Date.parse(HIST.from), to: Date.parse(HIST.to) });
-  text('chart-sub', sub);
+  text('chart-sub', `${sub} ${RANGE_TEXT[HIST.range] || ''}${HIST.stepMinutes > 1 ? ` 1 point toutes les ${HIST.stepMinutes} min.` : ' 1 point par minute.'}`);
 }
-async function loadHistory() { try { HIST = await (await fetch('/history.json', { cache: 'no-store' })).json(); renderChart(); } catch {} }
+async function loadHistory() {
+  const range = chartRange;
+  try {
+    const h = await (await fetch('/history.json' + (range === 'all' ? '' : '?range=' + range), { cache: 'no-store' })).json();
+    if (range !== chartRange) return; // another period was chosen meanwhile
+    HIST = h; renderChart();
+  } catch {}
+}
 async function loadOutputs() { try { OUT = await (await fetch('/outputs.json', { cache: 'no-store' })).json(); renderOutputs(); } catch {} }
 function renderOutputs() {
   if (!OUT) return;
@@ -253,6 +267,9 @@ function tickClock() {
   else if (now < end) el.textContent = `heure de Paris · écoulé ${fmtDuration((now - start) / 1000)} · restant ${fmtDuration((end - now) / 1000)}`;
   else el.textContent = 'heure de Paris · live terminé';
 }
+document.querySelectorAll('#ranges button').forEach(b => b.addEventListener('click', () => {
+  chartRange = b.dataset.range; document.querySelectorAll('#ranges button').forEach(x => x.classList.toggle('on', x === b)); loadHistory();
+}));
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
   chartKey = b.dataset.key; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); renderChart();
 }));
