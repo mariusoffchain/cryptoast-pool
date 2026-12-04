@@ -146,6 +146,9 @@ function connect() {
     } else if (m.op === 2) {
       ready = true; etat('OBS connecté', true); $('connexion').style.display = 'none';
       appliquer(true);
+    } else if (m.op === 5 && (m.d.eventType === 'CurrentSceneCollectionChanged' || m.d.eventType === 'SceneCollectionListChanged')) {
+      // another collection has its own guest sources: they get the places again
+      setTimeout(() => appliquer(true), 1500);
     } else if (m.op === 7 && pending[m.d.requestId]) {
       pending[m.d.requestId](m.d); delete pending[m.d.requestId];
     }
