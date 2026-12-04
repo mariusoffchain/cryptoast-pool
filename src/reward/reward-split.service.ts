@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { Repository } from 'typeorm';
 
 import { BlockSubmittedEvent, poolEvents, RewardModeEvent } from './pool-events';
-import { computeSplit, fallbackOnly, isValidAddressForNetwork, PayoutOutput, RewardNetwork, SplitConfig, SplitResult, validateOutputs } from './reward-split';
+import { computeSplit, entitlementsOf, fallbackOnly, isValidAddressForNetwork, PayoutOutput, RewardNetwork, SplitConfig, SplitResult, validateOutputs } from './reward-split';
 import { ShareLedgerEntity } from './share-ledger.entity';
 
 /** CSV field with doubled quotes; control characters would break the line structure. */
@@ -85,7 +85,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
     private lastComputedAt: number | null = null;
     private lastMode: string | null = null;
     private forcedCache: { at: number; value: boolean } = { at: 0, value: false };
-    private recentSplits: { at: number; coinbaseValue: number; result: SplitResult }[] = [];
+    private recentSplits: { at: number; coinbaseValue: number; result: SplitResult; weights: [string, number][] }[] = [];
     private readonly onBlockSubmitted = (e: BlockSubmittedEvent) => this.writeSettlement(e);
 
     private timers: NodeJS.Timeout[] = [];
@@ -101,7 +101,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
             fallbackAddress: this.normalizeAddress(this.configService.get('REWARD_FALLBACK_ADDRESS') || ''),
             network,
             minOutput: parseInt(this.configService.get('REWARD_MIN_OUTPUT') || '2100'),
-            maxOutputs: parseInt(this.configService.get('REWARD_MAX_OUTPUTS') || '250'),
+            maxOutputs: parseInt(this.configService.get('REWARD_MAX_OUTPUTS') || '51'),
         };
         this.windowStart = this.parseDate(this.configService.get('REWARD_WINDOW_START'));
         this.windowEnd = this.parseDate(this.configService.get('REWARD_WINDOW_END'));
@@ -125,6 +125,9 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
             if (actual !== pin) {
                 throw new Error(`REWARD_FALLBACK_ADDRESS does not match REWARD_FALLBACK_ADDRESS_PIN (sha256 ${actual})`);
             }
+        } else if (this.config.network === 'mainnet') {
+            // A typo in the address would send the fallback output, up to the whole reward, to someone else.
+            throw new Error('REWARD_FALLBACK_ADDRESS_PIN is required on mainnet (sha256 of the fallback address)');
         } else {
             console.warn('REWARD_FALLBACK_ADDRESS_PIN not set: fallback address is not pinned');
         }
@@ -143,7 +146,10 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         this.timers.forEach(t => clearInterval(t));
         this.timers = [];
         poolEvents.off('blockSubmitted', this.onBlockSubmitted);
-        await this.flush();
+        // A write may be running, and shares may arrive while it runs: flush until nothing is left.
+        for (let pass = 0; pass < 5 && (this.flushInProgress || this.pending.size > 0); pass++) {
+            await this.flush();
+        }
         await this.exportAll();
     }
 
@@ -242,7 +248,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
             return;
         }
         const now = Date.now();
-        this.recentSplits.push({ at: now, coinbaseValue, result });
+        this.recentSplits.push({ at: now, coinbaseValue, result, weights: [...this.totals.entries()] });
         while (this.recentSplits.length > RECENT_SPLIT_MAX || (this.recentSplits.length > 1 && now - this.recentSplits[0].at > RECENT_SPLIT_MS)) {
             this.recentSplits.shift();
         }
@@ -265,6 +271,33 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
                 .join('|');
             const inBlock = key(e.coinbaseOutputs);
             const match = [...this.recentSplits].reverse().find(s => key(s.result.outputs) === inBlock) || null;
+            const paid = new Map<string, number>();
+            for (const o of e.coinbaseOutputs) {
+                if (o.address && o.value > 0) {
+                    const address = this.normalizeAddress(o.address);
+                    paid.set(address, (paid.get(address) || 0) + o.value);
+                }
+            }
+            // Rights are frozen with the split the block carries: the same pro rata as the split, for every
+            // address of the ledger at that moment. In fallback mode nobody is paid in the block, so everybody
+            // is still owed their part: an empty list here would hide that debt.
+            const weights = match ? match.weights : [...this.totals.entries()];
+            const reward = match ? match.coinbaseValue : e.coinbaseOutputs.reduce((sum, o) => sum + (o.value > 0 ? o.value : 0), 0);
+            const entitlements = entitlementsOf(weights, reward, this.config).map(x => {
+                // The fallback output also carries what is owed to others: it does not count as a payment to a miner.
+                const paidInBlock = x.address === this.config.fallbackAddress ? 0 : (paid.get(x.address) || 0);
+                const owed = Math.max(0, x.entitled - paidInBlock);
+                return {
+                    ...x,
+                    paidInBlock,
+                    owed,
+                    settle: owed === 0 ? 'paid-in-block'
+                        : x.address === this.config.fallbackAddress ? 'operator-own-part'
+                        : !x.payable ? 'invalid-address'
+                        : x.entitled < this.config.minOutput ? 'below-min-output'
+                        : 'pay-by-hand',
+                };
+            });
             const settlement = {
                 time: new Date(e.at).toISOString(),
                 height: e.height,
@@ -274,19 +307,21 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
                 fallbackAddress: this.config.fallbackAddress,
                 minOutput: this.config.minOutput,
                 maxOutputs: this.config.maxOutputs,
-                // false: the coinbase matches no recent split (forced fallback is the usual reason); use ledgerAtSubmission.
+                // false: the coinbase matches no split of the last 10 min; rights are then computed from the ledger at submission.
                 matched: match != null,
                 splitComputedAt: match ? new Date(match.at).toISOString() : null,
                 mode: match ? match.result.mode : null,
                 reason: match ? (match.result.reason || null) : null,
-                coinbaseValue: match ? match.coinbaseValue : null,
-                totalWeight: match ? match.result.totalWeight : null,
+                coinbaseValue: reward,
+                totalWeight: weights.reduce((sum, [, w]) => sum + w, 0),
                 paidInBlock: e.coinbaseOutputs.filter(o => o.address && o.value > 0),
-                stillOwed: match ? match.result.excluded : null,
+                fallbackOutput: paid.get(this.config.fallbackAddress) || 0,
+                owedTotal: entitlements.reduce((sum, x) => sum + (x.settle === 'operator-own-part' ? 0 : x.owed), 0),
+                entitlements,
                 ledgerAtSubmission: {
                     time: new Date().toISOString(),
                     ledgerSha256: this.ledgerHash(),
-                    totals: [...this.totals.entries()].sort((a, b) => b[1] - a[1]).map(([address, weight]) => ({ address, weight })),
+                    totals: [...this.totals.entries()].sort((x, y) => y[1] - x[1]).map(([address, weight]) => ({ address, weight })),
                 },
             };
             const dir = path.join(this.snapshotDir, 'blocks');
@@ -455,12 +490,28 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         this.ledgerVersion++;
     }
 
-    private flushing = false;
+    private flushInProgress: Promise<void> | null = null;
     public async flush(): Promise<void> {
-        if (!this.enabled || this.flushing || this.pending.size === 0) {
+        if (!this.enabled) {
             return;
         }
-        this.flushing = true;
+        if (this.flushInProgress) {
+            // Do not start a second writer, but let the caller wait for the one that is running.
+            await this.flushInProgress;
+            return;
+        }
+        if (this.pending.size === 0) {
+            return;
+        }
+        this.flushInProgress = this.writePending();
+        try {
+            await this.flushInProgress;
+        } finally {
+            this.flushInProgress = null;
+        }
+    }
+
+    private async writePending(): Promise<void> {
         const batch = [...this.pending];
         this.pending = new Map();
         let written = 0;
@@ -485,8 +536,6 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
                 const cur = this.pending.get(k);
                 if (cur) { cur.weight += inc.weight; cur.count += inc.count; } else { this.pending.set(k, inc); }
             }
-        } finally {
-            this.flushing = false;
         }
     }
 

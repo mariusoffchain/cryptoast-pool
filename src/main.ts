@@ -67,6 +67,19 @@ async function bootstrap() {
     console.error('Unhandled rejection', reason);
   });
 
+  // The API has no accounts. Reading stays open to the local network and the relay; anything that changes
+  // the pool (notification targets, key rotation, share injection) is only served to the machine itself.
+  app.getHttpAdapter().getInstance().addHook('onRequest', (request, reply, done) => {
+    const ip = String(request.ip || '');
+    const local = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+    const readOnly = request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS';
+    if (!local && !readOnly) {
+      reply.code(403).send({ statusCode: 403, message: 'Only available from the pool host' });
+      return;
+    }
+    done();
+  });
+
   app.enableCors();
   useContainer(app.select(AppModule), { fallbackOnErrors: true });
 

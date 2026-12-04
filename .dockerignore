@@ -11,3 +11,7 @@ DB
 dist
 regtest
 *.log
+# not needed by the pool image; tools/obs may hold local files with stream credentials
+tools
+aggregator
+deploy

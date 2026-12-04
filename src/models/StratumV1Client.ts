@@ -23,6 +23,7 @@ import { RewardSplitService } from '../reward/reward-split.service';
 import { AuthorizationMessage } from './stratum-messages/AuthorizationMessage';
 import { ConfigurationMessage } from './stratum-messages/ConfigurationMessage';
 import { MiningSubmitMessage } from './stratum-messages/MiningSubmitMessage';
+import { DifficultyUtils } from '../utils/difficulty.utils';
 import { StratumErrorMessage } from './stratum-messages/StratumErrorMessage';
 import { SubscriptionMessage } from './stratum-messages/SubscriptionMessage';
 import { EXTRANONCE1_SIZE_BYTES, EXTRANONCE2_SIZE_BYTES } from './stratum.constants';
@@ -34,7 +35,13 @@ const TRUE_DIFF_ONE = 2.695953529101131e67;
 const BLOCKED_USER_AGENT_LOG_INTERVAL_MS = 60 * 1000;
 const VALIDATION_ERROR_LOG_INTERVAL_MS = 60 * 1000;
 /** Cap duplicate-share set so long blocks / stalled tips cannot grow forever. */
-const MAX_SUBMISSION_HASHES = 10_000;
+// Accepted shares remembered per connection until the next block of the network. Never trimmed while their
+// jobs are still valid: an entry that leaves the set early could be sent again and credited again.
+const MAX_SUBMISSION_HASHES = 20_000;
+// BIP320: the only version bits a miner may roll.
+const VERSION_ROLLING_MASK = 0x1fffe000;
+// A block is refused by the network when its time is more than 2 h ahead.
+const MAX_NTIME_AHEAD_SECONDS = 7000;
 const MAX_TRACKED_JOBS = 1_000;
 const MAX_CLIENT_DIFFICULTY = 1e13;
 
@@ -708,6 +715,22 @@ export class StratumV1Client {
         const nonce = parseInt(submission.nonce, 16);
         const timestamp = parseInt(submission.ntime, 16);
 
+        // Work that could never become a valid block is not a share: version bits outside the rolling mask,
+        // or a time before the job's or too far ahead of it.
+        const jobTime = jobTemplate.block.timestamp;
+        if (((versionMask >>> 0) & ~VERSION_ROLLING_MASK) !== 0 || timestamp < jobTime || timestamp > jobTime + MAX_NTIME_AHEAD_SECONDS) {
+            const err = new StratumErrorMessage(
+                submission.id,
+                eStratumErrorCode.OtherUnknown,
+                'Invalid version bits or ntime').response();
+            const success = await this.write(err);
+            if (!success) {
+                return false;
+            }
+            await this.recordRejectedShare();
+            return false;
+        }
+
         const header = job.buildHeaderBuffer(
             jobTemplate,
             versionMask,
@@ -733,15 +756,30 @@ export class StratumV1Client {
             return false;
         }
 
-        if (submissionDifficulty >= jobDifficulty) {
-            // Remember accepted shares only, oldest out first: rejected submissions cannot push a share out of the set.
-            if (this.miningSubmissionHashes.size >= MAX_SUBMISSION_HASHES) {
-                this.miningSubmissionHashes.delete(this.miningSubmissionHashes.values().next().value);
+        // The exact integer comparison decides, the float one is kept as a second chance to submit.
+        const isBlockCandidate = DifficultyUtils.meetsCompactTarget(DifficultyUtils.calculateDifficulty(header).hashBuffer, jobTemplate.block.bits >>> 0)
+            || submissionDifficulty >= jobTemplate.blockData.networkDifficulty;
+
+        if (submissionDifficulty >= jobDifficulty || isBlockCandidate) {
+            // The set is only emptied when the network finds a block. Full before that: refuse, never forget.
+            if (this.miningSubmissionHashes.size >= MAX_SUBMISSION_HASHES && !isBlockCandidate) {
+                const err = new StratumErrorMessage(
+                    submission.id,
+                    eStratumErrorCode.OtherUnknown,
+                    'Too many shares on this block, raise the difficulty').response();
+                const success = await this.write(err);
+                if (!success) {
+                    return false;
+                }
+                await this.recordRejectedShare();
+                return false;
             }
             this.miningSubmissionHashes.add(submissionHash);
+            // Credited as soon as it is accepted: neither a dead socket nor a slow database can lose valid work.
+            this.rewardSplitService?.recordShare(this.clientAuthorization.address, this.clientAuthorization.worker, 'v1', jobDifficulty);
 
             // A block is submitted before anything is written back: a dead miner socket must not lose it.
-            if (submissionDifficulty >= jobTemplate.blockData.networkDifficulty) {
+            if (isBlockCandidate) {
                 console.log('!!! BLOCK FOUND !!!');
                 const updatedJobBlock = job.copyAndUpdateBlock(
                     jobTemplate,
@@ -784,7 +822,6 @@ export class StratumV1Client {
                 return false;
             }
             await this.ensureClientEntity();
-            this.rewardSplitService?.recordShare(this.entity.address, this.entity.clientName, 'v1', jobDifficulty);
             try {
                 await this.statistics.addShares(this.entity, jobDifficulty);
                 const now = new Date();

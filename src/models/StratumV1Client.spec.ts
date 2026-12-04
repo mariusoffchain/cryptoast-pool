@@ -550,6 +550,7 @@ describe('StratumV1Client', () => {
         };
         jest.spyOn(stratumV1JobsService, 'getJobById').mockReturnValue(miningJob as any);
         jest.spyOn(stratumV1JobsService, 'getJobTemplateById').mockReturnValue({
+            block: { timestamp: parseInt(MockRecording1.TIME, 16), bits: 0x1d00ffff },
             blockData: { networkDifficulty: 1e12, height: 1 },
         } as any);
 
@@ -593,7 +594,7 @@ describe('StratumV1Client', () => {
                 copyAndUpdateBlock: jest.fn().mockReturnValue({ toHex: () => 'blockhex' }),
             };
             jest.spyOn(stratumV1JobsService, 'getJobById').mockReturnValue(job as any);
-            jest.spyOn(stratumV1JobsService, 'getJobTemplateById').mockReturnValue({ blockData: { networkDifficulty, height: 1 } } as any);
+            jest.spyOn(stratumV1JobsService, 'getJobTemplateById').mockReturnValue({ block: { timestamp: 0x64b3f3ec, bits: 0x1d00ffff }, blockData: { networkDifficulty, height: 1 } } as any);
         };
 
         it('credits one share once, however it is rewritten or whichever own job id carries it', async () => {
@@ -621,6 +622,36 @@ describe('StratumV1Client', () => {
             (client as any).sessionDifficulty = 1000;
             await (client as any).handleMiningSubmission(SUBMIT('1'));
             expect(recordShare).toHaveBeenCalledWith(expect.anything(), 'bitaxe3', 'v1', 4);
+        });
+
+        it('refuses version bits outside the rolling mask and a time outside the job window', async () => {
+            arm(8);
+            (client as any).jobDifficulties.set('1', 4);
+            await (client as any).handleMiningSubmission(SUBMIT('1', 'c708000000000000', '64b3f3ec', 'ed460d91', 'ffffffff'));
+            await (client as any).handleMiningSubmission(SUBMIT('1', 'c708000000000000', '00000000'));
+            await (client as any).handleMiningSubmission(SUBMIT('1', 'c708000000000000', '74b3f3ec'));
+            expect(recordShare).not.toHaveBeenCalled();
+            expect(submitBlock).not.toHaveBeenCalled();
+        });
+
+        it('refuses new shares rather than forgetting old ones when the set is full', async () => {
+            arm(8);
+            (client as any).jobDifficulties.set('1', 4);
+            await (client as any).handleMiningSubmission(SUBMIT('1'));
+            for (let i = 0; i < 20_000; i++) {
+                (client as any).miningSubmissionHashes.add('filler' + i);
+            }
+            await (client as any).handleMiningSubmission(SUBMIT('1', 'c708000000000000', '64b3f3ec', '00000001'));
+            await (client as any).handleMiningSubmission(SUBMIT('1'));
+            expect(recordShare).toHaveBeenCalledTimes(1);
+        });
+
+        it('credits a valid share even when the answer cannot be written', async () => {
+            arm(8);
+            (client as any).write = jest.fn().mockResolvedValue(false);
+            (client as any).jobDifficulties.set('1', 4);
+            await (client as any).handleMiningSubmission(SUBMIT('1'));
+            expect(recordShare).toHaveBeenCalledTimes(1);
         });
 
         it('keeps accepted shares in the duplicate set when rejected submissions flood in', async () => {

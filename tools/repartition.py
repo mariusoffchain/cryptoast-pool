@@ -281,6 +281,13 @@ def main():
                 if len(mine) != len(theirs):
                     print(f"  length {len(mine)} vs {len(theirs)}")
 
+    if compare_failed and (args.out or args.out_excluded):
+        # A payment file must never come out of a computation that disagrees with the pool,
+        # and one written by an earlier run is left untouched.
+        print("NO FILE WRITTEN: the computation does not match the pool, fix the mismatch first")
+        args.out = None
+        args.out_excluded = None
+
     if args.out:
         with open(args.out, "w", newline="") as f:
             w = csv.writer(f)

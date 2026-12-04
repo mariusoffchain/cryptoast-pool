@@ -26,7 +26,7 @@ A container on the host network reaches both through the Docker bridge
 
 ```bash
 # on the Mac, from the pool/ folder
-rsync -az --delete --exclude node_modules --exclude DB --exclude dist --exclude regtest --exclude .git --exclude .env --exclude '*.log' ./ umbrel:cryptoast-pool/
+rsync -az --delete --exclude node_modules --exclude DB --exclude dist --exclude regtest --exclude .git --exclude .env --exclude '*.log' --exclude 'tools/obs/*.local.*' --exclude 'tools/obs/Liens*' --exclude 'tools/obs/son' --exclude 'tools/obs/Live 24 h.json' ./ umbrel:cryptoast-pool/
 ssh umbrel 'VPS_WG_PUBKEY=<relay public key> ~/cryptoast-pool/deploy/umbrel/prepare.sh'
 ```
 
@@ -95,4 +95,4 @@ the first start (the SV2 public key published on the page derives from it).
 | Restart | `sudo docker compose up -d pool` after a change of `.env` (a plain `restart` does not read `.env` again and also restarts the tunnel). The ledger is written on shutdown, exports survive, miners reconnect |
 | Update code | rsync from the Mac (step 2), then `sudo bash ~/cryptoast-pool/deploy/umbrel/install.sh` |
 | Raw block copy | `ls ~/cryptoast-live/DB/reward/blocks/`. The pool already retries `submitblock` 10 times when the node does not answer. By hand, a block is too large for a command-line argument: pipe it, `bitcoin-cli -stdin submitblock < file.hex` (inside the Bitcoin container, `docker exec -i <container> bitcoin-cli -stdin submitblock < file.hex`). « duplicate » means the node already has it |
-| After a block | `DB/reward/blocks/settlement-<height>-….json` holds the split that block really carries: `paidInBlock`, and `stillOwed` with the amount owed to each address left out of the block (`over-max-outputs`: pay by hand, `below-min-output`: OpenSats). Start the hand redistribution from this file, not from the final ledger, which keeps growing after the block. `matched: false` (forced fallback): recompute from `ledgerAtSubmission.totals` |
+| After a block | `DB/reward/blocks/settlement-<height>-….json` holds the split that block really carries: `entitlements` lists every address with `entitled`, `paidInBlock`, `owed` and `settle` (`paid-in-block`, `pay-by-hand`, `below-min-output` for OpenSats, `operator-own-part`), and `owedTotal` is what the fallback output must redistribute. Start the hand redistribution from this file, not from the final ledger, which keeps growing after the block. In fallback mode everybody is listed as owed |

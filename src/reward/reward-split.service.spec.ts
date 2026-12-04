@@ -184,7 +184,12 @@ describe('RewardSplitService block settlement and exports', () => {
         expect(s.matched).toBe(true);
         expect(s.coinbaseValue).toBe(1_000_000);
         expect(s.paidInBlock.map(o => o.address).sort()).toEqual([A, B, FALLBACK].sort());
-        expect(s.stillOwed).toEqual([expect.objectContaining({ address: C, reason: 'over-max-outputs', owed: 100_000 })]);
+        const byAddress = Object.fromEntries(s.entitlements.map(x => [x.address, x]));
+        expect(byAddress[A]).toMatchObject({ entitled: 600_000, paidInBlock: 600_000, owed: 0, settle: 'paid-in-block' });
+        expect(byAddress[C]).toMatchObject({ entitled: 100_000, paidInBlock: 0, owed: 100_000, settle: 'pay-by-hand' });
+        expect(s.entitlements).toHaveLength(3);
+        expect(s.owedTotal).toBe(100_000);
+        expect(s.fallbackOutput).toBe(100_000);
         expect(s.ledgerAtSubmission.totals).toHaveLength(4);
     });
 
@@ -196,8 +201,44 @@ describe('RewardSplitService block settlement and exports', () => {
         poolEvents.emit('blockSubmitted', { hash: 'cd'.repeat(32), height: 124, response: 'SUCCESS!', file: null, at: Date.now(), coinbaseOutputs: [{ address: FALLBACK, value: 1_000_000 }] });
         const [s] = settlements(dir);
         expect(s.matched).toBe(false);
-        expect(s.stillOwed).toBeNull();
+        expect(s.entitlements).toEqual([expect.objectContaining({ address: A, entitled: 1_000_000, paidInBlock: 0, owed: 1_000_000, settle: 'pay-by-hand' })]);
         expect(s.ledgerAtSubmission.totals).toEqual([{ address: A, weight: 600 }]);
+    });
+
+    it('lists everybody as owed when the block was mined in fallback mode', async () => {
+        const { service, dir, config } = makeService({ REWARD_MIN_OUTPUT: '1' });
+        created.push(service);
+        await service.onModuleInit();
+        service.recordShare(A, 'w', 'v1', 750);
+        service.recordShare(B, 'w', 'v1', 250);
+        fs.writeFileSync(config.REWARD_FORCE_FALLBACK_FILE, '');
+        const outputs = service.getPayouts(100_000, A);
+        expect(outputs).toEqual([{ address: FALLBACK, value: 100_000 }]);
+        poolEvents.emit('blockSubmitted', { hash: 'ef'.repeat(32), height: 125, response: 'SUCCESS!', file: null, at: Date.now(), coinbaseOutputs: outputs });
+        const [s] = settlements(dir);
+        expect(s.matched).toBe(true);
+        expect(s.mode).toBe('fallback');
+        expect(s.owedTotal).toBe(100_000);
+        expect(s.entitlements.map(x => [x.address, x.owed, x.settle])).toEqual([[A, 75_000, 'pay-by-hand'], [B, 25_000, 'pay-by-hand']]);
+    });
+
+    it('waits for a write in progress and writes what arrived meanwhile before stopping', async () => {
+        const written: number[] = [];
+        let release: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const repo = {
+            find: async () => [],
+            query: async (_sql: string, params: any[]) => { if (written.length === 0) { await gate; } written.push(params[4]); },
+        };
+        const { service } = makeService({}, repo);
+        await service.onModuleInit();
+        service.recordShare(A, 'w', 'v1', 100);
+        const first = service.flush();
+        service.recordShare(B, 'w', 'v1', 200);
+        const stopping = service.onModuleDestroy();
+        release();
+        await Promise.all([first, stopping]);
+        expect(written.sort()).toEqual([100, 200]);
     });
 
     it('writes worker names so that they cannot shift the columns of ledger.csv', async () => {

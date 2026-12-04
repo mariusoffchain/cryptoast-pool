@@ -65,8 +65,10 @@ const DEFAULT_TARGET_SHARES_PER_MINUTE = 2;
 const DEFAULT_MAX_SOCKET_BUFFER_BYTES = 256 * 1024;
 const DEFAULT_SOCKET_WRITE_TIMEOUT_MS = 2_000;
 /** Cap duplicate-share set so long-lived sessions cannot grow forever. */
-const MAX_SUBMISSION_HASHES = 10_000;
+const MAX_SUBMISSION_HASHES = 20_000;
 const CLIENT_UPDATE_MIN_INTERVAL_MS = 10_000;
+// A block is refused by the network when its time is more than 2 h ahead.
+const MAX_NTIME_AHEAD_SECONDS = 7000;
 /** Keep a bounded window of recent jobs per channel across mempool refreshes. */
 const MAX_CHANNEL_JOBS = 32;
 const BIP320_CONSENSUS_VERSION_MASK = 0xe0001fff;
@@ -130,6 +132,7 @@ export class StratumV2Client {
     private nextJobId = 1;
     private readonly channels = new Map<number, ChannelState>();
     private submissionHashes = new Set<string>();
+    private submissionTipKey: string | null = null;
     private readonly backgroundWork: NodeJS.Timeout[] = [];
     private lastSentMiningJobTimestamp: number | null = null;
     private readonly targetSharesPerMinute: number;
@@ -587,6 +590,17 @@ export class StratumV2Client {
             return;
         }
 
+        // A time before the job's, or too far ahead of it, could never make a valid block.
+        const jobTime = jobState.jobTemplate.block.timestamp;
+        if ((submission.ntime >>> 0) < jobTime || (submission.ntime >>> 0) > jobTime + MAX_NTIME_AHEAD_SECONDS) {
+            await this.sendShareError(
+                submission.channelId,
+                submission.sequenceNumber,
+                Sv2SubmitSharesErrorCode.INVALID_JOB_ID,
+            );
+            return;
+        }
+
         const versionMask = (submitVersion ^ jobVersion) & ~BIP320_CONSENSUS_VERSION_MASK;
 
         const header = jobState.miningJob.buildHeaderBuffer(
@@ -627,7 +641,14 @@ export class StratumV2Client {
             return;
         }
 
-        this.rememberSubmission(submissionKey);
+        if (!this.rememberSubmission(submissionKey) && !isBlockCandidate) {
+            await this.sendShareError(
+                submission.channelId,
+                submission.sequenceNumber,
+                Sv2SubmitSharesErrorCode.DUPLICATE_SHARE,
+            );
+            return;
+        }
 
         if (isBlockCandidate) {
             console.log('!!! BLOCK FOUND (SV2) !!!');
@@ -774,6 +795,17 @@ export class StratumV2Client {
             return;
         }
 
+        // A time before the job's, or too far ahead of it, could never make a valid block.
+        const jobTime = jobState.jobTemplate.block.timestamp;
+        if ((submission.ntime >>> 0) < jobTime || (submission.ntime >>> 0) > jobTime + MAX_NTIME_AHEAD_SECONDS) {
+            await this.sendShareError(
+                submission.channelId,
+                submission.sequenceNumber,
+                Sv2SubmitSharesErrorCode.INVALID_JOB_ID,
+            );
+            return;
+        }
+
         const header = Buffer.alloc(80);
         // Always hash with the version the miner actually used (ESP-Miner rolls BIP320 bits).
         header.writeUInt32LE(submitVersion, 0);
@@ -813,7 +845,14 @@ export class StratumV2Client {
             return;
         }
 
-        this.rememberSubmission(submissionKey);
+        if (!this.rememberSubmission(submissionKey) && !isBlockCandidate) {
+            await this.sendShareError(
+                submission.channelId,
+                submission.sequenceNumber,
+                Sv2SubmitSharesErrorCode.DUPLICATE_SHARE,
+            );
+            return;
+        }
 
         if (isBlockCandidate) {
             console.log('!!! BLOCK FOUND (SV2 extended) !!!');
@@ -1067,6 +1106,7 @@ export class StratumV2Client {
         if (sendPrevHash || jobTemplate.blockData.clearJobs) {
             channel.jobs.clear();
         }
+        this.forgetSubmissionsOnNewTip(tipKey);
 
         channel.jobs.set(jobId, {
             miningJob,
@@ -1147,6 +1187,7 @@ export class StratumV2Client {
         if (sendPrevHash || jobTemplate.blockData.clearJobs) {
             channel.jobs.clear();
         }
+        this.forgetSubmissionsOnNewTip(tipKey);
 
         channel.jobs.set(jobId, {
             miningJob,
@@ -1211,11 +1252,24 @@ export class StratumV2Client {
         return jobId;
     }
 
-    private rememberSubmission(submissionKey: string): void {
+    /**
+     * Remembers an accepted share. Returns false when the set is full: an entry is never dropped while its job
+     * may still be valid, because a forgotten share could be sent again and credited again.
+     */
+    private rememberSubmission(submissionKey: string): boolean {
         if (this.submissionHashes.size >= MAX_SUBMISSION_HASHES) {
-            this.submissionHashes.delete(this.submissionHashes.values().next().value);
+            return false;
         }
         this.submissionHashes.add(submissionKey);
+        return true;
+    }
+
+    /** A new tip makes every earlier job invalid on every channel: only then can the remembered shares go. */
+    private forgetSubmissionsOnNewTip(tipKey: string): void {
+        if (this.submissionTipKey !== tipKey) {
+            this.submissionHashes.clear();
+            this.submissionTipKey = tipKey;
+        }
     }
 
     private trimChannelJobs(channel: ChannelState): void {

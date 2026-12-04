@@ -16,8 +16,14 @@ REPORT=$LIVE/install-report.txt
 echo "== 1/4 image du tunnel"
 docker build -q -t cryptoast-link:live "$CODE/deploy/umbrel/link"
 echo "== 2/4 image de la pool (plusieurs minutes la première fois)"
-docker build -t cryptoast-pool:live "$CODE" 2>&1 | tee "$LIVE/build.log" | grep -E "^#[0-9]+ (DONE|ERROR|CACHED)|ERROR|naming to" || true
-docker image inspect cryptoast-pool:live >/dev/null
+# The build log is filtered for reading, but it is the build's own exit status that decides: an image left by
+# an earlier build must not make a failed build look like a success.
+if ! docker build -t cryptoast-pool:live "$CODE" > "$LIVE/build.log" 2>&1; then
+    tail -n 40 "$LIVE/build.log"
+    echo "build de la pool en échec, installation arrêtée (journal : $LIVE/build.log)"
+    exit 1
+fi
+grep -E "^#[0-9]+ (DONE|CACHED)|naming to" "$LIVE/build.log" || true
 
 cd "$LIVE"
 echo "== 3/4 tunnel, pare-feu, copie des exports"

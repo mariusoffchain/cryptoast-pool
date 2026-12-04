@@ -194,3 +194,32 @@ export function validateOutputs(outputs: PayoutOutput[], coinbaseValue: number, 
     }
     return { ok: true };
 }
+
+export interface Entitlement {
+    address: string;
+    weight: number;
+    /** sats this address is due for a reward of `coinbaseValue`, with the pro rata of computeSplit */
+    entitled: number;
+    /** false: the address cannot be written in a transaction, and is left out of the pro rata like in computeSplit */
+    payable: boolean;
+}
+
+/**
+ * What each address of a ledger is due for a given reward, whatever was or was not paid in the block.
+ * Same integer pro rata and same order as computeSplit, so that the amounts match the outputs of a split.
+ */
+export function entitlementsOf(weights: Iterable<[string, number]>, coinbaseValue: number, config: SplitConfig): Entitlement[] {
+    const rows: { address: string; rawWeight: number; weight: bigint; payable: boolean }[] = [];
+    for (const [address, rawWeight] of weights) {
+        if (!Number.isFinite(rawWeight) || rawWeight <= 0) {
+            continue;
+        }
+        const payable = isValidAddressForNetwork(address, config.network);
+        rows.push({ address, rawWeight, weight: payable ? BigInt(Math.round(rawWeight * WEIGHT_SCALE)) : 0n, payable });
+    }
+    const totalWeight = rows.reduce((acc, r) => acc + r.weight, 0n);
+    const reward = BigInt(Math.max(0, Math.floor(coinbaseValue)));
+    return rows
+        .map(r => ({ address: r.address, weight: r.rawWeight, entitled: totalWeight > 0n ? Number((r.weight * reward) / totalWeight) : 0, payable: r.payable }))
+        .sort((a, b) => (a.entitled === b.entitled ? (a.address < b.address ? -1 : 1) : b.entitled - a.entitled));
+}

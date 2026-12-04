@@ -62,6 +62,6 @@ export function maxCoinbaseOutputs(env: NodeJS.ProcessEnv = process.env): number
     if (String(env.REWARD_SPLIT_ENABLED).toLowerCase() !== 'true') {
         return 1;
     }
-    const n = parseInt(env.REWARD_MAX_OUTPUTS || '250');
-    return Number.isFinite(n) && n > 0 ? n : 250;
+    const n = parseInt(env.REWARD_MAX_OUTPUTS || '51');
+    return Number.isFinite(n) && n > 0 ? n : 51;
 }

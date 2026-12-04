@@ -16,9 +16,15 @@ are paid in the block itself (`REWARD_MAX_OUTPUTS=51`, fallback output included)
 cannot be paid in the coinbase goes to a single fallback address controlled by the operator:
 parts below the minimum output are pooled and donated to OpenSats, parts beyond the 50
 addresses are paid by hand. Each submitted block gets a settlement file
-(`DB/reward/blocks/settlement-<height>-….json`) with the split that block carries and what
-is still owed; the hand redistribution starts from that file, because the ledger keeps
-growing after the block.
+(`DB/reward/blocks/settlement-<height>-….json`): for every address of the ledger when the
+block's split was computed, what it was entitled to, what the block paid it and what it is
+still owed (`entitlements`, `owedTotal`). In fallback mode the block pays nobody, so the
+file lists everybody as owed. The hand redistribution starts from that file, because the
+ledger keeps growing after the block.
+
+After `REWARD_WINDOW_END` no new share is counted, and a block found later is still split
+on the ledger as it stood at the end. Create the kill-switch file to send later blocks to
+the fallback address instead.
 
 Limits worth knowing before pointing a machine at it:
 
@@ -30,6 +36,10 @@ Limits worth knowing before pointing a machine at it:
   (`src/utils/template-fit.utils.ts`).
 - Several machines may share one `address.worker`: they are listed as one row with their
   summed hashrate.
+- The ledger lives in the memory of 1 process and is written to SQLite every 10 s and on
+  shutdown. Run a single process: with a cluster each worker would split on its own shares.
+- The API has no accounts. Requests that change something (notification settings, key
+  rotation, share injection) are only accepted from the machine itself.
 
 | Piece | Where |
 | --- | --- |
@@ -68,7 +78,7 @@ wins when it is sent, and sessions without any share for 180 s are dropped by Li
 A share is validated and credited at the difficulty its job was sent with, so a difficulty
 change only applies to later jobs.
 The pool refuses to start if `REWARD_FALLBACK_ADDRESS` is not valid for
-`NETWORK` or does not match `REWARD_FALLBACK_ADDRESS_PIN`.
+`NETWORK` or does not match `REWARD_FALLBACK_ADDRESS_PIN`. The pin is required on mainnet.
 
 Tests: `npm test -- src/reward` (unit) and, on regtest,
 `node tools/sim-miner.js --addresses regtest/miners.txt --clients 3 --diff 0.0005 --duration 40`

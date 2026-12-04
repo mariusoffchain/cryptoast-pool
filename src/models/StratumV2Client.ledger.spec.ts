@@ -23,8 +23,15 @@ describe('StratumV2Client share identity and difficulty', () => {
         expect(source).not.toMatch(/addShares\([^)]*channel\.sessionDifficulty/);
     });
 
-    it('identifies a share by its header and only forgets shares when the connection resets', () => {
+    it('identifies a share by its header and never trims the set of remembered shares', () => {
         expect(source.match(/const submissionKey = header\.toString\('hex'\);/g)).toHaveLength(2);
-        expect(source.match(/this\.submissionHashes\.clear\(\)/g)).toHaveLength(1);
+        // emptied when the connection resets and when the tip changes, nowhere else
+        expect(source.match(/this\.submissionHashes\.clear\(\)/g)).toHaveLength(2);
+        expect(source).not.toMatch(/this\.submissionHashes\.delete\(/);
+        expect(source.match(/this\.forgetSubmissionsOnNewTip\(tipKey\)/g)).toHaveLength(2);
+    });
+
+    it('refuses a time outside the job window on both channels', () => {
+        expect(source.match(/jobTime \+ MAX_NTIME_AHEAD_SECONDS/g)).toHaveLength(2);
     });
 });
