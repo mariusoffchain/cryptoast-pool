@@ -68,6 +68,8 @@ describe('LiveFeed', () => {
         expect(snap.best.map(s => s.difficulty)).toEqual([50, 20, 7, 3, 2, 1]);
         expect(snap.shares.map(s => s.difficulty)).toEqual([2, 20, 1]);
         expect(snap.machines).toHaveLength(2);
+        expect(new Set(snap.machines.map(m => m.machineId)).size).toBe(2);
+        expect(snap.machines[0].machineId).toMatch(/^[0-9a-f]{8}$/);
         expect(snap.shares[0].hash).toBe('02'.repeat(32));
 
         feed.noteTemplate({ ...tpl, height: 11, previousBlockHash: 'bb', clearJobs: true });

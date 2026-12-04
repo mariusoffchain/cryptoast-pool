@@ -65,8 +65,12 @@
   .hdr .k small { display: block; font-weight: 400; color: var(--fg-62); font-size: .78rem; }
   .hdr .v .mono { display: block; font-size: .82rem; overflow-wrap: anywhere; word-break: break-all; }
   .hdr .v .d { display: block; color: var(--fg-62); font-size: .85rem; overflow-wrap: anywhere; word-break: break-word; }
-  .hdr .rolled .k { color: var(--orange); }
-  .hdr .rolled .mono { color: var(--orange); }
+  .hdr .k.f-input { color: var(--fg-62); }
+  .hex .rolled { text-decoration: underline dotted; text-underline-offset: 3px; }
+  .hdr .rolled .mono { text-decoration: underline dotted; text-underline-offset: 3px; }
+  .rawlabel { display: block; font-size: .8rem; color: var(--fg-62); margin: 0 0 4px; }
+  .hashline { font-family: var(--mono); font-size: .82rem; overflow-wrap: anywhere; word-break: break-all; margin: 8px 0 16px; color: var(--fg-40); }
+  .hashline b { color: var(--orange); font-weight: 400; }
   .tries { margin: 14px 0 0; font-family: var(--hd); font-weight: 500; font-size: 1.05rem; }
 
   .target { font-family: var(--mono); font-size: .8rem; color: var(--fg-62); margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -139,9 +143,13 @@
     </section>
 
     <section class="oc-card c7"><span class="oc-label">L’en-tête que hachent les machines</span>
-      <p class="why">80 octets. Une machine les hache des milliards de fois par seconde en changeant le nonce, et parfois l’heure, la version ou l’extranonce. Elle n’envoie que les essais qui passent la difficulté de sa share. Voici le dernier reçu de chaque machine.</p>
+      <p class="why">80 octets, à ne pas confondre avec la coinbase. Une machine les hache des milliards de fois par seconde en changeant le nonce, et parfois l’heure, la version ou l’extranonce. Elle n’envoie que les essais qui passent la difficulté de sa share. Voici le dernier reçu de chaque machine, en brut puis champ par champ. Les parties soulignées ont été changées par la machine.</p>
       <div class="pick" id="pick"></div>
-      <div class="hdr" id="hdr"><div class="muted">en attente d’une share</div></div>
+      <span class="rawlabel">En-tête brut, 80 octets</span>
+      <pre class="hex" id="hdr-raw">en attente d’une share</pre>
+      <span class="rawlabel" style="margin-top:8px">Son hash (double SHA-256), lu comme dans les explorateurs</span>
+      <p class="hashline" id="hdr-hash">–</p>
+      <div class="hdr" id="hdr"></div>
       <p class="tries" id="tries"></p>
     </section>
 
@@ -231,33 +239,46 @@ function renderCoinbase(l) {
   text('cb-sum', `${fmtNum(c.sizeBytes)} octets, ${fmtNum(c.weight)} unités de poids, ${fmtBtc3(c.outputsTotal)} versés au total.`);
 }
 
-function headerRows(s) {
-  const h = s.header, field = (a, b) => h.slice(a * 2, b * 2);
-  const version = parseInt(rev(field(0, 4)), 16) >>> 0, time = parseInt(rev(field(68, 72)), 16), nonce = parseInt(rev(field(76, 80)), 16) >>> 0;
+// [first byte, last byte, colour] of each header field, in header order
+const HEADER_FIELDS = [[0, 4, 'f-version'], [4, 36, 'f-input'], [36, 68, 'f-tag'], [68, 72, 'f-height'], [72, 76, 'f-witness'], [76, 80, 'f-value']];
+
+function headerView(s) {
+  const h = s.header, field = i => h.slice(HEADER_FIELDS[i][0] * 2, HEADER_FIELDS[i][1] * 2);
+  const version = parseInt(rev(field(0)), 16) >>> 0, time = parseInt(rev(field(3)), 16), nonce = parseInt(rev(field(5)), 16) >>> 0;
   const rows = [
-    ['Version', 'règles suivies', field(0, 4), `0x${version.toString(16)}`, version !== s.jobVersion ? 'bits de version changés par la machine' : 'telle qu’envoyée par la pool'],
-    ['Bloc précédent', 'le dernier bloc du réseau', field(4, 36), rev(field(4, 36)), 'le même pour toutes les machines'],
-    ['Racine de Merkle', 'résumé de toutes les transactions', field(36, 68), '', 'propre à chaque machine, puisqu’elle contient son extranonce'],
-    ['Heure', 'horodatage du bloc', field(68, 72), new Date(time * 1000).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), time !== s.jobTime ? `avancée de ${time - s.jobTime} s par la machine` : 'telle qu’envoyée par la pool'],
-    ['Difficulté', 'cible du réseau, compressée', field(72, 76), `0x${rev(field(72, 76))}`, 'la même pour toutes les machines'],
-    ['Nonce', 'le compteur que la machine fait tourner', field(76, 80), fmtNum(nonce), 'changé à chaque essai'],
+    ['Version', 'règles suivies', `0x${version.toString(16)}`, version !== s.jobVersion ? 'bits de version changés par la machine' : 'telle qu’envoyée par la pool'],
+    ['Bloc précédent', 'le dernier bloc du réseau', rev(field(1)), 'le même pour toutes les machines'],
+    ['Racine de Merkle', 'résumé de toutes les transactions, coinbase comprise', '', 'propre à chaque machine, puisque sa coinbase contient son extranonce'],
+    ['Heure', 'horodatage du bloc', new Date(time * 1000).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), time !== s.jobTime ? `avancée de ${time - s.jobTime} s par la machine` : 'telle qu’envoyée par la pool'],
+    ['Difficulté', 'cible du réseau, compressée', `0x${rev(field(4))}`, 'la même pour toutes les machines'],
+    ['Nonce', 'le compteur que la machine fait tourner', fmtNum(nonce), 'changé à chaque essai'],
   ];
   const rolled = i => i === 2 || i === 5 || (i === 0 && version !== s.jobVersion) || (i === 3 && time !== s.jobTime);
-  return rows.map((r, i) => `<div class="k${rolled(i) ? ' rolled' : ''}">${r[0]}<small>${r[1]}</small></div><div class="v${rolled(i) ? ' rolled' : ''}"><span class="mono">${r[2]}</span><span class="d">${r[3] ? `${esc(r[3])}, ` : ''}${esc(r[4])}</span></div>`).join('');
+  const cls = i => HEADER_FIELDS[i][2] + (rolled(i) ? ' rolled' : '');
+  return {
+    raw: HEADER_FIELDS.map((f, i) => `<span class="${cls(i)}" title="${esc(rows[i][0])}">${field(i)}</span>`).join(''),
+    rows: rows.map((r, i) => `<div class="k ${HEADER_FIELDS[i][2]}">${r[0]}<small>${r[1]}</small></div><div class="v${rolled(i) ? ' rolled' : ''}"><span class="mono ${HEADER_FIELDS[i][2]}">${field(i)}</span><span class="d">${r[2] ? `${esc(r[2])}, ` : ''}${esc(r[3])}</span></div>`).join(''),
+  };
 }
 
-function machineKey(s) { return `${s.machine}|${s.address}|${s.device}|${s.protocol}`; }
+function machineKey(s) { return s.id || `${s.machine}|${s.address}|${s.device}|${s.protocol}`; }
+const machineOrder = s => `${s.machine}|${s.device}|${s.protocol}|${s.id || ''}`;
 
 function renderHeader(l) {
   // listed by name, so that the buttons do not move every 2 s
-  const list = (l.machines || []).slice().sort((a, b) => machineKey(a).localeCompare(machineKey(b), 'fr'));
+  const list = (l.machines || []).slice().sort((a, b) => machineOrder(a).localeCompare(machineOrder(b), 'fr'));
+  // several machines under one name are numbered, in a stable order
+  const seen = {}, label = s => { const k = `${s.machine}|${s.device}`; seen[k] = (seen[k] || 0) + 1; return seen[k]; };
+  const nth = list.map(label), dup = list.map(s => seen[`${s.machine}|${s.device}`] > 1);
   if (!list.length) return;
   const keys = list.map(machineKey);
   if (!picked || !keys.includes(picked)) picked = machineKey(l.machines[0]);
-  set('pick', list.map((s, i) => `<button class="oc-cta sm${keys[i] === picked ? ' on' : ''}" data-k="${esc(keys[i])}">${esc(s.machine)}<span class="muted"> · ${esc(s.device)}</span></button>`).join(''));
+  set('pick', list.map((s, i) => `<button class="oc-cta sm${keys[i] === picked ? ' on' : ''}" data-k="${esc(keys[i])}">${esc(s.machine)}${dup[i] ? ` ${nth[i]}` : ''}<span class="muted"> · ${esc(s.device)}</span></button>`).join(''));
   const s = list[keys.indexOf(picked)];
-  $('hdr').classList.toggle('muted', false);
-  set('hdr', headerRows(s));
+  const view = headerView(s);
+  set('hdr-raw', view.raw);
+  set('hdr-hash', hashHtml(s.hash));
+  set('hdr', view.rows);
   const tries = s.jobDifficulty * TWO32;
   text('tries', `Reçu ${ago(Date.parse(l.time) - s.at)}, en ${s.protocol.toUpperCase()}. Il faut en moyenne ${fmtBig(tries)} d’essais pour en trouver 1 qui passe la difficulté de sa share (${fmtCompact(s.jobDifficulty)}).`);
 }

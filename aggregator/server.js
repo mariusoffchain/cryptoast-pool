@@ -433,7 +433,7 @@ let live = { json: null, at: 0, error: null, inFlight: null };
 
 function publicShare(s) {
     return {
-        at: s.at, protocol: s.protocol === 'v2' ? 'v2' : 'v1',
+        at: s.at, id: /^[0-9a-f]{8}$/.test(s.machineId) ? s.machineId : null, protocol: s.protocol === 'v2' ? 'v2' : 'v1',
         machine: machineName(s.worker), device: deviceLabel(s.device), address: truncate(s.address),
         header: /^[0-9a-f]{160}$/.test(s.header) ? s.header : null,
         hash: /^[0-9a-f]{64}$/.test(s.hash) ? s.hash : null,

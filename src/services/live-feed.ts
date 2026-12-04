@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import * as bitcoinjs from 'bitcoinjs-lib';
 
 import { MiningJob } from '../models/MiningJob';
@@ -35,6 +36,8 @@ export interface LiveShareInput {
 
 export interface LiveShare {
     at: number;
+    /** opaque and stable for a connection: tells apart machines that share one address.worker */
+    machineId: string;
     protocol: 'v1' | 'v2';
     address: string;
     worker: string;
@@ -161,8 +164,10 @@ export class LiveFeed {
     public noteShare(s: LiveShareInput): void {
         try {
             this.sharesSeen[s.protocol]++;
+            const key = `${s.protocol}|${s.sessionId}`;
             const share: LiveShare = {
                 at: Date.now(),
+                machineId: createHash('sha256').update(key).digest('hex').slice(0, 8),
                 protocol: s.protocol,
                 address: s.address,
                 worker: s.worker,
@@ -180,7 +185,6 @@ export class LiveFeed {
             this.best = this.insertBest(this.best, share);
             this.bestOnTip = this.insertBest(this.bestOnTip, share);
 
-            const key = `${s.protocol}|${s.sessionId}`;
             this.machines.delete(key);
             this.machines.set(key, share);
             if (this.machines.size > MAX_MACHINES) this.machines.delete(this.machines.keys().next().value);
