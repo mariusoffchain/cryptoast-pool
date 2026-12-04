@@ -116,6 +116,16 @@ systemctl daemon-reload && systemctl enable --now cryptoast-reset-debut.timer
 
 Change the date in the timer if `LIVE_START` moves.
 
+Disabled on 2026-12-04: share counting opened that morning (`COUNT_START`, `REWARD_WINDOW_START`
+= 2026-12-04T06:00:00Z) and the pool restart dropped every connection at that time, so the
+ranking already restarts from the opening of the ledger.
+
+## Share counting before the live (2026-12-04)
+
+`COUNT_START` in `/etc/cryptoast/vps.env` must equal `REWARD_WINDOW_START` of the pool. The site
+then treats the ledger as open (shares, ranking, best share, cumulative chances) while `LIVE_START`
+still drives the countdown, the Twitch player and the live clock of OBS.
+
 ## Machine names
 
 Machine names (after the dot of the username) are public in the dashboard ranking. Names with

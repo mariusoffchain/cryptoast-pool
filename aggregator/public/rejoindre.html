@@ -102,8 +102,9 @@
     <div class="oc-grid c2">
       <div>
         <h2>1 % des shares, 1 % de la récompense.</h2>
-        <p>Pas de prime au trouveur, pas de commission. Le partage est écrit dans la transaction coinbase du bloc lui-même. Si le bloc tombe, vous êtes payé par le réseau Bitcoin, pas par nous. Il y a 3 exceptions, décrites ici : une part trop petite, un bloc déjà plein d’adresses, et le mode repli.</p>
+        <p>Pas de prime au trouveur, pas de commission. Le partage est écrit dans la transaction coinbase du bloc lui-même. Si le bloc tombe, vous êtes payé par le réseau Bitcoin, pas par nous.</p>
         <ul class="oc-list">
+          <li><b>Comptage des shares</b> : du <span id="countstart">…</span> à la fin du live, le <span id="countend">…</span>, heure de Paris.</li>
           <li><b>Votre adresse</b> doit être une adresse dont vous détenez les clés, jamais une adresse d’exchange. Ne la changez pas pendant le live. Le paiement, s’il a lieu, est dépensable après 100 confirmations.</li>
           <li><b>Part minimale</b> : <span id="minout">…</span>. En dessous, les parts sont regroupées et versées à <a href="https://opensats.org/" rel="noopener">OpenSats</a>, qui finance les contributeurs de Bitcoin et du logiciel libre. La transaction du don est publiée avec le registre.</li>
           <li><b>Au plus <span id="maxout">…</span> adresses</b> dans le bloc. Au-delà, les plus petites parts sont payées à la main après le live, depuis l’adresse de repli, à l’adresse de minage inscrite au registre.</li>
@@ -144,7 +145,7 @@
     <div class="oc-section-head"><span class="oc-label"><span class="n">04</span>Mon adresse est-elle vue ?</span></div>
     <div class="oc-grid c2" style="align-items:start">
       <div>
-        <p>Entrez l’adresse utilisée comme identifiant. Avant le live, la page dit si votre mineur est bien connecté. Pendant le live, elle donne votre part, votre rang et le montant que vous recevriez.</p>
+        <p>Entrez l’adresse utilisée comme identifiant. Avant l’ouverture du registre, la page dit si votre mineur est bien connecté. Ensuite, elle donne votre part, votre rang et le montant que vous recevriez.</p>
         <div class="oc-field">
           <div class="grow"><input class="oc-input mono" type="text" id="addr" placeholder="bc1q… ou 1… ou 3…" autocomplete="off" spellcheck="false" aria-label="Adresse bitcoin"></div>
           <button class="oc-cta orange" id="check">Vérifier</button>
@@ -196,6 +197,7 @@ function renderIndex(d) {
   text('rule', r.text || '');
   text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
   text('maxout', r.maxOutputs ?? '–');
+  if (d.live) { text('countstart', fmtDateTime(countStartOf(d.live))); text('countend', fmtDateTime(d.live.end)); }
   text('fallback', r.fallbackAddress || '–');
   if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
   renderPhaseBadge(l);

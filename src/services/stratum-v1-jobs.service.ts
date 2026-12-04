@@ -8,6 +8,7 @@ import { MiningJob } from '../models/MiningJob';
 import { IBlockTemplate } from '../models/bitcoin-rpc/IBlockTemplate';
 import { IMiningInfo } from '../models/bitcoin-rpc/IMiningInfo';
 import { BitcoinRpcService } from './bitcoin-rpc.service';
+import { fitTemplateForCoinbase, maxCoinbaseOutputs } from '../utils/template-fit.utils';
 
 export interface IJobTemplate {
 
@@ -44,6 +45,7 @@ export class StratumV1JobsService {
     private lastWorkSignature: string;
     /** Keeps the shared job pipeline subscribed for the process lifetime. */
     private readonly pipelineKeepAlive: Subscription;
+    private readonly maxOutputs = maxCoinbaseOutputs();
 
     constructor(
         private readonly bitcoinRpcService: BitcoinRpcService
@@ -97,12 +99,17 @@ export class StratumV1JobsService {
                 }
                 this.lastWorkSignature = workSignature;
 
+                const fit = fitTemplateForCoinbase(blockTemplate.transactions, blockTemplate.coinbasevalue, this.maxOutputs);
+                if (fit.dropped > 0) {
+                    console.log(`Template trimmed for the coinbase: ${fit.dropped} transactions dropped, ${blockTemplate.coinbasevalue - fit.coinbasevalue} sats of fees given up`);
+                }
+
                 return {
                     version: blockTemplate.version,
                     bits: parseInt(blockTemplate.bits, 16),
                     prevHash: this.convertToLittleEndian(blockTemplate.previousblockhash),
-                    transactions: blockTemplate.transactions.map(t => bitcoinjs.Transaction.fromHex(t.data)),
-                    coinbasevalue: blockTemplate.coinbasevalue,
+                    transactions: fit.transactions.map(t => bitcoinjs.Transaction.fromHex(t.data)),
+                    coinbasevalue: fit.coinbasevalue,
                     timestamp,
                     networkDifficulty: this.calculateNetworkDifficulty(parseInt(blockTemplate.bits, 16)),
                     clearJobs,

@@ -9,7 +9,7 @@
  *
  * Env (see deploy/vps/vps.env.example): POOL_UPSTREAM, POOL_API_PORT,
  * AGGREGATOR_PORT, AGGREGATOR_POLL_SECONDS, POOL_DOMAIN, POOL_SV1_PORT,
- * POOL_SV2_PORT, LIVE_START, LIVE_END, EXPORTS_DIR, STATE_DIR,
+ * POOL_SV2_PORT, LIVE_START, LIVE_END, COUNT_START, EXPORTS_DIR, STATE_DIR,
  * TWITCH_CHANNEL, X_LIVE_URL, HIDDEN_NAMES_FILE (all optional).
  */
 const http = require('node:http');
@@ -27,6 +27,8 @@ const SV1_TLS_PORT = parseInt(env('POOL_SV1_TLS_PORT', '')) || null; // Stratum 
 const SV2_PUBLIC = env('SV2_PUBLIC', 'false') === 'true'; // SV2 port open on the relay
 const LIVE_START = Date.parse(env('LIVE_START', '2026-12-05T09:00:00Z'));
 const LIVE_END = Date.parse(env('LIVE_END', '2026-12-06T09:00:00Z'));
+// Shares can start counting before the stream (REWARD_WINDOW_START of the pool). Defaults to the start of the live.
+const COUNT_START = Date.parse(env('COUNT_START', env('LIVE_START', '2026-12-05T09:00:00Z')));
 const EXPORTS_DIR = env('EXPORTS_DIR', '/srv/cryptoast/exports');
 const STATE_FILE = path.join(env('STATE_DIR', '/var/lib/cryptoast'), 'aggregator-state.json');
 const TWITCH_CHANNEL = env('TWITCH_CHANNEL', '').replace(/[^a-zA-Z0-9_]/g, '');
@@ -92,12 +94,16 @@ function fmtProbability(p) {
 // The pool writes its events for the operator. Outside the window an empty ledger is expected, not an error.
 function publicEvent(e) {
     const idle = e.kind === 'rewardMode' && /outside window, no shares/.test(e.message || '');
-    const message = clean(e.message, 200).replace('REPLI (outside window, no shares)', 'compteur à l’arrêt hors du live');
+    const message = clean(e.message, 200).replace('REPLI (outside window, no shares)', 'compteur à l’arrêt');
     return { time: e.time, kind: e.kind, level: idle ? 'info' : e.level, message };
 }
 
 function phaseAt(now) {
     return now < LIVE_START ? 'before' : now > LIVE_END ? 'after' : 'live';
+}
+
+function countingAt(now) {
+    return now >= COUNT_START && now <= LIVE_END;
 }
 
 // ---------------------------------------------------------------- state
@@ -121,11 +127,11 @@ let lastGoodAt = 0;
 function loadState() {
     try {
         const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-        const cut = Date.now() - 48 * 3600_000;
+        const cut = Date.now() - 72 * 3600_000;
         if (Array.isArray(s.history)) history = s.history.filter(p => p && p.t > cut);
-        if (Array.isArray(s.ledgerLog)) ledgerLog = s.ledgerLog.filter(e => e && e.t >= LIVE_START - 3600_000);
-        if (s.baseline && s.baseline.windowStart === LIVE_START) baseline = s.baseline;
-        if (s.liveBest && s.liveBest.windowStart === LIVE_START) liveBest = s.liveBest;
+        if (Array.isArray(s.ledgerLog)) ledgerLog = s.ledgerLog.filter(e => e && e.t >= COUNT_START - 3600_000);
+        if (s.baseline && s.baseline.windowStart === COUNT_START) baseline = s.baseline;
+        if (s.liveBest && s.liveBest.windowStart === COUNT_START) liveBest = s.liveBest;
         if (s.machines && typeof s.machines === 'object') machines = s.machines;
         if (Array.isArray(s.blocks)) blocks = s.blocks;
         console.log(`state restored: ${history.length} history points, ${ledgerLog.length} ledger entries`);
@@ -178,7 +184,7 @@ async function poll() {
  * while the window is open happened inside the window.
  */
 function trackLiveBest(workers, now) {
-    const inWindow = now >= LIVE_START && now <= LIVE_END;
+    const inWindow = countingAt(now);
     const seen = new Set();
     for (const w of workers) {
         const id = w.sessionId;
@@ -186,11 +192,11 @@ function trackLiveBest(workers, now) {
         if (!id) continue;
         seen.add(id);
         const known = sessionBest.get(id);
-        const startedInWindow = Date.parse(w.startTime) >= LIVE_START;
+        const startedInWindow = Date.parse(w.startTime) >= COUNT_START;
         const isNewRecord = known === undefined ? startedInWindow : best > known;
         sessionBest.set(id, Math.max(best, known || 0));
         if (inWindow && isNewRecord && best > ((liveBest && liveBest.value) || 0)) {
-            liveBest = { windowStart: LIVE_START, value: best, at: now, address: truncate(w.address), device: deviceLabel(w.userAgent), name: String(w.name || '') };
+            liveBest = { windowStart: COUNT_START, value: best, at: now, address: truncate(w.address), device: deviceLabel(w.userAgent), name: String(w.name || '') };
         }
         trackMachine(w, best, now, inWindow, isNewRecord);
     }
@@ -205,7 +211,7 @@ function trackLiveBest(workers, now) {
 function trackMachine(w, best, now, inWindow, isNewRecord) {
     if (!w.address) return;
     const key = w.address + '.' + String(w.name || '').toLowerCase();
-    const scope = now >= LIVE_START ? LIVE_START : null;
+    const scope = now >= COUNT_START ? COUNT_START : null;
     let m = machines[key];
     if (!m || m.windowStart !== scope) {
         if (now > LIVE_END) return;
@@ -218,7 +224,7 @@ function trackMachine(w, best, now, inWindow, isNewRecord) {
 
 function machineRanking(now) {
     readHiddenNames(now);
-    const scope = now >= LIVE_START ? LIVE_START : null;
+    const scope = now >= COUNT_START ? COUNT_START : null;
     for (const [key, m] of Object.entries(machines)) if (m.windowStart !== scope) delete machines[key];
     const list = Object.values(machines);
     return {
@@ -239,6 +245,7 @@ function build() {
     const upstreamOk = !!(sources.health && !sources.health.error);
     if (upstreamOk) lastGoodAt = now;
     const phase = phaseAt(now);
+    const counting = now >= COUNT_START;
 
     // --- miners
     const workers = Array.isArray(client?.workers) ? client.workers : [];
@@ -260,12 +267,12 @@ function build() {
     const pCumulative = difficulty ? fmtProbability(1 - Math.exp(-totalWeight / difficulty)) : 0;
     const pFull24h = difficulty && hashRate > 0 ? fmtProbability(1 - Math.exp(-(hashRate * 86400) / (difficulty * TWO32))) : 0;
     // before the live there is no live record yet: show the best share of the pool since it started (rehearsals)
-    const bestShare = phase === 'before' ? (Number(info?.bestDifficulty) || 0) : ((liveBest && liveBest.value) || 0);
+    const bestShare = !counting ? (Number(info?.bestDifficulty) || 0) : ((liveBest && liveBest.value) || 0);
 
     // --- shares counted by the pool: since the window opened once it has, since the pool started before
     let accepted = info?.sharesAccepted ?? null, rejected = info?.sharesRejected ?? null, sharesScope = 'pool';
-    if (phase !== 'before' && accepted != null) {
-        if (!baseline || baseline.windowStart !== LIVE_START || accepted < baseline.accepted) baseline = { windowStart: LIVE_START, accepted, rejected: rejected || 0, at: now };
+    if (counting && accepted != null) {
+        if (!baseline || baseline.windowStart !== COUNT_START || accepted < baseline.accepted) baseline = { windowStart: COUNT_START, accepted, rejected: rejected || 0, at: now };
         accepted -= baseline.accepted; rejected = Math.max(0, (rejected || 0) - baseline.rejected); sharesScope = 'live';
     }
 
@@ -274,7 +281,7 @@ function build() {
     if (upstreamOk && minute !== lastHistoryMinute) {
         lastHistoryMinute = minute;
         history.push({ t: minute * 60000, hashRate, miners: (liveV1 || 0) + (liveV2 || 0), weight: totalWeight, bestShare, participants: reward?.participants ?? 0, pCum: pCumulative });
-        if (history.length > 2880) history.splice(0, history.length - 2880);
+        if (history.length > 4320) history.splice(0, history.length - 4320);
         const slot = Math.floor(now / 300_000) * 300_000;
         if (reward?.ledgerSha256 && totalWeight > 0 && (!ledgerLog.length || ledgerLog[ledgerLog.length - 1].t < slot)) {
             ledgerLog.push({ t: slot, sha: reward.ledgerSha256, participants: reward.participants, weight: totalWeight });
@@ -294,7 +301,7 @@ function build() {
         }
     }
     if (newBlock) saveState();
-    const blocksFound = blocks.slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), inLive: b.at >= LIVE_START && b.at <= LIVE_END + PLAYER_LEAD_MS, coinbaseValue: b.coinbaseValue ?? null, paid: b.paid ?? null, participants: b.participants ?? null }));
+    const blocksFound = blocks.slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), inLive: b.at >= COUNT_START && b.at <= LIVE_END + PLAYER_LEAD_MS, coinbaseValue: b.coinbaseValue ?? null, paid: b.paid ?? null, participants: b.participants ?? null }));
 
     // --- block being mined: subsidy from the height, fees are the rest of the coinbase value
     const templateHeight = health?.template?.height ?? null;
@@ -314,6 +321,7 @@ function build() {
         upstream: { ok: upstreamOk, lastGoodAt: lastGoodAt ? new Date(lastGoodAt).toISOString() : null, errors },
         live: {
             start: new Date(LIVE_START).toISOString(), end: new Date(LIVE_END).toISOString(), phase,
+            countStart: new Date(COUNT_START).toISOString(), counting: countingAt(now),
             elapsedSeconds: Math.max(0, Math.min(now, LIVE_END) - LIVE_START) / 1000 | 0,
             remainingSeconds: remainingMs / 1000 | 0,
             twitchChannel: TWITCH_CHANNEL || null, xUrl: X_LIVE_URL || null,
@@ -359,11 +367,11 @@ function build() {
         chances: {
             expectedBlockSeconds, pRemainingWindow: pRemaining, pCumulativeSinceStart: pCumulative, pFull24h,
             expectedBlocks: difficulty ? totalWeight / difficulty : null,
-            bestShare, bestShareScope: phase === 'before' ? 'pool' : 'live',
-            bestShareAt: phase !== 'before' && liveBest ? new Date(liveBest.at).toISOString() : null,
-            bestShareAddress: phase !== 'before' && liveBest ? liveBest.address : null,
-            bestShareDevice: phase !== 'before' && liveBest ? liveBest.device : null,
-            bestShareName: phase !== 'before' && liveBest && liveBest.name != null ? machineName(liveBest.name) : null,
+            bestShare, bestShareScope: !counting ? 'pool' : 'live',
+            bestShareAt: counting && liveBest ? new Date(liveBest.at).toISOString() : null,
+            bestShareAddress: counting && liveBest ? liveBest.address : null,
+            bestShareDevice: counting && liveBest ? liveBest.device : null,
+            bestShareName: counting && liveBest && liveBest.name != null ? machineName(liveBest.name) : null,
             bestShareRatio: difficulty ? bestShare / difficulty : null, bestSharePercentOfBlock: difficulty ? (bestShare / difficulty) * 100 : null,
         },
         pool: {
@@ -382,8 +390,8 @@ function build() {
 /** Chart data: the last 24 h before the live, the window itself once it has opened. At most 300 points. */
 function chartHistory() {
     const now = Date.now();
-    const from = now < LIVE_START ? now - 24 * 3600_000 : LIVE_START - PLAYER_LEAD_MS;
-    const to = now < LIVE_START ? now : LIVE_END + PLAYER_LEAD_MS;
+    const from = now < COUNT_START ? now - 24 * 3600_000 : Math.min(COUNT_START, LIVE_START - PLAYER_LEAD_MS);
+    const to = now < COUNT_START ? now : LIVE_END + PLAYER_LEAD_MS;
     const points = history.filter(p => p.t >= from && p.t <= to);
     const step = Math.max(1, Math.ceil(points.length / 300));
     const sampled = points.filter((_, i) => i % step === 0 || i === points.length - 1);
@@ -449,6 +457,7 @@ async function addressStatus(addr) {
         },
         bestDifficulty, bestRatio: difficulty && bestDifficulty ? bestDifficulty / difficulty : null,
         phase: phaseAt(now), liveStart: new Date(LIVE_START).toISOString(), liveEnd: new Date(LIVE_END).toISOString(),
+        counting: countingAt(now), countStart: new Date(COUNT_START).toISOString(),
         time: new Date(now).toISOString(),
     };
 }

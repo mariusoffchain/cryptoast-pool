@@ -124,7 +124,7 @@
       </div>
       <div class="oc-card">
         <h3>Le partage</h3>
-        <p style="margin:10px 0 0">1 % des shares, 1 % de la récompense. Pas de prime au trouveur, pas de commission. Le partage est écrit dans le bloc. Le réseau Bitcoin paie directement les adresses, sans passer par nous, sauf 3 exceptions décrites sur la page <a href="/rejoindre#regle">Rejoindre</a>.</p>
+        <p style="margin:10px 0 0">1 % des shares, 1 % de la récompense. Pas de prime au trouveur, pas de commission. Le partage est écrit dans le bloc. Le réseau Bitcoin paie directement les adresses, sans passer par nous. La règle complète est sur la page <a href="/rejoindre#regle">Rejoindre</a>.</p>
       </div>
     </div>
   </section>
@@ -181,21 +181,21 @@ function renderHome(d) {
   $('watch-links').style.display = (tw || l.xUrl) && l.phase !== 'before' ? 'flex' : 'none';
   showPlayer(l);
   renderStateBadges(d, 'live-state', 'live-mode');
-  text('live-miners', m.live ?? '–'); text('live-miners-sub', l.phase === 'before' ? 'Le registre s’ouvre au début du live' : `${pl(rw ? rw.participants : 0, 'adresse')} au registre`);
+  text('live-miners', m.live ?? '–'); text('live-miners-sub', !isCounting(l) ? `Le registre s’ouvre le ${fmtDateTime(countStartOf(l))}` : `${pl(rw ? rw.participants : 0, 'adresse')} au registre`);
   text('live-hash', fmtHash(m.hashRate)); text('live-hash-sub', n.networkHashRate > 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du hashrate mondial` : '–');
   const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', ch.bestShareScope === 'pool' && ch.bestShare > 0 ? `${bs.sub}, pendant les essais` : bs.sub);
   text('prize', t.coinbaseValue ? (t.coinbaseValue / 1e8).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' BTC' : '–');
   text('prize-sub', t.subsidy != null && t.fees != null ? `${fmtBtc(t.subsidy)} de subvention et ${fmtSats(t.fees)} de frais, bloc ${Number(t.height).toLocaleString('fr-FR')}` : '–');
   text('p-main', fmtProb(l.phase === 'live' ? ch.pRemainingWindow : ch.pFull24h));
   text('p-main-sub', l.phase === 'live' ? `sur le temps restant, soit ${fmtOdds(ch.pRemainingWindow)}` : l.phase === 'before' ? `sur 24 h au hashrate actuel, soit ${fmtOdds(ch.pFull24h)}` : 'sur 24 h au hashrate actuel');
-  text('p-cum-sub', l.phase === 'before' ? '' : `Chances cumulées depuis le début : ${fmtProb(ch.pCumulativeSinceStart)}`);
+  text('p-cum-sub', !isCounting(l) ? '' : `Chances cumulées depuis le début : ${fmtProb(ch.pCumulativeSinceStart)}`);
   text('t-p24', fmtProb(ch.pFull24h)); text('t-odds', ch.pFull24h > 0 ? fmtOdds(ch.pFull24h) : '–');
   const dev = m.devices || [];
   set('dev-table', dev.length ? `<tr><th>appareil</th><th class="r">nombre</th><th class="r">hashrate</th></tr>` + dev.slice(0, 6).map(x => `<tr><td>${esc(x.device)}</td><td class="r num">${x.count}</td><td class="r num">${fmtHash(x.hashRate)}</td></tr>`).join('') : '');
   text('dev-sub', dev.length ? `${m.liveV1 ?? 0} en Stratum V1, ${m.liveV2 ?? 0} en Stratum V2. Le nom est celui que l’appareil annonce à la pool.` : 'Aucun mineur connecté pour l’instant.');
   const top = (rw && rw.top) || [];
   set('top-table', top.length ? `<tr><th>#</th><th>adresse</th><th class="r">part</th></tr>` + top.slice(0, 6).map((o, i) => `<tr><td class="muted">${i + 1}</td><td class="mono">${esc(o.address)}</td><td class="r num">${fmtSharePercent(o.sharePercent)}</td></tr>`).join('') : '');
-  text('top-sub', top.length ? `${pl(rw.participants, 'adresse')} au registre, ${rw.paidParticipants} dans le bloc s’il tombait maintenant.` : l.phase === 'before' ? 'Le registre est vide, le compteur démarre avec le live.' : 'Aucune share comptée pour l’instant.');
+  text('top-sub', top.length ? `${pl(rw.participants, 'adresse')} au registre, ${rw.paidParticipants} dans le bloc s’il tombait maintenant.` : !isCounting(l) ? `Le registre est vide, le compteur démarre le ${fmtDateTime(countStartOf(l))}.` : 'Aucune share comptée pour l’instant.');
   const fb = ((d.pool || {}).blocksFound || []).find(x => x.inLive);
   set('bloc', fb ? `<div class="found-card"><div><h2>Un bloc a été trouvé.</h2><p>La pool a miné le bloc ${Number(fb.height).toLocaleString('fr-FR')} le ${fmtDateTime(fb.time)}, heure de Paris. ${blockSentence(fb)}</p></div>
     <div class="acts"><a class="oc-cta" href="/verifier">Voir ma part</a><a class="oc-cta" href="https://mempool.space/block/${Number(fb.height)}" rel="noopener">Voir le bloc</a><button class="oc-cta" type="button" id="replay">Revoir l’annonce</button></div></div>` : '');

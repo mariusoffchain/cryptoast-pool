@@ -280,6 +280,9 @@ function renderBlockBar(d) {
   let seen = false; try { seen = localStorage.getItem('bloc-' + b.height) === '1'; } catch {}
   if (fresh && !seen) { try { localStorage.setItem('bloc-' + b.height, '1'); } catch {} celebrateBlock(b); }
 }
+/** shares are counted from countStart, which can come before the stream; older answers only carry the phase */
+const isCounting = o => o.counting ?? o.phase === 'live';
+const countStartOf = o => o.countStart || o.liveStart;
 /** HTML of the result for one address, from the /address/<a> answer */
 function addressHtml(j) {
   const [cls, label] = addressBadge(j);
@@ -288,11 +291,11 @@ function addressHtml(j) {
   if (!j.known) {
     const c = j.connected || {};
     let msg;
-    if (c.workers > 0 && j.phase === 'before') msg = `Votre mineur est bien branché, vos réglages sont bons. Le compteur démarre le ${fmtDateTime(j.liveStart)}, heure de Paris. Vos shares compteront à partir de cette heure, sans rien changer.`;
-    else if (c.workers > 0 && j.phase === 'live') msg = 'Votre mineur est connecté mais aucune share n’est encore comptée. Attendez 1 à 2 min.';
+    if (c.workers > 0 && !isCounting(j) && j.phase !== 'after') msg = `Votre mineur est bien branché, vos réglages sont bons. Le compteur démarre le ${fmtDateTime(countStartOf(j))}, heure de Paris. Vos shares compteront à partir de cette heure, sans rien changer.`;
+    else if (c.workers > 0 && isCounting(j)) msg = 'Votre mineur est connecté mais aucune share n’est encore comptée. Attendez 1 à 2 min.';
     else if (c.workers > 0) msg = 'Votre mineur est connecté, mais le live est terminé. Ces shares ne comptent plus.';
-    else if (j.phase === 'before') msg = `Aucun mineur connecté avec cette adresse. Vous pouvez brancher le vôtre dès maintenant pour tester vos réglages. Le compteur démarre le ${fmtDateTime(j.liveStart)}, heure de Paris.`;
-    else if (j.phase === 'after') msg = 'Le live est terminé et cette adresse n’a aucune share enregistrée pendant les 24 h.';
+    else if (!isCounting(j) && j.phase !== 'after') msg = `Aucun mineur connecté avec cette adresse. Vous pouvez brancher le vôtre dès maintenant pour tester vos réglages. Le compteur démarre le ${fmtDateTime(countStartOf(j))}, heure de Paris.`;
+    else if (j.phase === 'after') msg = 'Le live est terminé et cette adresse n’a aucune share enregistrée.';
     else msg = 'Aucune share acceptée pour l’instant. Vérifiez l’identifiant (adresse.nom), le port, et attendez 1 à 2 min après la connexion.';
     // nothing is counted yet: show what this hashrate would weigh if a block fell, as an estimate
     let est = '';
@@ -328,8 +331,8 @@ function addressHtml(j) {
 /** made-up answers, so that anyone can see what the page shows before plugging a miner */
 function addressExample(kind) {
   const now = Date.now(), iso = ms => new Date(ms).toISOString();
-  const base = { address: 'bc1q…votre adresse', coinbaseValue: 315662712, minOutputSats: 2100, participants: 212, phase: 'live', liveStart: iso(now - 6 * 3600e3), liveEnd: iso(now + 18 * 3600e3), time: iso(now), rankCapped: false };
-  if (kind === 'avant') return { ...base, known: false, weight: 0, poolHashRate: 1.5e14, phase: 'before', liveStart: iso(now + 36 * 3600e3), connected: { workers: 1, hashRate: 1.21e12, since: iso(now - 25 * 60e3), lastSeen: iso(now - 4e3) }, bestDifficulty: 48200, bestRatio: 48200 / 145e12 };
+  const base = { address: 'bc1q…votre adresse', coinbaseValue: 315662712, minOutputSats: 2100, participants: 212, phase: 'live', counting: true, liveStart: iso(now - 6 * 3600e3), liveEnd: iso(now + 18 * 3600e3), time: iso(now), rankCapped: false };
+  if (kind === 'avant') return { ...base, known: false, weight: 0, poolHashRate: 1.5e14, phase: 'before', counting: false, liveStart: iso(now + 36 * 3600e3), countStart: iso(now + 36 * 3600e3), connected: { workers: 1, hashRate: 1.21e12, since: iso(now - 25 * 60e3), lastSeen: iso(now - 4e3) }, bestDifficulty: 48200, bestRatio: 48200 / 145e12 };
   if (kind === 'petite') return { ...base, known: true, weight: 4310, shareExact: 0.0000037, sharePercent: 0, projectedValue: 0, excludedReason: 'below-min-output', owed: 1168, rank: 188, workers: 1, sharesCounted: 912, protocols: ['sv1'], firstSeen: iso(now - 5.6 * 3600e3), lastSeen: iso(now - 31e3), connected: { workers: 1, hashRate: 5.5e7, since: iso(now - 5.7 * 3600e3), lastSeen: iso(now - 31e3) }, bestDifficulty: 921, bestRatio: 921 / 145e12 };
   return { ...base, known: true, weight: 6.13e9, shareExact: 0.0042, sharePercent: 0.42, projectedValue: 1325783, excludedReason: null, owed: 0, rank: 37, workers: 2, sharesCounted: 18420, protocols: ['sv1', 'sv2'], firstSeen: iso(now - 5.9 * 3600e3), lastSeen: iso(now - 6e3), connected: { workers: 2, hashRate: 2.38e12, since: iso(now - 5.95 * 3600e3), lastSeen: iso(now - 6e3) }, bestDifficulty: 1.92e9, bestRatio: 1.92e9 / 145e12 };
 }
@@ -373,11 +376,11 @@ function setupAddressCheck(input, button, out, examples) {
 function poolState(d) {
   const p = d.pool || {}, checks = p.checks || {};
   let st = p.overall || 'down';
-  if (st === 'degraded' && d.live && d.live.phase !== 'live' && Object.entries(checks).every(([k, c]) => c.state === 'ok' || k === 'reward')) st = 'ok';
+  if (st === 'degraded' && d.live && !isCounting(d.live) && Object.entries(checks).every(([k, c]) => c.state === 'ok' || k === 'reward')) st = 'ok';
   return st;
 }
 function renderStateBadges(d, stateId, modeId) {
-  const st = poolState(d), rw = d.reward, live = d.live && d.live.phase === 'live';
+  const st = poolState(d), rw = d.reward, live = d.live && isCounting(d.live);
   badge($(stateId), st === 'ok' ? 'ok' : st === 'degraded' ? 'warn' : 'bad', st === 'ok' ? 'Pool en marche' : st === 'degraded' ? 'Pool dégradée' : 'Pool hors service');
   if (!rw) return;
   if (rw.mode === 'split') badge($(modeId), 'ok', 'Répartition automatique');
