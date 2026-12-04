@@ -91,7 +91,8 @@
           <li id="axe-tls">Liaison chiffrée : port <code id="tlsport2">3443</code> et option <b>TLS</b> activée, si votre firmware la propose.</li>
           <li id="axe-sv2">En Stratum V2 (firmware 2.14 ou plus) : port <code id="sv2port2">4444</code> et la clé d’autorité ci-contre.</li>
         </ol>
-        <p style="margin:16px 0 0"><b>NerdMiner, Lucky Miner, Avalon Nano et autres</b> : mêmes réglages. Si l’appareil demande une URL complète, copiez une des lignes ci-contre en entier, préfixe compris (<code>stratum+tcp://</code>, pas <code>https://</code>).</p>
+        <p style="margin:16px 0 0"><b>NerdMiner</b> : non compatible. Sa dernière version (1.8.3) ne lit que les 255 premiers octets de la coinbase, alors que la coinbase de cette pool, qui paie plusieurs adresses, est plus longue. Ses shares seraient fausses.</p>
+        <p style="margin:16px 0 0"><b>Lucky Miner, Avalon Nano et autres</b> : mêmes réglages. Si l’appareil demande une URL complète, copiez une des lignes ci-contre en entier, préfixe compris (<code>stratum+tcp://</code>, pas <code>https://</code>).</p>
         <p style="margin:16px 0 0"><b>Braiins OS, Braiins Mini Miner</b> : collez la ligne Stratum V2 entière dans le champ de la pool, la clé est déjà dedans.</p>
       </div>
     </div>
@@ -107,6 +108,7 @@
           <li><b>Comptage des shares</b> : du <span id="countstart">…</span> à la fin du live, le <span id="countend">…</span>, heure de Paris.</li>
           <li><b>Votre adresse</b> doit être une adresse dont vous détenez les clés, jamais une adresse d’exchange. Ne la changez pas pendant le live. Le paiement, s’il a lieu, est dépensable après 100 confirmations.</li>
           <li><b>Part minimale</b> : <span id="minout">…</span>. En dessous, les parts sont regroupées et versées à <a href="https://opensats.org/" rel="noopener">OpenSats</a>, qui finance les contributeurs de Bitcoin et du logiciel libre. La transaction du don est publiée avec le registre.</li>
+          <li><b>Plusieurs machines</b> : mettez la même adresse sur toutes, avec un nom différent après le point. Leurs parts s’additionnent sur 1 seule ligne du bloc.</li>
           <li><b>Au plus <span id="maxout">…</span> adresses</b> dans le bloc. Au-delà, les plus petites parts sont payées à la main après le live, depuis l’adresse de repli, à l’adresse de minage inscrite au registre.</li>
           <li><b>Aucune garantie</b>. C’est une loterie, vos chances sont calculées en direct ci-dessous.</li>
         </ul>
@@ -196,7 +198,8 @@ function renderIndex(d) {
   if (c.sv1TlsPort) text('tlsport2', c.sv1TlsPort); if (c.sv2Port) text('sv2port2', c.sv2Port);
   text('rule', r.text || '');
   text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
-  text('maxout', r.maxOutputs ?? '–');
+  // the cap counts the fallback output too
+  text('maxout', r.maxOutputs != null ? r.maxOutputs - 1 : '–');
   if (d.live) { text('countstart', fmtDateTime(countStartOf(d.live))); text('countend', fmtDateTime(d.live.end)); }
   text('fallback', r.fallbackAddress || '–');
   if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
