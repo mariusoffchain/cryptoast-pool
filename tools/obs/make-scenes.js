@@ -190,6 +190,14 @@ const collection = {
   'virtual-camera': { type2: 3 }, modules: {}, resolution: { x: W, y: H }, version: 2,
 };
 
+// On the PC, the collection brings its own microphone: the default recording device of Windows. Without it
+// an imported collection has no microphone until one is picked in Settings → Audio.
+if (WIN) collection.AuxAudioDevice1 = {
+  prev_ver: VER, name: 'Mic/Aux', uuid: randomUUID(), id: 'wasapi_input_capture', versioned_id: 'wasapi_input_capture',
+  settings: { device_id: 'default' }, mixers: 255, sync: 0, flags: 0, volume: 1.0, balance: 0.5, enabled: true, muted: false,
+  'push-to-mute': false, 'push-to-mute-delay': 0, 'push-to-talk': false, 'push-to-talk-delay': 0,
+  hotkeys: {}, deinterlace_mode: 0, deinterlace_field_order: 0, monitoring_type: 0, private_settings: {},
+};
 // Keeps the microphone already chosen in OBS on this Mac, when a previous collection has one.
 if (!WIN) try {
   const dir = path.join(os.homedir(), 'Library', 'Application Support', 'obs-studio', 'basic', 'scenes');
