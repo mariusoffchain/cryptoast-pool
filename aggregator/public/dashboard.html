@@ -79,7 +79,7 @@
   <div class="dash">
     <section class="oc-card c3 oc-stat"><span class="oc-label">Mineurs connectés</span><div class="n" id="miners">–</div><div class="sub" id="miners-sub">–</div><div class="sub" id="miners-sub2"></div></section>
     <section class="oc-card c3 oc-stat"><span class="oc-label">Hashrate de la pool</span><div class="n" id="hash">–</div><div class="sub" id="hash-sub">–</div><div class="sub" id="hash-sub2"></div></section>
-    <section class="oc-card c3 oc-stat"><span class="oc-label" id="best-label">Meilleure share du live</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div><div class="sub" id="best-sub2"></div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label" id="best-label">Meilleure share</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div><div class="sub" id="best-sub2"></div></section>
     <section class="oc-card c3"><span class="oc-label">Chances de bloc</span>
       <div class="kv">
         <span class="k">Cumulées depuis le début</span><b id="p-cum">–</b>
@@ -208,10 +208,10 @@ function renderDash(d) {
   text('miners', m.live ?? '–'); text('miners-sub', `${m.liveV1 ?? 0} en Stratum V1, ${m.liveV2 ?? 0} en Stratum V2`); text('miners-sub2', `${pl(m.addresses, 'adresse')} connectée${m.addresses > 1 ? 's' : ''}`);
   text('hash', fmtHash(m.hashRate)); text('hash-sub', n.networkHashRate > 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du hashrate mondial` : '–');
   text('hash-sub2', m.live > 0 ? `${fmtHash(m.hashRate / m.live)} par mineur en moyenne` : '');
-  text('best-label', ch.bestShareScope === 'pool' ? 'Meilleure share, essais compris' : 'Meilleure share du live');
+  text('best-label', ch.bestShareScope === 'pool' ? 'Meilleure share, essais compris' : 'Meilleure share depuis l’ouverture du registre');
   const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', bs.sub);
   text('best-sub2', ch.bestShareAt ? `à ${fmtTime(ch.bestShareAt)} par ${ch.bestShareName ? `${ch.bestShareName}, ` : ''}${ch.bestShareAddress || '?'}${ch.bestShareDevice ? ` (${ch.bestShareDevice})` : ''}` : '');
-  text('p-cum', !isCounting(l) ? '–' : fmtProb(ch.pCumulativeSinceStart)); text('p-rem', l.phase === 'live' ? fmtProb(ch.pRemainingWindow) : '–'); text('p-24', fmtProb(ch.pFull24h));
+  text('p-cum', !isCounting(l) && l.phase !== 'after' ? '–' : fmtProb(ch.pCumulativeSinceStart)); text('p-rem', l.phase === 'live' ? fmtProb(ch.pRemainingWindow) : '–'); text('p-24', fmtProb(ch.pFull24h));
   text('eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–'); text('work-ratio', ch.expectedBlocks > 0 ? fmtRatio(ch.expectedBlocks) : '–');
   set('dev-table', (m.devices || []).length ? `<tr><th>appareil</th><th class="r">nombre</th><th class="r">hashrate</th></tr>` + m.devices.slice(0, 7).map(x => `<tr><td>${esc(x.device)}</td><td class="r num">${x.count}</td><td class="r num">${fmtHash(x.hashRate)}</td></tr>`).join('') : '<tr><td class="muted">Aucun mineur connecté.</td></tr>');
   const mc = m.machines || { list: [] };

@@ -187,6 +187,8 @@ function drawChart(el, points, key, fmt, range) {
 // ---------------------------------------------------------------- "Mon adresse"
 
 function addressBadge(j) {
+  if (j.known && j.mode === 'fallback') return ['warn', 'Mode repli'];
+  if (j.known && j.mode === 'pending') return ['', 'Calcul en cours'];
   if (!j.known) return j.connected && j.connected.workers > 0 ? ['warn', 'Connectée, pas encore comptée'] : ['', 'Pas encore vue'];
   if (j.excludedReason === 'below-min-output') return ['warn', 'Sous la part minimale'];
   if (j.excludedReason === 'over-max-outputs') return ['warn', 'Hors des sorties du bloc'];
@@ -303,15 +305,27 @@ function addressHtml(j) {
       const share = Math.min(1, c.hashRate / j.poolHashRate), sats = Math.floor(share * j.coinbaseValue), small = j.minOutputSats && sats < j.minOutputSats;
       est = `<div class="oc-grid c3" style="gap:14px;margin-top:18px">
         <div class="oc-stat"><span class="oc-label">Part estimée</span><div class="n sm">${fmtRatio(share)}</div><div class="sub">de la puissance de la pool, en ce moment</div></div>
-        <div class="oc-stat"><span class="oc-label">Si la pool minait un bloc</span><div class="n sm">environ ${fmtSats(sats)}</div><div class="sub">${small ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : 'si cette part tenait pendant tout le live'}</div></div>
+        <div class="oc-stat"><span class="oc-label">Si la pool minait un bloc</span><div class="n sm">environ ${fmtSats(sats)}</div><div class="sub">${small ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : 'si vous aviez miné à cette puissance depuis l’ouverture du registre'}</div></div>
         <div class="oc-stat"><span class="oc-label">Récompense du bloc</span><div class="n sm">${fmtBtc(j.coinbaseValue)}</div><div class="sub">partagée entre tous les mineurs</div></div>
-      </div><p class="muted small" style="margin:10px 0 0">Estimation d’après le hashrate mesuré. Le vrai calcul se fait sur les shares comptées pendant le live, et la part baisse quand d’autres mineurs arrivent.</p>`;
+      </div><p class="muted small" style="margin:10px 0 0">Estimation haute, d’après le hashrate mesuré. Le vrai calcul se fait sur les shares comptées depuis l’ouverture du registre : une machine qui arrive plus tard part d’une part plus petite, qui grandit ensuite.</p>`;
     }
     return `<div class="oc-card addr-card">${blocksNote(j)}${head}<p style="margin:14px 0 0">${msg}</p>${est}${c.workers > 0 ? addressRows(liveRows(j)) : ''}${foot}</div>`;
   }
+  // In fallback mode, or right after a restart, the pool has no split to show: say so instead of « 0 sats ».
+  if (j.mode === 'fallback' || j.mode === 'pending') {
+    const msg = j.mode === 'fallback'
+      ? 'La pool est en mode repli : si un bloc tombait maintenant, toute la récompense irait à l’adresse de repli et serait redistribuée à la main selon le registre. Votre travail reste compté.'
+      : 'La pool vient de redémarrer, la répartition se recalcule. Votre travail reste compté. Réessayez dans 1 min.';
+    return `<div class="oc-card addr-card">${blocksNote(j)}${head}<p style="margin:14px 0 0">${msg}</p>${addressRows([
+      ['Travail compté', `${fmtCompact(j.weight)} de difficulté cumulée`],
+      j.firstSeen ? ['1re share comptée', fmtDateTime(j.firstSeen)] : null,
+      j.lastSeen ? ['Dernière share comptée', fmtDateTime(j.lastSeen)] : null,
+      ...liveRows(j),
+    ])}${foot}</div>`;
+  }
   const below = j.excludedReason === 'below-min-output', over = j.excludedReason === 'over-max-outputs';
   const amount = j.excludedReason ? j.owed : j.projectedValue;
-  const where = below ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : over ? 'payé à la main après le live, depuis l’adresse de repli' : j.excludedReason ? esc(j.excludedReason) : 'écrit dans le bloc, payé par le réseau Bitcoin';
+  const where = below ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : over ? 'payé à la main après le live, depuis l’adresse de repli' : j.excludedReason ? 'adresse refusée, impossible à écrire dans un bloc' : 'écrit dans le bloc, payé par le réseau Bitcoin';
   const bar = below && j.minOutputSats ? `<div style="margin-top:18px"><div class="oc-bar"><span style="width:${Math.min(100, (j.owed / j.minOutputSats) * 100).toFixed(1)}%"></span></div>
     <p class="muted small" style="margin:8px 0 0">Il manque ${fmtSats(Math.max(0, j.minOutputSats - j.owed))} à votre part pour entrer dans le bloc. Elle grandit avec chaque share.</p></div>` : '';
   return `<div class="oc-card addr-card">${blocksNote(j)}${head}
@@ -322,7 +336,7 @@ function addressHtml(j) {
     </div>${bar}
     ${addressRows([
       ['Travail compté', `${fmtCompact(j.weight)} de difficulté cumulée`],
-      ['Shares comptées', `${(j.sharesCounted || 0).toLocaleString('fr-FR')}, sur ${j.workers} machine(s)${j.protocols && j.protocols.length ? ' en ' + j.protocols.map(p => p === 'sv2' ? 'Stratum V2' : 'Stratum V1').join(' et ') : ''}`],
+      ['Shares comptées', `${(j.sharesCounted || 0).toLocaleString('fr-FR')}, sur ${j.workers} machine(s)${j.protocols && j.protocols.length ? ' en ' + j.protocols.map(p => p === 'sv2' || p === 'v2' ? 'Stratum V2' : 'Stratum V1').join(' et ') : ''}`],
       j.firstSeen ? ['1re share comptée', fmtDateTime(j.firstSeen)] : null,
       j.lastSeen ? ['Dernière share comptée', fmtDateTime(j.lastSeen)] : null,
       ...liveRows(j),

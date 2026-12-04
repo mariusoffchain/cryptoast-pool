@@ -34,7 +34,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 function render(d) {
   const mc = (d.miners && d.miners.machines) || { list: [], count: 0, online: 0 };
   const phase = liveClock().phase;
-  const scope = phase === 'before' ? 'Meilleure share de chaque machine pendant les essais' : phase === 'live' ? 'Meilleure share de chaque machine depuis le début du live' : 'Classement final du live';
+  const counting = d.live && d.live.counting;
+  const scope = phase === 'after' ? 'Classement final du live' : counting || phase === 'live' ? 'Meilleure share de chaque machine depuis l’ouverture du registre' : 'Meilleure share de chaque machine pendant les essais';
   setHtml('sous', scope + (mc.count ? ' · ' + fr(mc.online) + ' en ligne sur ' + fr(mc.count) : ''));
   const list = (mc.list || []).slice(0, N);
   $('vide').style.display = list.length ? 'none' : 'block';

@@ -174,8 +174,13 @@ async function poll() {
         pull('sv2', '/api/info/sv2'),
         pull('client', '/api/client'),
     ]);
-    data = build();
-    dataJson = JSON.stringify(data);
+    try {
+        data = build();
+        dataJson = JSON.stringify(data);
+    } catch (e) {
+        // keep serving the previous data
+        console.error('build failed:', e.message);
+    }
 }
 
 /**
@@ -226,6 +231,12 @@ function machineRanking(now) {
     readHiddenNames(now);
     const scope = now >= COUNT_START ? COUNT_START : null;
     for (const [key, m] of Object.entries(machines)) if (m.windowStart !== scope) delete machines[key];
+    // Machine names are chosen by the miners: keep the table bounded, dropping offline machines with the lowest best share first.
+    const keys = Object.keys(machines);
+    if (keys.length > 5000) {
+        keys.sort((a, b) => (now - machines[a].lastSeen < 120_000) - (now - machines[b].lastSeen < 120_000) || machines[a].best - machines[b].best);
+        for (const key of keys.slice(0, keys.length - 5000)) delete machines[key];
+    }
     const list = Object.values(machines);
     return {
         count: list.length,
@@ -296,12 +307,19 @@ function build() {
         if (b && b.height != null && !blocks.some(x => x.height === b.height)) {
             // by the time the block shows up the pool already works on the next one: the figures of the found block are those of the previous poll
             const t = lastTemplate && lastTemplate.height === b.height ? lastTemplate : {};
-            blocks.push({ height: b.height, at: now, address: truncate(b.minerAddress), coinbaseValue: t.coinbaseValue ?? null, paid: t.paid ?? null, participants: t.participants ?? null });
+            blocks.push({ height: b.height, at: now, confirmed: false, address: truncate(b.minerAddress), coinbaseValue: t.coinbaseValue ?? null, paid: t.paid ?? null, participants: t.participants ?? null });
             newBlock = true;
         }
     }
+    // The pool lists every candidate it submitted, whatever the node answered. Only announce a block once the
+    // pool's event log says the node accepted it; the time of the block is the time of that event.
+    for (const e of (Array.isArray(S('events')) ? S('events') : [])) {
+        const m = e && e.kind === 'blockSubmitted' && /hauteur (\d+), réponse (SUCCESS!|duplicate)\s*$/.exec(String(e.message || ''));
+        const b = m && blocks.find(x => x.height === Number(m[1]));
+        if (b && !b.confirmed) { b.confirmed = true; b.at = Date.parse(e.time) || b.at; newBlock = true; }
+    }
     if (newBlock) saveState();
-    const blocksFound = blocks.slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), inLive: b.at >= COUNT_START && b.at <= LIVE_END + PLAYER_LEAD_MS, coinbaseValue: b.coinbaseValue ?? null, paid: b.paid ?? null, participants: b.participants ?? null }));
+    const blocksFound = blocks.filter(b => b.confirmed).slice(-10).reverse().map(b => ({ height: b.height, address: b.address, time: new Date(b.at).toISOString(), inLive: b.at >= COUNT_START && b.at <= LIVE_END + PLAYER_LEAD_MS, coinbaseValue: b.coinbaseValue ?? null, paid: b.paid ?? null, participants: b.participants ?? null }));
 
     // --- block being mined: subsidy from the height, fees are the rest of the coinbase value
     const templateHeight = health?.template?.height ?? null;
@@ -429,7 +447,7 @@ async function addressStatus(addr) {
     const counted = json.workers || [];
     const sessions = Array.isArray(live?.workers) ? live.workers : [];
     // rank among the addresses of the ledger; the pool sends the 500 largest
-    const top = sources.top?.data || [];
+    const top = Array.isArray(sources.top?.data) ? sources.top.data : [];
     const reward = sources.reward?.data || null;
     const above = json.weight > 0 ? top.filter(t => t.weight > json.weight).length : null;
     const difficulty = Number(sources.network?.data?.difficulty) || null;
@@ -440,6 +458,7 @@ async function addressStatus(addr) {
         shareExact: reward?.totalWeight > 0 ? json.weight / reward.totalWeight : 0,
         projectedValue: json.projectedValue, excludedReason: json.excludedReason, owed: json.owed,
         coinbaseValue: reward?.coinbaseValue ?? null, minOutputSats: reward?.minOutput ?? null,
+        mode: reward?.mode ?? null,
         rank: above == null ? null : above + 1, rankCapped: above != null && above >= top.length && top.length >= 500,
         participants: reward?.participants ?? null,
         workers: counted.length,
@@ -462,7 +481,12 @@ async function addressStatus(addr) {
     };
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+    // A malformed URL or escape sequence throws: answer 400 instead of letting the rejection end the process.
+    handle(req, res).catch(() => { try { send(res, 400, 'bad request', 'text/plain'); } catch {} });
+});
+
+async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed', 'text/plain');
@@ -476,7 +500,7 @@ const server = http.createServer(async (req, res) => {
         const addr = decodeURIComponent(p.slice(9)).trim();
         if (!/^[a-zA-Z0-9]{20,90}$/.test(addr)) return send(res, 400, JSON.stringify({ error: 'adresse mal formée' }));
         const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-        const key = addr.toLowerCase();
+        const key = /^(bc1|tb1|bcrt1)/i.test(addr) ? addr.toLowerCase() : addr;
         const cached = addressCache.get(key);
         if (cached && Date.now() - cached.at < 10_000) return send(res, cached.status, cached.body);
         const last = ipLast.get(ip) || 0;
@@ -487,7 +511,9 @@ const server = http.createServer(async (req, res) => {
             addressCache.set(key, { at: Date.now(), body, status: 200 });
             return send(res, 200, body);
         } catch (e) {
-            return send(res, 502, JSON.stringify({ error: 'pool injoignable, réessayez' }));
+            const body = JSON.stringify({ error: 'pool injoignable, réessayez' });
+            addressCache.set(key, { at: Date.now() - 7_000, body, status: 502 });
+            return send(res, 502, body);
         }
     }
 
@@ -504,7 +530,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/dashboard') return serveStatic(res, 'dashboard.html');
     if (p === '/verifier' || p === '/verify') return serveStatic(res, 'verifier.html');
     return serveStatic(res, p.slice(1));
-});
+}
 
 // periodic cleanup of the per-IP map and of the address cache
 setInterval(() => {
@@ -515,6 +541,6 @@ setInterval(() => {
 
 loadState();
 poll().finally(() => {
-    setInterval(() => void poll(), POLL_MS);
+    setInterval(() => poll().catch(e => console.error('poll failed:', e.message)), POLL_MS);
     server.listen(PORT, '127.0.0.1', () => console.log(`aggregator listening on 127.0.0.1:${PORT}, upstream ${UPSTREAM}, poll ${POLL_MS / 1000} s`));
 });
