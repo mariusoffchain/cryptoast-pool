@@ -33,7 +33,8 @@ const hostLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'm' + '&label=' +
 const viewLink = n => VDO + vdoBase() + '&view=' + guestId(n) + '&solo&noaudio&videobitrate=8000';
 // Guests' voices come from one audio-only source placed in every on-air scene, so a guest stays audible
 // on a scene where his tile is not shown (Xbox, dashboard, another guest in the main frame…).
-const guestsAudioLink = () => VDO + vdoBase() + '&view=' + [1, 2, 3, 4].map(guestId).join(',') + '&novideo';
+// &scene: without it VDO.Ninja shows its « join the room » screen and plays nothing.
+const guestsAudioLink = () => VDO + vdoBase() + '&scene&view=' + [1, 2, 3, 4].map(guestId).join(',') + '&novideo';
 // Phone as a second camera, only when Marius wants to show something. Its sound stays off: the voice goes through the main mic.
 const phoneLink = () => VDO + vdoBase() + '&push=' + vdo.room + 'tel' + '&quality=0&audiodevice=0&label=' + enc('Téléphone');
 const phoneView = () => VDO + vdoBase() + '&view=' + vdo.room + 'tel' + '&solo&noaudio&videobitrate=8000';

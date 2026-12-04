@@ -180,7 +180,8 @@ async function appliquer(force) {
     await setUrl('Étiquette invité ' + n, pageUrl('etiquette.html', 'qui=invite' + n + '&nom=' + enc(nom)));
     await setUrl('Étiquette invité ' + n + ' (petite)', pageUrl('etiquette.html', 'qui=invite' + n + '&petit=1&nom=' + enc(nom)));
   }
-  await setUrl('Son des invités', sur.length ? VDO + base() + '&view=' + sur.map(p => enc(p.id)).join(',') + '&novideo' : 'about:blank');
+  // &scene: without it VDO.Ninja asks how to join the room and plays nothing
+  await setUrl('Son des invités', sur.length ? VDO + base() + '&scene&view=' + sur.map(p => enc(p.id)).join(',') + '&novideo' : 'about:blank');
   etat('OBS connecté, places appliquées', true);
 }
 
@@ -192,7 +193,7 @@ function dessiner() {
   $('antenne').innerHTML = [0, 1, 2, 3].map(i => {
     const p = sur[i];
     return '<div class="g"><span class="n">Place ' + (i + 1) + '</span><span class="who">' + (p ? esc(nomDe(p)) : '<span style="color:#777">libre</span>') + '</span>'
-      + (p ? (i > 0 ? '<button class="sec" data-monter="' + esc(p.id) + '">↑</button>' : '') + '<button class="sec" data-sortir="' + esc(p.id) + '">Hors antenne</button>' : '') + '</div>';
+      + (p ? (i > 0 ? '<button class="sec" data-monter="' + esc(p.id) + '">↑</button>' : '') + '<button class="sec" data-sortir="' + esc(p.id) + '">Retirer</button>' : '') + '</div>';
   }).join('');
   const attente = ordre().filter(p => !sur.includes(p));
   $('attente').innerHTML = attente.length ? attente.map(p => '<div class="g"><span class="who">' + esc(nomDe(p)) + (exclus.includes(p.id) ? ' <span style="color:#777">(mis hors antenne)</span>' : '') + '</span>'
