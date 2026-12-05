@@ -244,7 +244,7 @@ function machineRanking(now) {
         list: list
             .map(m => ({ name: machineName(m.name), device: m.device, machines: now - m.lastSeen < 120_000 ? (m.count || 1) : 1, address: truncate(m.address), protocol: m.protocol, online: now - m.lastSeen < 120_000, hashRate: now - m.lastSeen < 120_000 ? m.hashRate : 0, best: m.best, bestAt: m.bestAt ? new Date(m.bestAt).toISOString() : null }))
             .sort((a, b) => b.best - a.best || b.hashRate - a.hashRate)
-            .slice(0, 100),
+            .slice(0, 1000),
     };
 }
 
