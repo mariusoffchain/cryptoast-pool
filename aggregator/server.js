@@ -74,7 +74,7 @@ function machineName(name) {
     return n;
 }
 
-async function getJson(pathname, timeoutMs = 5000) {
+async function getJson(pathname, timeoutMs = 20000) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
