@@ -188,7 +188,7 @@ function renderHome(d) {
   text('prize', t.coinbaseValue ? (t.coinbaseValue / 1e8).toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' BTC' : '–');
   text('prize-sub', t.subsidy != null && t.fees != null ? `${fmtBtc(t.subsidy)} de subvention et ${fmtSats(t.fees)} de frais, bloc ${Number(t.height).toLocaleString('fr-FR')}` : '–');
   text('p-main', fmtProb(l.phase === 'live' ? ch.pRemainingWindow : ch.pFull24h));
-  text('p-main-sub', l.phase === 'live' ? `sur le temps restant, soit ${fmtOdds(ch.pRemainingWindow)}` : l.phase === 'before' ? `sur 24 h au hashrate actuel, soit ${fmtOdds(ch.pFull24h)}` : 'sur 24 h au hashrate actuel');
+  text('p-main-sub', l.phase === 'live' ? `${l.overtime ? 'sur 24 h au hashrate actuel' : 'sur le temps restant'}, soit ${fmtOdds(ch.pRemainingWindow)}` : l.phase === 'before' ? `sur 24 h au hashrate actuel, soit ${fmtOdds(ch.pFull24h)}` : 'sur 24 h au hashrate actuel');
   text('p-cum-sub', !isCounting(l) && l.phase !== 'after' ? '' : `Chances cumulées depuis le début : ${fmtProb(ch.pCumulativeSinceStart)}`);
   text('t-p24', fmtProb(ch.pFull24h)); text('t-odds', ch.pFull24h > 0 ? fmtOdds(ch.pFull24h) : '–');
   const dev = m.devices || [];
@@ -213,6 +213,9 @@ function tick() {
   } else if (now < end) {
     text('count-label', 'Temps restant'); text('countdown', fmtDuration((end - now) / 1000)); text('countdown-sub', `fin ${fmtDay(l.end)} à ${fmtHour(end)}, heure de Paris`);
     text('poster-label', 'Le live est en cours'); text('poster-big', fmtDuration((end - now) / 1000)); text('poster-sub', 'Temps restant pour trouver le bloc.');
+  } else if (l.phase === 'live') {
+    text('count-label', 'Prolongations'); text('countdown', 'En cours'); text('countdown-sub', `24 h passées ${fmtDay(l.end)} à ${fmtHour(end)}, la pool continue`);
+    text('poster-label', 'Le live continue'); text('poster-big', 'Prolongations'); text('poster-sub', 'Les 24 h sont passées. Les shares comptent toujours.');
   } else {
     text('count-label', 'Live terminé'); text('countdown', '24 h'); text('countdown-sub', `terminé ${fmtDay(l.end)} à ${fmtHour(end)}, heure de Paris`);
     text('poster-label', 'Le live est terminé'); text('poster-big', 'Merci.'); text('poster-sub', 'Les 24 h sont écoulées. Le registre des shares est publié après le live.');

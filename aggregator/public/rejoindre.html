@@ -200,11 +200,12 @@ function renderIndex(d) {
   text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
   // the cap counts the fallback output too
   text('maxout', r.maxOutputs != null ? r.maxOutputs - 1 : '–');
-  if (d.live) { text('countstart', fmtDateTime(countStartOf(d.live))); text('countend', fmtDateTime(d.live.end)); }
+  if (d.live) { text('countstart', fmtDateTime(countStartOf(d.live))); text('countend', fmtDateTime(d.live.end) + (d.live.overtime ? ', puis prolongé' : '')); }
   text('fallback', r.fallbackAddress || '–');
   if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
   renderPhaseBadge(l);
   if (l.phase === 'before') { text('countdown', fmtDuration((Date.parse(l.start) - Date.now()) / 1000)); text('countdown-sub', `avant le début, le ${fmtDateTime(l.start)}, heure de Paris`); }
+  else if (l.phase === 'live' && l.overtime) { text('countdown', 'Prolongations'); text('countdown-sub', 'les 24 h sont passées, les shares comptent toujours'); }
   else if (l.phase === 'live') { text('countdown', fmtDuration(l.remainingSeconds)); text('countdown-sub', `restantes, fin le ${fmtDateTime(l.end)}, heure de Paris`); }
   else { text('countdown', 'Terminé'); text('countdown-sub', `le ${fmtDateTime(l.end)}, heure de Paris`); }
   text('live-miners', m.live ?? '–'); text('live-miners-sub', `${m.liveV1 ?? 0} en V1, ${m.liveV2 ?? 0} en V2`);

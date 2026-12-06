@@ -9,7 +9,7 @@
  *
  * Env (see deploy/vps/vps.env.example): POOL_UPSTREAM, POOL_API_PORT,
  * AGGREGATOR_PORT, AGGREGATOR_POLL_SECONDS, POOL_DOMAIN, POOL_SV1_PORT,
- * POOL_SV2_PORT, LIVE_START, LIVE_END, COUNT_START, EXPORTS_DIR, STATE_DIR,
+ * POOL_SV2_PORT, LIVE_START, LIVE_END, POOL_END, COUNT_START, EXPORTS_DIR, STATE_DIR,
  * TWITCH_CHANNEL, X_LIVE_URL, HIDDEN_NAMES_FILE (all optional).
  */
 const http = require('node:http');
@@ -27,6 +27,8 @@ const SV1_TLS_PORT = parseInt(env('POOL_SV1_TLS_PORT', '')) || null; // Stratum 
 const SV2_PUBLIC = env('SV2_PUBLIC', 'false') === 'true'; // SV2 port open on the relay
 const LIVE_START = Date.parse(env('LIVE_START', '2026-12-05T09:00:00Z'));
 const LIVE_END = Date.parse(env('LIVE_END', '2026-12-06T09:00:00Z'));
+// Overtime: the countdown stops at LIVE_END, the pool keeps counting shares until POOL_END (REWARD_WINDOW_END of the pool).
+const POOL_END = Math.max(LIVE_END, Date.parse(env('POOL_END', '')) || 0);
 // Shares can start counting before the stream (REWARD_WINDOW_START of the pool). Defaults to the start of the live.
 const COUNT_START = Date.parse(env('COUNT_START', env('LIVE_START', '2026-12-05T09:00:00Z')));
 const EXPORTS_DIR = env('EXPORTS_DIR', '/srv/cryptoast/exports');
@@ -99,11 +101,11 @@ function publicEvent(e) {
 }
 
 function phaseAt(now) {
-    return now < LIVE_START ? 'before' : now > LIVE_END ? 'after' : 'live';
+    return now < LIVE_START ? 'before' : now > POOL_END ? 'after' : 'live';
 }
 
 function countingAt(now) {
-    return now >= COUNT_START && now <= LIVE_END;
+    return now >= COUNT_START && now <= POOL_END;
 }
 
 // ---------------------------------------------------------------- state
@@ -219,7 +221,7 @@ function trackMachine(w, best, now, inWindow, isNewRecord) {
     const scope = now >= COUNT_START ? COUNT_START : null;
     let m = machines[key];
     if (!m || m.windowStart !== scope) {
-        if (now > LIVE_END) return;
+        if (now > POOL_END) return;
         m = machines[key] = { windowStart: scope, address: w.address, name: String(w.name || ''), best: 0, bestAt: null };
     }
     Object.assign(m, { device: deviceLabel(w.userAgent), protocol: w.protocol === 'sv2' ? 'sv2' : 'sv1', hashRate: Number(w.hashRate) || 0, count: Math.max(1, Number(w.machines) || 1), lastSeen: now });
@@ -273,8 +275,11 @@ function build() {
     const height = network?.height ?? pool?.blockHeight ?? null;
     const totalWeight = Number(reward?.totalWeight) || 0;
     const remainingMs = Math.max(0, LIVE_END - now);
+    const overtime = now > LIVE_END && now <= POOL_END;
+    // in overtime there is no known end: the chances are given over 24 h
+    const horizonMs = overtime ? 86400_000 : remainingMs;
     const expectedBlockSeconds = difficulty && hashRate > 0 ? (difficulty * TWO32) / hashRate : null;
-    const pRemaining = difficulty && hashRate > 0 ? fmtProbability(1 - Math.exp(-(hashRate * (remainingMs / 1000)) / (difficulty * TWO32))) : 0;
+    const pRemaining = difficulty && hashRate > 0 ? fmtProbability(1 - Math.exp(-(hashRate * (horizonMs / 1000)) / (difficulty * TWO32))) : 0;
     const pCumulative = difficulty ? fmtProbability(1 - Math.exp(-totalWeight / difficulty)) : 0;
     const pFull24h = difficulty && hashRate > 0 ? fmtProbability(1 - Math.exp(-(hashRate * 86400) / (difficulty * TWO32))) : 0;
     // before the live there is no live record yet: show the best share of the pool since it started (rehearsals)
@@ -340,11 +345,11 @@ function build() {
         upstream: { ok: upstreamOk, lastGoodAt: lastGoodAt ? new Date(lastGoodAt).toISOString() : null, errors },
         live: {
             start: new Date(LIVE_START).toISOString(), end: new Date(LIVE_END).toISOString(), phase,
-            countStart: new Date(COUNT_START).toISOString(), counting: countingAt(now),
+            countStart: new Date(COUNT_START).toISOString(), counting: countingAt(now), overtime,
             elapsedSeconds: Math.max(0, Math.min(now, LIVE_END) - LIVE_START) / 1000 | 0,
             remainingSeconds: remainingMs / 1000 | 0,
             twitchChannel: TWITCH_CHANNEL || null, xUrl: X_LIVE_URL || null,
-            playerOn: !!TWITCH_CHANNEL && now >= LIVE_START - PLAYER_LEAD_MS && now <= LIVE_END + PLAYER_LEAD_MS,
+            playerOn: !!TWITCH_CHANNEL && now >= LIVE_START - PLAYER_LEAD_MS && now <= POOL_END + PLAYER_LEAD_MS,
         },
         connect: {
             host: DOMAIN, sv1: `stratum+tcp://${DOMAIN}:${SV1_PORT}`, sv1Port: SV1_PORT,
@@ -417,7 +422,7 @@ function chartHistory(range) {
     const span = CHART_RANGES_MS[range];
     const from = span ? now - span : now < COUNT_START ? now - 24 * 3600_000 : Math.min(COUNT_START, LIVE_START - PLAYER_LEAD_MS);
     // The curve ends now, so that it fills the chart; after the live it ends with the window.
-    const to = Math.min(now, span || now < COUNT_START ? now : LIVE_END + PLAYER_LEAD_MS);
+    const to = Math.min(now, span || now < COUNT_START ? now : POOL_END + PLAYER_LEAD_MS);
     const points = history.filter(p => p.t >= from && p.t <= to);
     const step = Math.max(1, Math.ceil(points.length / 300));
     const sampled = points.filter((_, i) => i % step === 0 || i === points.length - 1);

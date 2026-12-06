@@ -264,7 +264,7 @@ function renderDash(d) {
   text('hash', fmtHash(m.hashRate)); text('hash-sub', n.networkHashRate > 0 ? `${fmtRatio(m.hashRate / n.networkHashRate)} du hashrate mondial` : '–');
   text('best-label', ch.bestShareScope === 'pool' ? 'Meilleure share, essais compris' : 'Meilleure share');
   const bs = fmtBestShare(ch.bestShare, ch.bestShareRatio); text('best', bs.n); text('best-sub', bs.sub);
-  text('p-cum', !isCounting(l) && l.phase !== 'after' ? '–' : fmtProb(ch.pCumulativeSinceStart)); text('p-rem', l.phase === 'live' ? fmtProb(ch.pRemainingWindow) : '–'); text('p-24', fmtProb(ch.pFull24h));
+  text('p-cum', !isCounting(l) && l.phase !== 'after' ? '–' : fmtProb(ch.pCumulativeSinceStart)); text('p-rem', l.phase === 'live' && !l.overtime ? fmtProb(ch.pRemainingWindow) : '–'); text('p-24', fmtProb(ch.pFull24h));
   text('p-24n', fmtProb(ch.pFull24h)); text('p-24n-sub', `soit ${fmtOdds(ch.pFull24h)}`); text('p-24n-sub2', ch.expectedBlockSeconds ? `1 bloc tous les ${fmtDuration(ch.expectedBlockSeconds)}` : '');
   text('eta', ch.expectedBlockSeconds ? fmtDuration(ch.expectedBlockSeconds) : '–'); text('work-ratio', ch.expectedBlocks > 0 ? fmtRatio(ch.expectedBlocks) : '–');
   set('dev-table', (m.devices || []).length ? `<tr><th>appareil</th><th class="r">nombre</th><th class="r">hashrate</th></tr>` + m.devices.slice(0, 7).map(x => `<tr><td>${esc(x.device)}</td><td class="r num">${x.count}</td><td class="r num">${fmtHash(x.hashRate)}</td></tr>`).join('') : '<tr><td class="muted">Aucun mineur connecté.</td></tr>');
@@ -308,7 +308,7 @@ function tickClock() {
   // Counts down to the start, then to the end of the 24 h, to the second like a clock.
   const hms = ms => { const t = Math.max(0, Math.ceil(ms / 1000)), p = n => String(n).padStart(2, '0'); return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`; };
   const label = now < start ? (start - now >= 100 * 3600_000 ? `J-${Math.floor((start - now) / 86400_000)}` : `H-${hms(start - now)}`)
-    : now < end ? hms(end - now) : 'terminé';
+    : now < end ? hms(end - now) : LIVE.phase === 'live' ? 'prolongations' : 'terminé';
   text('count', label);
 }
 document.querySelectorAll('#ranges button').forEach(b => b.addEventListener('click', () => {
