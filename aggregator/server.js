@@ -344,12 +344,12 @@ function build() {
         ageSeconds: sources.health?.at ? Math.round((now - sources.health.at) / 1000) : null,
         upstream: { ok: upstreamOk, lastGoodAt: lastGoodAt ? new Date(lastGoodAt).toISOString() : null, errors },
         live: {
-            start: new Date(LIVE_START).toISOString(), end: new Date(LIVE_END).toISOString(), phase,
+            start: new Date(LIVE_START).toISOString(), end: new Date(LIVE_END).toISOString(), poolEnd: new Date(POOL_END).toISOString(), phase,
             countStart: new Date(COUNT_START).toISOString(), counting: countingAt(now), overtime,
             elapsedSeconds: Math.max(0, Math.min(now, LIVE_END) - LIVE_START) / 1000 | 0,
             remainingSeconds: remainingMs / 1000 | 0,
             twitchChannel: TWITCH_CHANNEL || null, xUrl: X_LIVE_URL || null,
-            playerOn: !!TWITCH_CHANNEL && now >= LIVE_START - PLAYER_LEAD_MS && now <= POOL_END + PLAYER_LEAD_MS,
+            playerOn: !!TWITCH_CHANNEL && now >= LIVE_START - PLAYER_LEAD_MS && now <= (overtime ? LIVE_END : LIVE_END + PLAYER_LEAD_MS),
         },
         connect: {
             host: DOMAIN, sv1: `stratum+tcp://${DOMAIN}:${SV1_PORT}`, sv1Port: SV1_PORT,

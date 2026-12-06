@@ -127,8 +127,12 @@ function startPolling(render, intervalMs = 10000) {
 function badge(el, cls, label) { if (el) { el.className = 'oc-badge ' + cls; el.textContent = label; } }
 function renderPhaseBadge(l) {
   const ph = $('phase'); if (!ph || !l) return;
-  if (l.phase === 'live') badge(ph, 'live', 'Live en cours'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Live terminé');
+  if (l.overtime) badge(ph, 'warn', 'Live terminé'); else if (l.phase === 'live') badge(ph, 'live', 'Live en cours'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Live terminé');
 }
+/** where to mine once this pool closes */
+const CHAUFFAGISTES = '<a href="https://chauffagistes-btc.fr" target="_blank" rel="noopener">Les Chauffagistes</a>';
+/** "lundi 7 décembre à 10 h", the end of the overtime */
+function fmtPoolEnd(l) { return `${fmtDay(l.poolEnd)} à ${fmtHour(Date.parse(l.poolEnd))}`; }
 /** "1 adresse", "2 adresses" */
 function pl(n, word) { return `${Number(n || 0).toLocaleString('fr-FR')} ${word}${n > 1 ? 's' : ''}`; }
 function fmtDay(iso) { try { return new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); } catch { return '–'; } }

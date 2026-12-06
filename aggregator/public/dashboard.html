@@ -308,7 +308,7 @@ function tickClock() {
   // Counts down to the start, then to the end of the 24 h, to the second like a clock.
   const hms = ms => { const t = Math.max(0, Math.ceil(ms / 1000)), p = n => String(n).padStart(2, '0'); return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`; };
   const label = now < start ? (start - now >= 100 * 3600_000 ? `J-${Math.floor((start - now) / 86400_000)}` : `H-${hms(start - now)}`)
-    : now < end ? hms(end - now) : LIVE.phase === 'live' ? 'prolongations' : 'terminé';
+    : now < end ? hms(end - now) : LIVE.phase === 'live' ? 'live terminé, pool ouverte' : 'terminé';
   text('count', label);
 }
 document.querySelectorAll('#ranges button').forEach(b => b.addEventListener('click', () => {

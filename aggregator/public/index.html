@@ -61,8 +61,8 @@
 
   <div class="live-head">
     <span class="oc-label orange" id="hero-label">Live Cryptoast · 24 h</span>
-    <h1 style="margin-top:12px">24 h pour miner un bloc Bitcoin.</h1>
-    <p class="oc-lede">Pendant 24 h, en direct, tous les mineurs branchés sur cette pool cherchent le même bloc. S’il tombe, la récompense est partagée dans le bloc lui-même, au prorata du travail de chacun.</p>
+    <h1 style="margin-top:12px" id="hero-title">24 h pour miner un bloc Bitcoin.</h1>
+    <p class="oc-lede" id="hero-lede">Pendant 24 h, en direct, tous les mineurs branchés sur cette pool cherchent le même bloc. S’il tombe, la récompense est partagée dans le bloc lui-même, au prorata du travail de chacun.</p>
   </div>
 
   <div id="bloc"></div>
@@ -177,6 +177,13 @@ function renderHome(d) {
   $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', r.network);
   renderPhaseBadge(l);
   if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${fmtDay(l.start)}`);
+  if (l.overtime) {
+    text('hero-title', 'Le live est terminé. La pool continue.');
+    set('hero-lede', `Les 24 h du live sont passées. La pool reste ouverte jusqu’au ${fmtPoolEnd(l)}, heure de Paris, et les mineurs branchés cherchent toujours le bloc. ${d.reward && d.reward.inWindow ? 'Leurs shares comptent toujours.' : 'Le registre des shares est figé depuis la fin du live.'} Pour continuer à miner en communauté ensuite, rendez-vous chez ${CHAUFFAGISTES}, la pool francophone à 0 % de frais.`);
+  } else if (l.phase === 'after') {
+    text('hero-title', 'Le live est terminé.');
+    set('hero-lede', `Merci à tous les mineurs qui ont cherché le bloc avec nous. Pour continuer à miner en communauté, rendez-vous chez ${CHAUFFAGISTES}, la pool francophone à 0 % de frais.`);
+  }
   const tw = l.twitchChannel ? `https://www.twitch.tv/${l.twitchChannel}` : null;
   for (const [id, href] of [['poster-twitch', tw], ['link-twitch', tw], ['poster-x', l.xUrl], ['link-x', l.xUrl]]) { $(id).style.display = href ? '' : 'none'; if (href) $(id).href = href; }
   $('watch-links').style.display = (tw || l.xUrl) && l.phase !== 'before' ? 'flex' : 'none';
@@ -214,8 +221,8 @@ function tick() {
     text('count-label', 'Temps restant'); text('countdown', fmtDuration((end - now) / 1000)); text('countdown-sub', `fin ${fmtDay(l.end)} à ${fmtHour(end)}, heure de Paris`);
     text('poster-label', 'Le live est en cours'); text('poster-big', fmtDuration((end - now) / 1000)); text('poster-sub', 'Temps restant pour trouver le bloc.');
   } else if (l.phase === 'live') {
-    text('count-label', 'Prolongations'); text('countdown', 'En cours'); text('countdown-sub', `24 h passées ${fmtDay(l.end)} à ${fmtHour(end)}, la pool continue`);
-    text('poster-label', 'Le live continue'); text('poster-big', 'Prolongations'); text('poster-sub', 'Les 24 h sont passées. Les shares comptent toujours.');
+    text('count-label', 'Live terminé'); text('countdown', 'Pool ouverte'); text('countdown-sub', `jusqu’au ${fmtPoolEnd(l)}, heure de Paris`);
+    text('poster-label', 'Le live est terminé'); text('poster-big', 'La pool continue'); text('poster-sub', `Elle reste ouverte jusqu’au ${fmtPoolEnd(l)}, heure de Paris.`);
   } else {
     text('count-label', 'Live terminé'); text('countdown', '24 h'); text('countdown-sub', `terminé ${fmtDay(l.end)} à ${fmtHour(end)}, heure de Paris`);
     text('poster-label', 'Le live est terminé'); text('poster-big', 'Merci.'); text('poster-sub', 'Les 24 h sont écoulées. Le registre des shares est publié après le live.');
