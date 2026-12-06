@@ -145,20 +145,29 @@ function niceMax(v) {
 /**
  * Line chart drawn at the real pixel width of `el`. `points` are { t, [key] }, `range` is { from, to } in ms
  * (the curve fills the axis as the live goes on), `fmt` formats a value for the axis and the readout.
+ * `range.log` switches the vertical axis to powers of 10; values at or below 0 sit on the bottom line.
  */
 function drawChart(el, points, key, fmt, range) {
   const pts = (points || []).filter(p => Number.isFinite(Number(p[key])));
   if (pts.length < 2) { el.innerHTML = '<div class="chart-empty muted">Pas encore assez de relevés pour tracer la courbe.</div>'; return; }
   const W = Math.max(280, el.clientWidth), H = 330, L = 2, R = 2, T = 26, B = 26;
   const t0 = range ? range.from : pts[0].t, t1 = range ? range.to : pts[pts.length - 1].t, span = Math.max(1, t1 - t0);
-  const max = niceMax(Math.max(...pts.map(p => Number(p[key]))));
-  const x = t => L + ((t - t0) / span) * (W - L - R), y = v => T + (1 - v / max) * (H - T - B);
+  const vals = pts.map(p => Number(p[key])), top = Math.max(...vals), minPos = Math.min(...vals.filter(v => v > 0));
+  const log = !!(range && range.log) && Number.isFinite(minPos);
+  const max = log ? 10 ** Math.ceil(Math.log10(top)) : niceMax(top);
+  const lo = log ? Math.min(10 ** Math.floor(Math.log10(minPos)), max / 10) : 0;
+  const decades = log ? Math.round(Math.log10(max / lo)) : 0;
+  const frac = v => log ? Math.log10(Math.max(v, lo) / lo) / decades : v / max;
+  const x = t => L + ((t - t0) / span) * (W - L - R), y = v => T + (1 - frac(v)) * (H - T - B);
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(Number(p[key])).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(pts[pts.length - 1].t).toFixed(1)},${y(0)} L${x(pts[0].t).toFixed(1)},${y(0)} Z`;
+  const area = `${line} L${x(pts[pts.length - 1].t).toFixed(1)},${y(lo)} L${x(pts[0].t).toFixed(1)},${y(lo)} Z`;
+  const marks = [];
+  if (log) { const step = Math.ceil(decades / 5); for (let i = decades; i >= 0; i -= step) marks.push(lo * 10 ** i); }
+  else marks.push(0, max / 2, max);
   let grid = '';
-  for (const f of [0, 0.5, 1]) {
-    grid += `<line x1="${L}" x2="${W - R}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="rgba(255,255,255,.09)"/>`;
-    if (f > 0) grid += `<text x="${L + 2}" y="${y(max * f) - 6}" fill="rgba(255,255,255,.62)" font-size="12">${esc(fmt(max * f))}</text>`;
+  for (const v of marks) {
+    grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.09)"/>`;
+    if (v > 0) grid += `<text x="${L + 2}" y="${y(v) - 6}" fill="rgba(255,255,255,.62)" font-size="12">${esc(fmt(v))}</text>`;
   }
   const hours = span / 3600_000, stepH = [1, 2, 3, 4, 6, 12].find(s => hours / s <= (W < 520 ? 4 : 8)) || 12;
   let ticks = '';

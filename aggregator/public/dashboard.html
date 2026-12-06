@@ -118,6 +118,10 @@
           <button class="oc-cta sm" data-range="24h">24 h</button>
           <button class="oc-cta sm on" data-range="all">Début</button>
         </div>
+        <div class="tabs" id="scales">
+          <button class="oc-cta sm on" data-scale="lin">Linéaire</button>
+          <button class="oc-cta sm" data-scale="log">Log</button>
+        </div>
       </div>
       <div id="chart"></div>
       <div class="muted small" id="chart-sub"></div>
@@ -206,20 +210,20 @@
 </div>
 <script src="/common.js"></script>
 <script>
-let LIVE = null, HIST = null, OUT = null, chartKey = 'hashRate', chartRange = 'all';
+let LIVE = null, HIST = null, OUT = null, chartKey = 'hashRate', chartRange = 'all', chartLog = false;
 const RANGE_TEXT = { '1h': 'Dernière heure.', '6h': '6 dernières heures.', '24h': '24 dernières heures.', all: 'Depuis l’ouverture du registre.' };
 const CHARTS = {
   hashRate: [fmtHash, 'Hashrate de la pool.'],
-  miners: [v => `${Math.round(v)} mineurs`, 'Mineurs connectés au même moment.'],
-  participants: [v => `${Math.round(v)} adresses`, 'Adresses ayant au moins 1 share comptée au registre.'],
+  miners: [v => `${Math.round(v)} mineur${Math.round(v) > 1 ? 's' : ''}`, 'Mineurs connectés au même moment.'],
+  participants: [v => `${Math.round(v)} adresse${Math.round(v) > 1 ? 's' : ''}`, 'Adresses ayant au moins 1 share comptée au registre.'],
   pCum: [fmtProb, 'Chances cumulées : probabilité d’avoir déjà trouvé 1 bloc avec le travail fourni depuis le début.'],
   bestShare: [fmtCompact, 'Meilleure share de la pool, en difficulté. Un bloc demande la difficulté du réseau.'],
 };
 function renderChart() {
   if (!HIST) return;
   const [fmt, sub] = CHARTS[chartKey];
-  drawChart($('chart'), HIST.points, chartKey, fmt, { from: Date.parse(HIST.from), to: Date.parse(HIST.to) });
-  text('chart-sub', `${sub} ${RANGE_TEXT[HIST.range] || ''}${HIST.stepMinutes > 1 ? ` 1 point toutes les ${HIST.stepMinutes} min.` : ' 1 point par minute.'}`);
+  drawChart($('chart'), HIST.points, chartKey, fmt, { from: Date.parse(HIST.from), to: Date.parse(HIST.to), log: chartLog });
+  text('chart-sub', `${sub} ${RANGE_TEXT[HIST.range] || ''}${HIST.stepMinutes > 1 ? ` 1 point toutes les ${HIST.stepMinutes} min.` : ' 1 point par minute.'}${chartLog ? ' Échelle logarithmique.' : ''}`);
 }
 async function loadHistory() {
   const range = chartRange;
@@ -312,6 +316,9 @@ document.querySelectorAll('#ranges button').forEach(b => b.addEventListener('cli
 }));
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
   chartKey = b.dataset.key; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); renderChart();
+}));
+document.querySelectorAll('#scales button').forEach(b => b.addEventListener('click', () => {
+  chartLog = b.dataset.scale === 'log'; document.querySelectorAll('#scales button').forEach(x => x.classList.toggle('on', x === b)); renderChart();
 }));
 $('filter').addEventListener('input', renderOutputs);
 let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(renderChart, 150); });
