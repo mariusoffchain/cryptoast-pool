@@ -23,6 +23,8 @@
 <link rel="stylesheet" href="/app.css">
 <style>
   .live-head { padding: 30px 0 22px; max-width: 54rem; }
+  .live-head.fin, .live-head.fin .oc-lede { max-width: none; }
+  .hero-acts { margin-top: 20px; }
   .live-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(290px, 1fr); gap: var(--gap); align-items: stretch; }
   .player { position: relative; width: 100%; aspect-ratio: 16 / 9; background: var(--card); border-radius: var(--r); overflow: hidden; }
   .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -63,6 +65,7 @@
     <span class="oc-label orange" id="hero-label">Live Cryptoast · 24 h</span>
     <h1 style="margin-top:12px" id="hero-title">24 h pour miner un bloc Bitcoin.</h1>
     <p class="oc-lede" id="hero-lede">Pendant 24 h, en direct, tous les mineurs branchés sur cette pool cherchent le même bloc. S’il tombe, la récompense est partagée dans le bloc lui-même, au prorata du travail de chacun.</p>
+    <div class="hero-acts" id="hero-acts" style="display:none"><a class="oc-cta orange" href="https://chauffagistes-btc.fr" target="_blank" rel="noopener">Miner avec Les Chauffagistes</a></div>
   </div>
 
   <div id="bloc"></div>
@@ -177,12 +180,16 @@ function renderHome(d) {
   $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', r.network);
   renderPhaseBadge(l);
   if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${fmtDay(l.start)}`);
-  if (l.overtime) {
-    text('hero-title', 'Le live est terminé. La pool continue.');
-    set('hero-lede', `Les 24 h du live sont passées. La pool reste ouverte jusqu’au ${fmtPoolEnd(l)}, heure de Paris, et les mineurs branchés cherchent toujours le bloc. ${d.reward && d.reward.inWindow ? 'Leurs shares comptent toujours.' : 'Le registre des shares est figé depuis la fin du live.'} Pour continuer à miner en communauté ensuite, rendez-vous chez ${CHAUFFAGISTES}, la pool francophone à 0 % de frais.`);
-  } else if (l.phase === 'after') {
-    text('hero-title', 'Le live est terminé.');
-    set('hero-lede', `Merci à tous les mineurs qui ont cherché le bloc avec nous. Pour continuer à miner en communauté, rendez-vous chez ${CHAUFFAGISTES}, la pool francophone à 0 % de frais.`);
+  if (l.overtime || l.phase === 'after') {
+    document.querySelector('.live-head').classList.add('fin'); $('hero-acts').style.display = '';
+    const next = 'la pool francophone des Chauffagistes mine en communauté, à 0\u00a0% de frais.';
+    if (l.overtime) {
+      text('hero-title', 'Le live est terminé. La pool continue.');
+      text('hero-lede', `Les 24 h du live sont passées. La pool reste ouverte jusqu’au ${fmtPoolEnd(l)}, heure de Paris, et les mineurs branchés cherchent toujours le bloc. ${d.reward && d.reward.inWindow ? 'Leurs shares comptent toujours.' : 'Le registre des shares est figé depuis la fin du live.'} Pour la suite, ${next}`);
+    } else {
+      text('hero-title', 'Le live est terminé.');
+      text('hero-lede', `Merci à tous les mineurs qui ont cherché le bloc avec nous. Pour continuer, ${next}`);
+    }
   }
   const tw = l.twitchChannel ? `https://www.twitch.tv/${l.twitchChannel}` : null;
   for (const [id, href] of [['poster-twitch', tw], ['link-twitch', tw], ['poster-x', l.xUrl], ['link-x', l.xUrl]]) { $(id).style.display = href ? '' : 'none'; if (href) $(id).href = href; }

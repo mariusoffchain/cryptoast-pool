@@ -129,8 +129,6 @@ function renderPhaseBadge(l) {
   const ph = $('phase'); if (!ph || !l) return;
   if (l.overtime) badge(ph, 'warn', 'Live terminé'); else if (l.phase === 'live') badge(ph, 'live', 'Live en cours'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Live terminé');
 }
-/** where to mine once this pool closes */
-const CHAUFFAGISTES = '<a href="https://chauffagistes-btc.fr" target="_blank" rel="noopener">Les Chauffagistes</a>';
 /** "lundi 7 décembre à 10 h", the end of the overtime */
 function fmtPoolEnd(l) { return `${fmtDay(l.poolEnd)} à ${fmtHour(Date.parse(l.poolEnd))}`; }
 /** "1 adresse", "2 adresses" */
