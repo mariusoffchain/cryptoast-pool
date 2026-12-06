@@ -48,7 +48,7 @@
   .moments .t { font-family: var(--hd); font-weight: 600; color: var(--orange); white-space: nowrap; }
   @media (max-width: 1180px) { .c3, .c4 { grid-column: span 6; } .c6, .c8 { grid-column: span 12; } }
   @media (max-width: 640px) {
-    .c3 { grid-column: span 6; } .c4 { grid-column: span 12; }
+    .c3 { grid-column: span 6; } .c4, .c3.full-sm { grid-column: span 12; }
     .dash { gap: 10px; } .dash .oc-card { padding: 14px; }
     .dash .oc-stat .n { font-size: 1.45rem; } .dash .oc-stat .sub { font-size: .8rem; }
     .oc-table { font-size: .88rem; } .kv { font-size: .92rem; }
@@ -101,8 +101,8 @@
       </ul>
     </section>
 
-    <section class="oc-card c3"><span class="oc-label">Le travail</span><div class="kv" id="kv-work"></div></section>
-    <section class="oc-card c3"><span class="oc-label">Les mineurs</span><div class="kv" id="kv-miners"></div></section>
+    <section class="oc-card c3 full-sm"><span class="oc-label">Le travail</span><div class="kv" id="kv-work"></div></section>
+    <section class="oc-card c3 full-sm"><span class="oc-label">Les mineurs</span><div class="kv" id="kv-miners"></div></section>
 
     <section class="oc-card c8"><span class="oc-label">Qui aurait touché quoi</span>
       <p class="muted small" style="margin:0 0 10px" id="top-sub">–</p>
@@ -137,6 +137,7 @@ function dayHour(t) {
   return `${DAYS[d.getDay()]} ${fmtHour(t)}`;
 }
 const fmtInt = n => Math.round(n).toLocaleString('fr-FR');
+const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 const kv = rows => rows.map(([k, v]) => `<span class="k">${k}</span><b>${v}</b>`).join('');
 let B = null, key = 'hashRate', log = true;
 
@@ -169,9 +170,9 @@ function render() {
   $('kv-work').innerHTML = kv([
     ['Hashs calculés', `${fr((B.hashes / 1e21).toFixed(2))} × 10²¹`],
     ['Travail au registre', fmtCompact(B.work)],
-    ['Au-dessus de 10 PH/s', fmtDuration(B.minutesAbove['10'] * 60)],
-    ['Au-dessus de 100 PH/s', fmtDuration(B.minutesAbove['100'] * 60)],
-    ['Au-dessus de 500 PH/s', fmtDuration(B.minutesAbove['500'] * 60)],
+    ['Au-dessus de 10 PH/s', fmtMin(B.minutesAbove['10'])],
+    ['Au-dessus de 100 PH/s', fmtMin(B.minutesAbove['100'])],
+    ['Au-dessus de 500 PH/s', fmtMin(B.minutesAbove['500'])],
     ['Délai moyen d’un bloc au hashrate moyen', fmtDuration(blockSeconds(B.avgHashRate))],
     ['Même délai au rythme du pic', fmtDuration(blockSeconds(B.peak.hashRate))],
     ['Blocs trouvés', B.blocksFound],
