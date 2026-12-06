@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilan des 24 h · Pool du live Cryptoast 24 h</title>
+<meta name="description" content="Le bilan chiffré du live Cryptoast 24 h, du samedi 5 décembre 10 h au dimanche 6 décembre 10 h : hashrate, pic, chances, meilleure share, mineurs et répartition du bloc.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pool du live Cryptoast 24 h">
+<meta property="og:title" content="Live Cryptoast 24 h · Le bilan">
+<meta property="og:description" content="24 h à miner ensemble : hashrate, pic à 530 PH/s, chances, meilleure share et répartition du bloc.">
+<meta property="og:url" content="__ORIGIN__/bilan">
+<meta property="og:image" content="__ORIGIN__/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .wrap { max-width: 1400px; }
+  .head { padding: 4px 0 12px; }
+  .head h1 { font-size: clamp(1.6rem, 3.4vw, 2.6rem); }
+  .head p { margin: 10px 0 0; max-width: 900px; font-size: 1.05rem; }
+  .dash { display: grid; gap: var(--gap); grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: var(--gap); }
+  .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c6 { grid-column: span 6; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+  .oc-card { min-width: 0; }
+  .dash .oc-card { padding: 18px 20px; }
+  .dash .oc-stat .n { font-size: 2rem; }
+  .chart-top { display: flex; gap: 6px 16px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .chart-top .oc-label { color: var(--orange); font-size: 14px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: nowrap; }
+  .tabs .oc-cta { flex: none; padding: 6px 11px; }
+  .tabs .oc-cta.on { background: var(--orange); color: #111; }
+  .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; align-items: baseline; font-size: .98rem; }
+  .kv .k { color: var(--fg-62); }
+  .kv b { font-family: var(--hd); font-weight: 500; font-size: 1.05rem; text-align: right; white-space: nowrap; }
+  .oc-card > .oc-label:first-child { margin-bottom: 12px; }
+  .scroll { overflow-x: auto; }
+  .oc-table td.r, .oc-table th.r { white-space: nowrap; padding-left: 12px; }
+  .addr { display: block; font-size: .8rem; color: var(--fg-62); }
+  .moments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .moments li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 14px; align-items: baseline; }
+  .moments .t { font-family: var(--hd); font-weight: 600; color: var(--orange); white-space: nowrap; }
+  @media (max-width: 1180px) { .c3, .c4 { grid-column: span 6; } .c6, .c8 { grid-column: span 12; } }
+  @media (max-width: 640px) {
+    .c3 { grid-column: span 6; } .c4 { grid-column: span 12; }
+    .dash { gap: 10px; } .dash .oc-card { padding: 14px; }
+    .dash .oc-stat .n { font-size: 1.45rem; } .dash .oc-stat .sub { font-size: .8rem; }
+    .oc-table { font-size: .88rem; } .kv { font-size: .92rem; }
+    .moments li { grid-template-columns: 1fr; gap: 2px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="oc-topbar">
+    <a class="oc-brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32"><em>Pool du live <span>24 h</span></em></a>
+    <nav class="oc-nav"><a href="/">Accueil</a><a href="/rejoindre">Rejoindre</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/bilan" class="on">Bilan</a></nav>
+  </header>
+
+  <div class="head">
+    <h1>Bilan des 24 h.</h1>
+    <p>Du samedi 5 décembre à 10 h au dimanche 6 décembre à 10 h, heure de Paris, des mineurs ont mis leurs machines en commun sur la pool du live Cryptoast. Aucun bloc n’est tombé. Voici ce qu’ils ont fait.</p>
+  </div>
+
+  <div class="dash">
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Hashrate moyen</span><div class="n" id="avg">–</div><div class="sub" id="avg-sub">–</div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Pic de hashrate</span><div class="n" id="peak">–</div><div class="sub" id="peak-sub">–</div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Chances sur les 24 h</span><div class="n" id="prob">–</div><div class="sub" id="prob-sub">–</div></section>
+    <section class="oc-card c3 oc-stat"><span class="oc-label">Meilleure share</span><div class="n" id="best">–</div><div class="sub" id="best-sub">–</div></section>
+
+    <section class="oc-card c12">
+      <div class="chart-top">
+        <span class="oc-label" id="chart-title">Hashrate de la pool, moyenne sur 5 min</span>
+        <div class="tabs" id="tabs">
+          <button class="oc-cta sm on" data-key="hashRate">Hashrate</button>
+          <button class="oc-cta sm" data-key="miners">Connexions</button>
+        </div>
+        <div class="tabs" id="scales">
+          <button class="oc-cta sm" data-scale="lin">Linéaire</button>
+          <button class="oc-cta sm on" data-scale="log">Log</button>
+        </div>
+      </div>
+      <div id="chart"></div>
+      <div class="muted small">Survolez la courbe pour lire chaque tranche de 5 min. En échelle log, les heures calmes restent lisibles à côté du pic.</div>
+    </section>
+
+    <section class="oc-card c6"><span class="oc-label">Les moments forts</span>
+      <ul class="moments">
+        <li><span class="t">Samedi 10 h</span><span>Ouverture du live. <b id="m-open">–</b> sur la pool, <b id="m-open-addr">–</b> adresses déjà au registre.</span></li>
+        <li><span class="t">Dimanche 0 h</span><span>La ferme Hashblocks de Thomas arrive, jusqu’à 1 891 machines derrière un seul point d’entrée.</span></li>
+        <li><span class="t">Dimanche 2 h 16</span><span>Meilleure share du live, <b id="m-best">–</b>, trouvée par une machine de Thomas.</span></li>
+        <li><span class="t">Dimanche 2 h 32</span><span>Pic de puissance, <b id="m-peak">–</b>. La ferme se retire vers 2 h 47.</span></li>
+        <li><span class="t">Dimanche 9 h</span><span>Rush final, jusqu’à <b id="m-rush">–</b> sur la dernière heure et <b id="m-crowd">–</b> à 10 h, le record du live.</span></li>
+        <li><span class="t">Dimanche 10 h</span><span>Fin du live. Pas de bloc. La pool reste ouverte jusqu’au lundi 7 décembre à 10 h.</span></li>
+      </ul>
+    </section>
+
+    <section class="oc-card c3"><span class="oc-label">Le travail</span><div class="kv" id="kv-work"></div></section>
+    <section class="oc-card c3"><span class="oc-label">Les mineurs</span><div class="kv" id="kv-miners"></div></section>
+
+    <section class="oc-card c8"><span class="oc-label">Qui aurait touché quoi</span>
+      <p class="muted small" style="margin:0 0 10px" id="top-sub">–</p>
+      <div class="scroll"><table class="oc-table" id="top-table"></table></div>
+    </section>
+    <section class="oc-card c4"><span class="oc-label">Appareils déclarés</span>
+      <div class="scroll"><table class="oc-table" id="dev-table"></table></div>
+      <p class="muted small" style="margin:10px 0 0">D’après le logiciel annoncé par chaque machine nommée. Une ferme regroupée compte pour 1.</p>
+    </section>
+
+    <section class="oc-card c6"><span class="oc-label">Heure par heure</span>
+      <div class="scroll"><table class="oc-table" id="hour-table"></table></div>
+    </section>
+    <section class="oc-card c6"><span class="oc-label">Les 10 meilleures shares</span>
+      <div class="scroll"><table class="oc-table" id="best-table"></table></div>
+      <p class="muted small" style="margin:10px 0 0" id="best-note">–</p>
+    </section>
+  </div>
+
+  <p class="muted small" style="margin-top:28px;max-width:900px">Chiffres figés le 6 décembre 2026. Ils viennent des relevés de l’agrégateur du site, pris chaque minute puis moyennés sur 5 min. Le registre des shares compte depuis son ouverture le vendredi 4 décembre à 7 h, essais d’avant le live compris (<span id="pre">–</span> du travail). Les adresses sont masquées et les noms sont ceux que les mineurs ont donnés à leurs machines.</p>
+
+  <footer class="oc-footer">
+    <div>Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.</div>
+    <div class="links"><a href="/rejoindre">Rejoindre</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/capot">Sous le capot</a><a href="https://offchain.media/legal" rel="noopener">Mentions légales</a><a href="https://offchain.media/privacy" rel="noopener">Confidentialité</a></div>
+  </footer>
+</div>
+<script src="/common.js"></script>
+<script>
+const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+function dayHour(t) {
+  const d = new Date(new Date(t).toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
+  return `${DAYS[d.getDay()]} ${fmtHour(t)}`;
+}
+const fmtInt = n => Math.round(n).toLocaleString('fr-FR');
+const kv = rows => rows.map(([k, v]) => `<span class="k">${k}</span><b>${v}</b>`).join('');
+let B = null, key = 'hashRate', log = true;
+
+function chart() {
+  const range = { from: B.start, to: B.end, log };
+  const fmt = key === 'hashRate' ? fmtHash : v => `${fmtInt(v)} connexions`;
+  $('chart-title').textContent = key === 'hashRate' ? 'Hashrate de la pool, moyenne sur 5 min' : 'Connexions à la pool, moyenne sur 5 min';
+  drawChart($('chart'), B.series, key, fmt, range);
+}
+
+function render() {
+  const ratio = B.bestShares[0].best / B.difficulty, hours = B.hours;
+  $('avg').textContent = fmtHash(B.avgHashRate);
+  $('avg-sub').textContent = `médiane ${fmtHash(B.medianHashRate)}`;
+  $('peak').textContent = fmtHash(B.peak.hashRate);
+  $('peak-sub').textContent = `${dayHour(B.peak.t)}, ${fmtHash(B.peak5.hashRate)} en moyenne sur 5 min`;
+  $('prob').textContent = fmtProb(B.probability);
+  $('prob-sub').textContent = `soit ${fmtOdds(B.probability)}`;
+  $('best').textContent = fmtCompact(B.bestShares[0].best);
+  $('best-sub').textContent = `${fmtRatio(ratio)} de la difficulté d’un bloc`;
+
+  $('m-open').textContent = fmtHash(B.series[0].hashRate);
+  $('m-open-addr').textContent = B.participants.start;
+  $('m-crowd').textContent = `${B.crowd.miners} connexions`;
+  $('m-best').textContent = `${fmtCompact(B.bestShares[0].best)} (${fmtRatio(ratio)} d’un bloc)`;
+  $('m-peak').textContent = fmtHash(B.peak.hashRate);
+  $('m-rush').textContent = fmtHash(hours[23].max);
+
+  const blockSeconds = r => B.difficulty * TWO32 / r;
+  $('kv-work').innerHTML = kv([
+    ['Hashs calculés', `${fr((B.hashes / 1e21).toFixed(2))} × 10²¹`],
+    ['Travail au registre', fmtCompact(B.work)],
+    ['Au-dessus de 10 PH/s', fmtDuration(B.minutesAbove['10'] * 60)],
+    ['Au-dessus de 100 PH/s', fmtDuration(B.minutesAbove['100'] * 60)],
+    ['Au-dessus de 500 PH/s', fmtDuration(B.minutesAbove['500'] * 60)],
+    ['Délai moyen d’un bloc au hashrate moyen', fmtDuration(blockSeconds(B.avgHashRate))],
+    ['Même délai au rythme du pic', fmtDuration(blockSeconds(B.peak.hashRate))],
+    ['Blocs trouvés', B.blocksFound],
+  ]);
+  $('kv-miners').innerHTML = kv([
+    ['Connexions en moyenne', fmtInt(B.avgMiners)],
+    ['Record de connexions', `${B.crowd.miners}, ${dayHour(B.crowd.t)}`],
+    ['Machines nommées', B.machinesNamed],
+    ['Dont en Stratum V2', B.sv2],
+    ['Adresses actives', B.addressesSeen],
+    ['Adresses au registre', `${B.participants.start} → ${B.participants.end}`],
+    ['Payées si bloc', `${B.paidCount} sur ${B.registryCount}`],
+  ]);
+
+  $('top-sub').textContent = `Si le bloc était tombé à 10 h, la transaction de récompense aurait versé ${fmtBtc(B.coinbaseValue)} à ${B.paidCount} adresses, au prorata du travail. Les 15 plus grosses parts :`;
+  $('top-table').innerHTML = '<tr><th>#</th><th>Mineur</th><th class="r">Part</th><th class="r">Aurait reçu</th></tr>' + B.top.map((r, i) =>
+    `<tr><td>${i + 1}</td><td>${esc(r.name || '–')}<span class="addr mono">${esc(r.address)}</span></td><td class="r">${fmtSharePercent(r.sharePercent)}</td><td class="r">${r.value ? fmtBtc(r.value) : '–'}</td></tr>`).join('');
+  $('dev-table').innerHTML = '<tr><th>Appareil</th><th class="r">Machines</th></tr>' + B.devices.map(d =>
+    `<tr><td>${esc(d.device)}</td><td class="r">${d.count}</td></tr>`).join('');
+  $('hour-table').innerHTML = '<tr><th>Heure</th><th class="r">Moyenne</th><th class="r">Pic</th><th class="r">Connexions</th></tr>' + hours.map(h =>
+    `<tr><td>${dayHour(h.t)}</td><td class="r">${fmtHash(h.avg)}</td><td class="r">${fmtHash(h.max)}</td><td class="r">${h.miners}</td></tr>`).join('');
+  $('best-table').innerHTML = '<tr><th>Machine</th><th class="r">Share</th><th class="r">Quand</th></tr>' + B.bestShares.map(s =>
+    `<tr><td>${esc(s.name)}<span class="addr">${esc(s.device || '')} · <span class="mono">${esc(s.address)}</span></span></td><td class="r">${fmtCompact(s.best)}</td><td class="r">${esc(dayHour(s.t))}</td></tr>`).join('');
+  $('best-note').textContent = `Un bloc demandait une share de ${fmtCompact(B.difficulty)}. La meilleure du live était ${fr(Math.round(1 / ratio))} fois trop petite.`;
+  $('pre').textContent = fmtPct(B.preWorkShare, 1);
+  chart();
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
+  key = b.dataset.key; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); chart();
+}));
+document.querySelectorAll('#scales button').forEach(b => b.addEventListener('click', () => {
+  log = b.dataset.scale === 'log'; document.querySelectorAll('#scales button').forEach(x => x.classList.toggle('on', x === b)); chart();
+}));
+let resizeTimer; addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => B && chart(), 150); });
+fetch('/bilan.json').then(r => r.json()).then(j => { B = j; render(); });
+</script>
+</body>
+</html>

@@ -183,12 +183,13 @@ table.oc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   .oc-rows li .oc-cta { justify-self: start; }
   .oc-card { padding: 18px 16px; }
   .oc-stat .n { font-size: 1.9rem; }
-  /* Logo and phase badge on the first line, the 4 links on a line of their own under it. */
-  .oc-topbar { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; align-items: center; gap: 10px 8px; padding: 14px 0 12px; }
-  .oc-brand { grid-column: 1 / span 3; }
+  /* Logo and phase badge on the first line, the links on the lines under it. */
+  .oc-topbar { flex-wrap: wrap; justify-content: flex-start; gap: 8px 10px; padding: 14px 0 12px; }
+  .oc-topbar::after { content: ''; order: 1; flex-basis: 100%; }
+  .oc-brand { flex: 1 1 auto; }
   .oc-nav { display: contents; }
-  .oc-nav a { font-size: 14px; white-space: nowrap; grid-row: 2; }
-  .oc-nav .oc-badge { grid-row: 1; grid-column: 4; justify-self: end; }
+  .oc-nav a { order: 2; font-size: 12.5px; white-space: nowrap; }
+  .oc-nav .oc-badge { order: 1; }
   .oc-section { margin-top: 38px; }
   .oc-section-head .oc-label { font-size: 1.35rem; }
 }

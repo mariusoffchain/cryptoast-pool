@@ -24,7 +24,8 @@
 <style>
   .live-head { padding: 30px 0 22px; max-width: 54rem; }
   .live-head.fin, .live-head.fin .oc-lede { max-width: none; }
-  .hero-acts { margin-top: 22px; }
+  .hero-acts { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+  .hero-acts .oc-cta { font-size: 16px; padding: 14px 24px; }
   .next-pool { display: inline-flex; align-items: center; gap: 18px; padding: 14px 26px 14px 14px; background: var(--orange); color: #111; border-radius: var(--r); text-decoration: none; max-width: 100%; }
   .next-pool:hover { background: var(--peach); text-decoration: none; }
   .next-pool img { width: 80px; height: 80px; border-radius: var(--r-sm); flex: none; display: block; }
@@ -61,6 +62,7 @@
       <a href="/rejoindre">Rejoindre</a>
       <a href="/dashboard">Dashboard</a>
       <a href="/verifier">Mon adresse</a>
+      <a href="/bilan">Bilan</a>
       <span id="phase" class="oc-badge">…</span>
     </nav>
   </header>
@@ -71,7 +73,7 @@
     <span class="oc-label orange" id="hero-label">Live Cryptoast · 24 h</span>
     <h1 style="margin-top:12px" id="hero-title">24 h pour miner un bloc Bitcoin.</h1>
     <p class="oc-lede" id="hero-lede">Pendant 24 h, en direct, tous les mineurs branchés sur cette pool cherchent le même bloc. S’il tombe, la récompense est partagée dans le bloc lui-même, au prorata du travail de chacun.</p>
-    <div class="hero-acts" id="hero-acts" style="display:none"><a class="next-pool" href="https://chauffagistes-btc.fr" target="_blank" rel="noopener"><img src="/chauffagistes.jpg" alt="" width="80" height="80"><span class="t"><b>Miner avec Les Chauffagistes</b><span>Pool francophone, 0 % de frais</span></span></a></div>
+    <div class="hero-acts" id="hero-acts" style="display:none"><a class="next-pool" href="https://chauffagistes-btc.fr" target="_blank" rel="noopener"><img src="/chauffagistes.jpg" alt="" width="80" height="80"><span class="t"><b>Miner avec Les Chauffagistes</b><span>Pool francophone, 0 % de frais</span></span></a><a class="oc-cta" href="/bilan">Voir le bilan des 24 h →</a></div>
   </div>
 
   <div id="bloc"></div>
@@ -164,7 +166,7 @@
 
   <footer class="oc-footer">
     <div>Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.<br>Données rafraîchies toutes les 10 s.</div>
-    <div class="links"><a href="/rejoindre">Rejoindre</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/capot">Sous le capot</a><a href="https://offchain.media/legal" rel="noopener">Mentions légales</a><a href="https://offchain.media/privacy" rel="noopener">Confidentialité</a></div>
+    <div class="links"><a href="/rejoindre">Rejoindre</a><a href="/dashboard">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/bilan">Bilan</a><a href="/capot">Sous le capot</a><a href="https://offchain.media/legal" rel="noopener">Mentions légales</a><a href="https://offchain.media/privacy" rel="noopener">Confidentialité</a></div>
   </footer>
 </div>
 <script src="/common.js"></script>

@@ -588,6 +588,7 @@ async function handle(req, res) {
     if (p === '/dashboard') return serveStatic(res, 'dashboard.html');
     if (p === '/verifier' || p === '/verify') return serveStatic(res, 'verifier.html');
     if (p === '/capot' || p === '/sous-le-capot') return serveStatic(res, 'capot.html');
+    if (p === '/bilan') return serveStatic(res, 'bilan.html');
     return serveStatic(res, p.slice(1));
 }
 
