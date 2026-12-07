@@ -86,7 +86,7 @@
 <div class="wrap">
   <header class="oc-topbar">
     <a class="oc-brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32"><em>Pool du live <span>24 h</span></em></a>
-    <nav class="oc-nav"><a href="/">Accueil</a><a href="/rejoindre">Rejoindre</a><a href="/dashboard" class="on">Dashboard</a><a href="/verifier">Mon adresse</a><a href="/bilan">Bilan</a></nav>
+    <nav class="oc-nav"><a href="/">Bilan du live</a><a href="/rejoindre">Rejoindre</a><a href="/dashboard" class="on">Dashboard</a></nav>
   </header>
   <div id="testnet" class="oc-note test" style="display:none">Réseau de test (<span id="testnet-name"></span>) : difficulté, chances et récompense ne sont pas représentatives.</div>
 
@@ -199,14 +199,13 @@
     <section class="oc-card c4"><span class="oc-label">Blocs trouvés</span><div id="blocks" class="muted">aucun pour l’instant</div>
       <span class="oc-label" style="display:block;margin:20px 0 10px;color:var(--orange);font-size:14px">Vérifier vous-même</span>
       <ul class="oc-list" style="margin:0;font-size:.95rem">
-        <li><a href="/verifier">Mon adresse</a> donne votre travail compté, votre part et votre rang.</li>
         <li>Si le bloc tombe, sa coinbase contient les sorties listées ici. Elles se lisent sur n’importe quel explorateur.</li>
         <li>Le registre est publié après le live avec son empreinte, adresses tronquées.</li>
       </ul>
     </section>
   </div>
 
-  <footer class="oc-footer"><div>Mise à jour toutes les 10 s, courbes toutes les minutes. Adresses tronquées.</div><div class="links"><a href="/">Accueil</a><a href="/rejoindre">Rejoindre</a><a href="/verifier">Mon adresse</a><a href="/capot">Sous le capot</a><a href="https://offchain.media/legal" rel="noopener">Mentions légales</a><a href="https://offchain.media/privacy" rel="noopener">Confidentialité</a></div></footer>
+  <footer class="oc-footer"><div>Mise à jour toutes les 10 s, courbes toutes les minutes. Adresses tronquées.</div><div class="links"><a href="/">Bilan du live</a><a href="/rejoindre">Rejoindre</a><a href="/capot">Sous le capot</a><a href="https://offchain.media/legal" rel="noopener">Mentions légales</a><a href="https://offchain.media/privacy" rel="noopener">Confidentialité</a></div></footer>
 </div>
 <script src="/common.js"></script>
 <script>
@@ -239,7 +238,7 @@ function renderOutputs() {
   const q = $('filter').value.trim().toLowerCase();
   const match = a => { if (!q) return true; const s = String(a).toLowerCase(), [head, tail] = s.split('…'); return s.includes(q) || (tail !== undefined && q.startsWith(head) && q.endsWith(tail)); };
   const rows = (OUT.outputs || []).map((o, i) => ({ ...o, i })).filter(o => match(o.address));
-  set('split-table', `<tr><th>#</th><th>adresse</th><th class="r">part</th><th class="r">montant</th></tr>` + (rows.map(o => `<tr><td class="muted">${o.i + 1}</td><td class="mono">${esc(o.address)}${o.fallback ? ' <span class="oc-badge">repli</span>' : ''}</td><td class="r num">${fmtSharePercent(o.sharePercent)}</td><td class="r num">${fmtSats(o.value)}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">Aucune sortie pour cette adresse. Une part sous la part minimale n’a pas de sortie, voir Mon adresse.</td></tr>`));
+  set('split-table', `<tr><th>#</th><th>adresse</th><th class="r">part</th><th class="r">montant</th></tr>` + (rows.map(o => `<tr><td class="muted">${o.i + 1}</td><td class="mono">${esc(o.address)}${o.fallback ? ' <span class="oc-badge">repli</span>' : ''}</td><td class="r num">${fmtSharePercent(o.sharePercent)}</td><td class="r num">${fmtSats(o.value)}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">Aucune sortie pour cette adresse. Une part sous la part minimale n’a pas de sortie dans le bloc.</td></tr>`));
 }
 // Ranking order chosen by the visitor: best share (as sent by the server) or current hashrate.
 let machSort = 'best', lastData = null;

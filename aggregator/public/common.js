@@ -273,7 +273,7 @@ function celebrateBlock(b) {
     <div class="cel-height num" id="cel-height">${Number(b.height).toLocaleString('fr-FR')}</div>
     ${b.finder ? `<p class="cel-finder">Trouvé par ${finderHtml(b)}</p>` : ''}
     <p class="cel-sub">La pool vient de miner le bloc ${Number(b.height).toLocaleString('fr-FR')} de Bitcoin. ${blockSentence(b)}</p>
-    <div class="cel-actions"><a class="oc-cta orange" href="/verifier">Voir ma part</a><a class="oc-cta" href="/dashboard">Voir la répartition</a><button class="oc-cta sm" type="button" id="cel-close">Fermer</button></div>
+    <div class="cel-actions"><a class="oc-cta orange" href="/dashboard">Voir la répartition</a><button class="oc-cta sm" type="button" id="cel-close">Fermer</button></div>
   </div>`;
   document.body.appendChild(o);
   const close = () => { o.classList.add('out'); setTimeout(() => o.remove(), 350); document.removeEventListener('keydown', onKey); };
@@ -297,7 +297,7 @@ function renderBlockBar(d) {
   const b = ((d.pool || {}).blocksFound || []).find(x => x.inLive);
   let el = $('blockbar');
   if (!b) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('a'); el.id = 'blockbar'; el.className = 'blockbar'; el.href = '/#bloc'; document.body.prepend(el); }
+  if (!el) { el = document.createElement('a'); el.id = 'blockbar'; el.className = 'blockbar'; el.href = '/dashboard'; document.body.prepend(el); }
   el.innerHTML = `<b>Un bloc a été trouvé.</b> Bloc ${Number(b.height).toLocaleString('fr-FR')}, miné par la pool le ${fmtDateTime(b.time)}.`;
   document.title = document.title.startsWith('Bloc trouvé') ? document.title : `Bloc trouvé · ${document.title}`;
   const fresh = Date.now() - Date.parse(b.time) < 30 * 60_000;

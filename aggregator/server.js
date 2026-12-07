@@ -39,9 +39,9 @@ const TWITCH_CHANNEL = env('TWITCH_CHANNEL', '').replace(/[^a-zA-Z0-9_]/g, '');
 const X_LIVE_URL = /^https:\/\/(x|twitter)\.com\//.test(env('X_LIVE_URL', '')) ? env('X_LIVE_URL', '') : '';
 const HIDDEN_NAMES_FILE = env('HIDDEN_NAMES_FILE', '/etc/cryptoast/noms-masques.txt'); // 1 word per line: machine names containing it are masked
 const PLAYER_LEAD_MS = 30 * 60_000; // the video player is shown from 30 min before the live to 30 min after
-// ARTICLE_REDIRECT=on sends the public pages to the article on offchain.media with a 301, which carries
-// the figures of the live under #bilan. JSON, /exports/, /registre-live.csv, /healthz and images stay
-// served here. Off by default.
+// ARTICLE_REDIRECT=on sends the home page, /bilan and /verifier to the article on offchain.media with a
+// 301 (the figures of the live are under #bilan). /rejoindre, /dashboard, /capot, JSON, /exports/,
+// /registre-live.csv, /healthz and images stay served here. Off by default.
 const ARTICLE_REDIRECT = env('ARTICLE_REDIRECT', 'off') === 'on';
 const ARTICLE_URL = env('ARTICLE_URL', 'https://offchain.media/fr/article/live-cryptoast-24h-pool-bitcoin-bilan');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -547,13 +547,11 @@ async function addressStatus(addr) {
     };
 }
 
-// HTML pages and the tab of the article they move to ('' for the article itself).
+// Pages retired once the article is online, and where they lead in it ('' for its top).
+// /rejoindre (Les Chauffagistes), /dashboard and /capot stay served here.
 const ARTICLE_TABS = {
     '/': '', '/index.html': '', '/live': '',
-    '/rejoindre': '', '/rejoindre.html': '', '/join': '',
     '/verifier': '', '/verifier.html': '', '/verify': '',
-    '/capot': '', '/capot.html': '', '/sous-le-capot': '',
-    '/dashboard': '#bilan', '/dashboard.html': '#bilan',
     '/bilan': '#bilan', '/bilan.html': '#bilan',
 };
 
