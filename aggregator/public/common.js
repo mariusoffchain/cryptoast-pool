@@ -161,6 +161,9 @@ function drawChart(el, points, key, fmt, range) {
   const decades = log ? Math.round(Math.log10(max / lo)) : 0;
   const frac = v => log ? Math.log10(Math.max(v, lo) / lo) / decades : v / max;
   const x = t => L + ((t - t0) / span) * (W - L - R), y = v => T + (1 - frac(v)) * (H - T - B);
+  // range.tfmt labels the times (default: the hour only), range.band shades a period such as the live
+  const tf = (range && range.tfmt) || fmtHour;
+  const band = range && range.band ? `<rect x="${x(range.band[0]).toFixed(1)}" y="${T}" width="${(x(range.band[1]) - x(range.band[0])).toFixed(1)}" height="${H - T - B}" fill="rgba(255,255,255,.05)"/>` : '';
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(Number(p[key])).toFixed(1)}`).join(' ');
   const area = `${line} L${x(pts[pts.length - 1].t).toFixed(1)},${y(lo)} L${x(pts[0].t).toFixed(1)},${y(lo)} Z`;
   const marks = [];
@@ -173,24 +176,26 @@ function drawChart(el, points, key, fmt, range) {
   }
   const hours = span / 3600_000, stepH = [1, 2, 3, 4, 6, 12].find(s => hours / s <= (W < 520 ? 4 : 8)) || 12;
   let ticks = '';
-  const first = Math.ceil(t0 / (stepH * 3600_000)) * stepH * 3600_000;
+  // ticks fall on round hours of Paris, not of UTC
+  const off = ((Number(new Date(t0).toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' })) - new Date(t0).getUTCHours() + 24) % 24) * 3600_000;
+  const first = Math.ceil((t0 + off) / (stepH * 3600_000)) * stepH * 3600_000 - off;
   for (let t = first; t <= t1; t += stepH * 3600_000) {
     const anchor = x(t) < 30 ? 'start' : x(t) > W - 30 ? 'end' : 'middle';
-    ticks += `<text x="${x(t).toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="rgba(255,255,255,.62)" font-size="12">${esc(fmtHour(t))}</text>`;
+    ticks += `<text x="${x(t).toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="rgba(255,255,255,.62)" font-size="12">${esc(tf(t))}</text>`;
   }
-  el.innerHTML = `<div class="chart-read muted" aria-live="off"></div><svg width="${W}" height="${H}" role="img" style="display:block;touch-action:pan-y">${grid}${ticks}
+  el.innerHTML = `<div class="chart-read muted" aria-live="off"></div><svg width="${W}" height="${H}" role="img" style="display:block;touch-action:pan-y">${band}${grid}${ticks}
     <path d="${area}" fill="rgba(255,129,94,.10)"/><path d="${line}" fill="none" stroke="#ff815e" stroke-width="2" stroke-linejoin="round"/>
     <line class="cur" y1="${T}" y2="${H - B}" stroke="rgba(255,255,255,.4)" style="display:none"/><circle class="cur" r="4" fill="#ff815e" style="display:none"/></svg>`;
   const svg = el.querySelector('svg'), read = el.querySelector('.chart-read'), curLine = svg.querySelector('line.cur'), curDot = svg.querySelector('circle.cur');
   const last = pts[pts.length - 1];
-  const idle = () => { read.textContent = `Dernier relevé, ${fmtHour(last.t)} : ${fmt(Number(last[key]))}`; curLine.style.display = curDot.style.display = 'none'; };
+  const idle = () => { read.textContent = `Dernier relevé, ${tf(last.t)} : ${fmt(Number(last[key]))}`; curLine.style.display = curDot.style.display = 'none'; };
   idle();
   svg.addEventListener('pointermove', e => {
     const px = e.clientX - svg.getBoundingClientRect().left, t = t0 + ((px - L) / (W - L - R)) * span;
     let best = pts[0]; for (const p of pts) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
     curLine.setAttribute('x1', x(best.t)); curLine.setAttribute('x2', x(best.t)); curDot.setAttribute('cx', x(best.t)); curDot.setAttribute('cy', y(Number(best[key])));
     curLine.style.display = curDot.style.display = '';
-    read.textContent = `${fmtHour(best.t)} : ${fmt(Number(best[key]))}`;
+    read.textContent = `${tf(best.t)} : ${fmt(Number(best[key]))}`;
   });
   svg.addEventListener('pointerleave', idle);
 }

@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Pool du live Cryptoast 24 h">
 <meta property="og:title" content="Live Cryptoast 24 h · Le bilan">
-<meta property="og:description" content="24 h à miner ensemble : hashrate, pic à 530 PH/s, chances, meilleure share et répartition du bloc.">
+<meta property="og:description" content="24 h à miner ensemble : hashrate, pic à 531 PH/s, chances, meilleure share, qui a miné et répartition du bloc.">
 <meta property="og:url" content="__ORIGIN__/bilan">
 <meta property="og:image" content="__ORIGIN__/og.png">
 <meta property="og:image:width" content="1200">
@@ -33,7 +33,7 @@
   .dash .oc-stat .n { font-size: 2rem; }
   .chart-top { display: flex; gap: 6px 16px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 6px; }
   .chart-top .oc-label { color: var(--orange); font-size: 14px; }
-  .tabs { display: flex; gap: 6px; flex-wrap: nowrap; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .tabs .oc-cta { flex: none; padding: 6px 11px; }
   .tabs .oc-cta.on { background: var(--orange); color: #111; }
   .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; align-items: baseline; font-size: .98rem; }
@@ -46,6 +46,12 @@
   .moments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   .moments li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 14px; align-items: baseline; }
   .moments .t { font-family: var(--hd); font-weight: 600; color: var(--orange); white-space: nowrap; }
+  .bar { height: 8px; background: var(--orange); margin-top: 4px; }
+  .dl img { display: block; width: 100%; height: auto; border: 1px solid rgba(255,255,255,.08); }
+  .dl a { display: block; }
+  .dl .grid2 { display: grid; gap: var(--gap); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  details summary { cursor: pointer; color: var(--orange); font-weight: 600; margin-top: 10px; }
+  .hash { word-break: break-all; font-size: .82rem; white-space: normal; }
   @media (max-width: 1180px) { .c3, .c4 { grid-column: span 6; } .c6, .c8 { grid-column: span 12; } }
   @media (max-width: 640px) {
     .c3 { grid-column: span 6; } .c4, .c3.full-sm { grid-column: span 12; }
@@ -53,6 +59,7 @@
     .dash .oc-stat .n { font-size: 1.45rem; } .dash .oc-stat .sub { font-size: .8rem; }
     .oc-table { font-size: .88rem; } .kv { font-size: .92rem; }
     .moments li { grid-template-columns: 1fr; gap: 2px; }
+    .dl .grid2 { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -80,6 +87,13 @@
         <div class="tabs" id="tabs">
           <button class="oc-cta sm on" data-key="hashRate">Hashrate</button>
           <button class="oc-cta sm" data-key="miners">Connexions</button>
+          <button class="oc-cta sm" data-key="participants">Adresses</button>
+          <button class="oc-cta sm" data-key="cumulative">Chances cumulées</button>
+          <button class="oc-cta sm" data-key="perHour">Chance par heure</button>
+        </div>
+        <div class="tabs" id="periods">
+          <button class="oc-cta sm on" data-period="live">Le live</button>
+          <button class="oc-cta sm" data-period="weekend">Tout le week-end</button>
         </div>
         <div class="tabs" id="scales">
           <button class="oc-cta sm" data-scale="lin">Linéaire</button>
@@ -87,17 +101,20 @@
         </div>
       </div>
       <div id="chart"></div>
-      <div class="muted small">Survolez la courbe pour lire chaque tranche de 5 min. En échelle log, les heures calmes restent lisibles à côté du pic.</div>
+      <div class="muted small" id="chart-note">Survolez la courbe pour lire chaque tranche de 5 min. En échelle log, les heures calmes restent lisibles à côté du pic.</div>
     </section>
 
     <section class="oc-card c6"><span class="oc-label">Les moments forts</span>
       <ul class="moments">
+        <li><span class="t">Vendredi 7 h</span><span>Ouverture du registre des shares. <b id="m-before">–</b> adresses s’y inscrivent avant le début du live.</span></li>
         <li><span class="t">Samedi 10 h</span><span>Ouverture du live. <b id="m-open">–</b> sur la pool, <b id="m-open-addr">–</b> adresses déjà au registre.</span></li>
+        <li><span class="t">Samedi 23 h 20</span><span>GoldenGame974 branche ses machines. Il finira 2e, avec <b id="m-gg">–</b> du travail du live.</span></li>
         <li><span class="t">Dimanche 0 h</span><span>La ferme Hashblocks de Thomas arrive, jusqu’à 1 891 machines derrière un seul point d’entrée.</span></li>
         <li><span class="t">Dimanche 2 h 16</span><span>Meilleure share du live, <b id="m-best">–</b>, trouvée par une machine de Thomas.</span></li>
         <li><span class="t">Dimanche 2 h 32</span><span>Pic de puissance, <b id="m-peak">–</b>. La ferme se retire vers 2 h 47.</span></li>
         <li><span class="t">Dimanche 9 h</span><span>Rush final, jusqu’à <b id="m-rush">–</b> sur la dernière heure et <b id="m-crowd">–</b> à 10 h, le record du live.</span></li>
-        <li><span class="t">Dimanche 10 h</span><span>Fin du live. Pas de bloc. La pool reste ouverte jusqu’au lundi 7 décembre à 10 h.</span></li>
+        <li><span class="t">Dimanche 10 h</span><span>Fin du live. Pas de bloc. Le registre du live est figé, la pool reste ouverte.</span></li>
+        <li><span class="t">Lundi 7 décembre</span><span>La pool continue sans date de fin. La répartition ne compte plus que les shares des 24 dernières heures.</span></li>
       </ul>
     </section>
 
@@ -120,9 +137,49 @@
       <div class="scroll"><table class="oc-table" id="best-table"></table></div>
       <p class="muted small" style="margin:10px 0 0" id="best-note">–</p>
     </section>
+
+    <section class="oc-card c8"><span class="oc-label">Qui a fait le travail</span>
+      <p class="muted small" style="margin:0 0 10px">Les 15 machines qui ont fait le plus de travail entre samedi 10 h et dimanche 10 h, en part du travail du live.</p>
+      <div class="scroll"><table class="oc-table" id="work-table"></table></div>
+    </section>
+    <section class="oc-card c4"><span class="oc-label">Par type de machine</span>
+      <div class="scroll"><table class="oc-table" id="wdev-table"></table></div>
+      <p class="muted small" style="margin:10px 0 0" id="wdev-note">–</p>
+    </section>
+
+    <section class="oc-card c4 full-sm"><span class="oc-label">La répartition du travail</span><div class="kv" id="kv-conc"></div></section>
+    <section class="oc-card c4 full-sm"><span class="oc-label">Les arrivées</span>
+      <p class="muted small" style="margin:0 0 10px">Nouvelles adresses au registre, heure par heure.</p>
+      <div class="kv" id="kv-arr"></div>
+    </section>
+    <section class="oc-card c4 full-sm"><span class="oc-label">Et depuis</span>
+      <p style="margin:0">Le live est fini, la pool continue. Depuis le lundi 7 décembre, la répartition ne compte que les shares des 24 dernières heures. Les machines qui minent maintenant se partagent un éventuel bloc, au prorata de leur travail.</p>
+      <p style="margin:12px 0 0"><a class="oc-cta sm" href="/dashboard">Suivre la pool en direct →</a></p>
+    </section>
+
+    <section class="oc-card c12"><span class="oc-label">La transaction qu’aurait eue le bloc</span>
+      <p style="margin:0" id="tx-sub">–</p>
+      <details><summary>Voir les <span id="tx-n">–</span> sorties</summary>
+        <div class="scroll" style="margin-top:10px"><table class="oc-table" id="tx-table"></table></div>
+      </details>
+    </section>
+
+    <section class="oc-card c12"><span class="oc-label">Le registre du live</span>
+      <p style="margin:0" id="reg-sub">–</p>
+      <p style="margin:12px 0 0"><a class="oc-cta sm" href="/registre-live.csv" download>Télécharger le registre (CSV) →</a></p>
+      <div class="kv" style="margin-top:14px" id="kv-reg"></div>
+      <p class="muted small" style="margin:10px 0 0">Le fichier est rebâti depuis la base de la pool, tranche de 5 min par tranche de 5 min. La pool additionnait les mêmes shares une par une en mémoire, les totaux peuvent donc différer dans les dernières décimales et l’empreinte de la pool ne se recalcule pas depuis le fichier. Le fichier a sa propre empreinte.</p>
+    </section>
+
+    <section class="oc-card c12 dl"><span class="oc-label">Graphiques à télécharger</span>
+      <div class="grid2">
+        <a href="/bilan-hashrate.png" download><img src="/bilan-hashrate.png" alt="Hashrate de la pool de vendredi 7 h à lundi, échelles linéaire et logarithmique" loading="lazy"></a>
+        <a href="/bilan-chances.png" download><img src="/bilan-chances.png" alt="Chances de trouver un bloc pendant le live, cumulées et par heure" loading="lazy"></a>
+      </div>
+    </section>
   </div>
 
-  <p class="muted small" style="margin-top:28px;max-width:900px">Chiffres figés le 6 décembre 2026. Ils viennent des relevés de l’agrégateur du site, pris chaque minute puis moyennés sur 5 min. Le registre des shares compte depuis son ouverture le vendredi 4 décembre à 7 h, essais d’avant le live compris (<span id="pre">–</span> du travail). Les adresses sont masquées et les noms sont ceux que les mineurs ont donnés à leurs machines.</p>
+  <p class="muted small" style="margin-top:28px;max-width:900px">Chiffres figés le 6 décembre 2026, complétés le 7 décembre avec la base de la pool. Ils viennent des relevés de l’agrégateur du site, pris chaque minute puis moyennés sur 5 min. Le registre des shares compte depuis son ouverture le vendredi 4 décembre à 7 h, essais d’avant le live compris (<span id="pre">–</span> du travail). Les adresses sont masquées et les noms sont ceux que les mineurs ont donnés à leurs machines.</p>
 
   <footer class="oc-footer">
     <div>Pool publique du live Cryptoast 24 h, opérée par Marius Farashi.</div>
@@ -139,13 +196,32 @@ function dayHour(t) {
 const fmtInt = n => Math.round(n).toLocaleString('fr-FR');
 const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 const kv = rows => rows.map(([k, v]) => `<span class="k">${k}</span><b>${v}</b>`).join('');
-let B = null, key = 'hashRate', log = true;
+const SHORT = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+function shortDay(t) {
+  const d = new Date(new Date(t).toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
+  return `${SHORT[d.getDay()]} ${fmtHour(t)}`;
+}
+// on the 24 h of the live, the day only shows at midnight
+const liveTime = t => fmtHour(t) === '0 h' ? shortDay(t) : fmtHour(t);
+let B = null, key = 'hashRate', log = true, period = 'live';
+const CHARTS = {
+  hashRate: ['Hashrate de la pool, moyenne sur 5 min', fmtHash],
+  miners: ['Connexions à la pool, moyenne sur 5 min', v => `${fmtInt(v)} connexions`],
+  participants: ['Adresses au registre', v => `${fmtInt(v)} adresses`],
+  cumulative: ['Chances d’avoir trouvé un bloc depuis samedi 10 h', v => fmtPct(v, 3)],
+  perHour: ['Chance de trouver un bloc dans l’heure, au rythme du moment', v => `${fmtPct(v, 3)} par heure`],
+};
 
 function chart() {
-  const range = { from: B.start, to: B.end, log };
-  const fmt = key === 'hashRate' ? fmtHash : v => `${fmtInt(v)} connexions`;
-  $('chart-title').textContent = key === 'hashRate' ? 'Hashrate de la pool, moyenne sur 5 min' : 'Connexions à la pool, moyenne sur 5 min';
-  drawChart($('chart'), B.series, key, fmt, range);
+  const chances = key === 'cumulative' || key === 'perHour';
+  const week = period === 'weekend' && !chances;
+  const pts = chances ? B.chance : week ? B.weekend : (key === 'participants' ? B.weekend.filter(p => p.t >= B.start && p.t < B.end) : B.series);
+  const range = week ? { from: B.weekend[0].t, to: B.weekend[B.weekend.length - 1].t, log, band: [B.start, B.end], tfmt: shortDay } : { from: B.start, to: B.end, log, tfmt: liveTime };
+  $('chart-title').textContent = CHARTS[key][0] + (week ? ', de l’ouverture du registre à lundi' : '');
+  $('chart-note').textContent = chances ? 'Les chances ne concernent que le live, de samedi 10 h à dimanche 10 h.'
+    : week ? 'La zone plus claire marque le live, de samedi 10 h à dimanche 10 h. Survolez la courbe pour lire chaque tranche de 5 min.'
+    : 'Survolez la courbe pour lire chaque tranche de 5 min. En échelle log, les heures calmes restent lisibles à côté du pic.';
+  drawChart($('chart'), pts, key, CHARTS[key][1], range);
 }
 
 function render() {
@@ -198,11 +274,52 @@ function render() {
     `<tr><td>${esc(s.name)}<span class="addr">${esc(s.device || '')} · <span class="mono">${esc(s.address)}</span></span></td><td class="r">${fmtCompact(s.best)}</td><td class="r">${esc(dayHour(s.t))}</td></tr>`).join('');
   $('best-note').textContent = `Un bloc demandait une share de ${fmtCompact(B.difficulty)}. La meilleure du live était ${fr(Math.round(1 / ratio))} fois trop petite.`;
   $('pre').textContent = fmtPct(B.preWorkShare, 1);
+  $('m-before').textContent = B.arrivals.before;
+  const gg = B.workers.filter(w => w.address === B.top[1].address).reduce((a, w) => a + w.share, 0);
+  $('m-gg').textContent = fmtPct(gg, 1);
+
+  $('work-table').innerHTML = '<tr><th>#</th><th>Machine</th><th class="r">Travail</th><th class="r">Branchée depuis</th></tr>' + B.workers.map((w, i) =>
+    `<tr><td>${i + 1}</td><td>${esc(w.name)}<span class="addr">${esc(w.device)} · <span class="mono">${esc(w.address)}</span></span></td><td class="r">${fmtPct(w.share, 1)}</td><td class="r">${esc(shortDay(w.since))}</td></tr>`).join('');
+  $('wdev-table').innerHTML = '<tr><th>Machine</th><th class="r">Travail</th></tr>' + B.workDevices.map(d =>
+    `<tr><td>${esc(d.device)}<div class="bar" style="width:${Math.max(1, d.share * 100).toFixed(1)}%"></div></td><td class="r">${fmtPct(d.share, 1)}</td></tr>`).join('');
+  $('wdev-note').textContent = `D’après le logiciel annoncé par chaque machine. ${fmtPct(B.workProtocol.v2 || 0, 1)} du travail est passé par Stratum V2.`;
+  const c = B.concentration;
+  $('kv-conc').innerHTML = kv([
+    ['1re adresse', fmtPct(c.top1, 1)],
+    ['2 premières', fmtPct(c.top2, 1)],
+    ['10 premières', fmtPct(c.top10, 1)],
+    ['Adresses actives', c.addresses],
+    ['Machines nommées', c.workers],
+    ['Shares acceptées', fmtInt(B.sharesAccepted)],
+  ]);
+  const arr = [['Avant le live', B.arrivals.before]];
+  B.arrivals.hours.forEach((n, k) => { if (n) arr.push([dayHour(B.start + k * 3600_000), `+${n}`]); });
+  $('kv-arr').innerHTML = kv(arr);
+
+  const P = B.payout, paidOut = P.outputs.filter(o => !o.fallback), fb = P.outputs.find(o => o.fallback);
+  $('tx-sub').textContent = `Si le bloc était tombé à la fin du live, sa transaction de récompense aurait versé ${fmtBtc(P.coinbaseValue)} en ${P.outputs.length} sorties, ${paidOut.length} pour les adresses de mineurs payées directement et 1 pour l’adresse de repli de Marius. Celle-ci aurait reçu ${fmtBtc(fb ? fb.value : 0)} pour payer à la main les ${P.overMax.count} adresses hors du bloc (${fmtSats(P.overMax.owed)}) et verser à OpenSats les ${P.belowMin.count} parts sous la part minimale (${fmtSats(P.belowMin.owed)}).`;
+  $('tx-n').textContent = P.outputs.length;
+  $('tx-table').innerHTML = '<tr><th>#</th><th>Adresse</th><th class="r">Montant</th><th class="r">Part</th></tr>' + P.outputs.map((o, i) =>
+    `<tr><td>${i + 1}</td><td class="mono">${esc(o.address)}${o.fallback ? '<span class="addr">adresse de repli, parts hors du bloc et OpenSats</span>' : ''}</td><td class="r">${fmtBtc(o.value)}</td><td class="r">${fmtPct(o.value / P.coinbaseValue, 2)}</td></tr>`).join('');
+
+  const R = B.registry;
+  $('reg-sub').textContent = `Comme promis pendant le live, le registre des shares est publié, adresses masquées. Il compte ${R.participants} adresses, du vendredi 4 décembre 7 h au dimanche 6 décembre 10 h, avec pour chacune son travail, sa part et ce qu’elle aurait reçu.`;
+  $('kv-reg').innerHTML = kv([
+    ['Travail total', fmtCompact(R.totalWeight)],
+    ['Empreinte SHA-256 du fichier', `<span class="mono hash">${esc(R.csvSha256)}</span>`],
+    ['Empreinte de la pool à la fermeture', `<span class="mono hash">${esc(R.poolSha256)}</span>`],
+  ]);
   chart();
 }
 
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
-  key = b.dataset.key; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); chart();
+  key = b.dataset.key; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  // cumulative chances read better on a linear scale, the other curves on a log one
+  log = key !== 'cumulative'; document.querySelectorAll('#scales button').forEach(x => x.classList.toggle('on', (x.dataset.scale === 'log') === log));
+  chart();
+}));
+document.querySelectorAll('#periods button').forEach(b => b.addEventListener('click', () => {
+  period = b.dataset.period; document.querySelectorAll('#periods button').forEach(x => x.classList.toggle('on', x === b)); chart();
 }));
 document.querySelectorAll('#scales button').forEach(b => b.addEventListener('click', () => {
   log = b.dataset.scale === 'log'; document.querySelectorAll('#scales button').forEach(x => x.classList.toggle('on', x === b)); chart();

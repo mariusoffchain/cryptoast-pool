@@ -1,0 +1,143 @@
+rang,adresse,travail,part_pourcent,sats,statut
+1,bc1q29…ug2a,331647298985,43.3510,137499448,dans le bloc
+2,bc1qrg…7087,192597076920,25.1752,79849864,dans le bloc
+3,bc1qqp…mz5m,46191941484,6.0379,19150967,dans le bloc
+4,bc1qgc…cvkw,33008851327,4.3147,13685318,dans le bloc
+5,bc1qh0…5nyt,21198168104,2.7709,8788663,dans le bloc
+6,bc1qa7…ramj,15327938816,2.0036,6354893,dans le bloc
+7,bc1qkg…de4p,13102854906,1.7127,5432383,dans le bloc
+8,bc1q00…mql4,12460461094,1.6288,5166050,dans le bloc
+9,bc1qe2…5l74,11430681904,1.4942,4739108,dans le bloc
+10,bc1q4q…73yc,10680427872,1.3961,4428056,dans le bloc
+11,bc1qfk…znq6,9902982716,1.2945,4105731,dans le bloc
+12,bc1qqx…4tkn,6427025852,0.8401,2664615,dans le bloc
+13,bc1q7e…8zlc,5952502416,0.7781,2467880,dans le bloc
+14,bc1qm0…ezsg,5127106352,0.6702,2125674,dans le bloc
+15,bc1qe5…lck6,4025999578,0.5263,1669160,dans le bloc
+16,bc1qdj…lvjr,3941047568,0.5152,1633940,dans le bloc
+17,bc1q2q…jm20,3866969800,0.5055,1603227,dans le bloc
+18,bc1qzr…0sc4,3860958184,0.5047,1600735,dans le bloc
+19,bc1pf6…aaku,3184921600,0.4163,1320453,dans le bloc
+20,bc1qj6…qpq5,2679475736,0.3502,1110898,dans le bloc
+21,bc1q5y…8dlh,2214516192,0.2895,918128,dans le bloc
+22,bc1q93…2z8x,1979147763,0.2587,820545,dans le bloc
+23,bc1qfm…cnc6,1939363952,0.2535,804051,dans le bloc
+24,bc1qm6…etqw,1881462368,0.2459,780045,dans le bloc
+25,bc1qqa…upkm,1522281560,0.1990,631130,dans le bloc
+26,bc1qgr…cwlk,1465851200,0.1916,607735,dans le bloc
+27,bc1qqx…n9hv,1321440345,0.1727,547863,dans le bloc
+28,bc1q9x…zxwt,1240320133,0.1621,514231,dans le bloc
+29,bc1qfg…664p,1222446344,0.1598,506820,dans le bloc
+30,bc1q3c…5a4s,1126218544,0.1472,466925,dans le bloc
+31,bc1pud…kv0y,868045264,0.1135,359887,dans le bloc
+32,bc1qld…gnhj,671779288,0.0878,278516,dans le bloc
+33,bc1qca…auju,610461296,0.0798,253094,dans le bloc
+34,bc1qpr…g2m0,596778328,0.0780,247421,dans le bloc
+35,bc1qkm…pugs,591059800,0.0773,245050,dans le bloc
+36,bc1q38…hl3q,500656744,0.0654,207569,dans le bloc
+37,bc1qnx…rcu8,383550911,0.0501,159018,dans le bloc
+38,bc1q5j…nk9d,381465656,0.0499,158153,dans le bloc
+39,bc1qnd…rz8y,355688232,0.0465,147466,dans le bloc
+40,bc1qjs…0x0v,287125039,0.0375,119040,dans le bloc
+41,bc1q00…rf3m,264221696,0.0345,109545,dans le bloc
+42,bc1q5k…rs4m,239282480,0.0313,99205,dans le bloc
+43,bc1qn9…z6yj,232284896,0.0304,96304,dans le bloc
+44,bc1q02…uene,221738976,0.0290,91931,dans le bloc
+45,bc1q0a…v32s,219898192,0.0287,91168,dans le bloc
+46,bc1qnr…0dlk,217980048,0.0285,90373,dans le bloc
+47,bc1qnl…raze,215826208,0.0282,89480,dans le bloc
+48,bc1qk7…57pe,214366976,0.0280,88875,dans le bloc
+49,bc1p9d…4ktj,200318144,0.0262,83050,dans le bloc
+50,bc1qcj…jhtk,196515248,0.0257,81474,dans le bloc
+51,bc1q7j…5wl6,189453672,0.0248,78546,"hors du bloc, à payer à la main"
+52,bc1qee…94lq,184768544,0.0242,76604,"hors du bloc, à payer à la main"
+53,bc1q6n…n2xx,179182400,0.0234,74288,"hors du bloc, à payer à la main"
+54,bc1qeg…uaht,173398878,0.0227,71890,"hors du bloc, à payer à la main"
+55,bc1q36…m5uj,167122073,0.0218,69288,"hors du bloc, à payer à la main"
+56,bc1qzg…d3u9,165341944,0.0216,68550,"hors du bloc, à payer à la main"
+57,bc1q83…u5pz,159032112,0.0208,65933,"hors du bloc, à payer à la main"
+58,bc1qzs…yg59,151238208,0.0198,62702,"hors du bloc, à payer à la main"
+59,bc1qfh…zfch,144252000,0.0189,59806,"hors du bloc, à payer à la main"
+60,bc1qz7…v4vt,140997024,0.0184,58456,"hors du bloc, à payer à la main"
+61,bc1qsp…aask,131665422,0.0172,54587,"hors du bloc, à payer à la main"
+62,bc1qs7…e383,128741168,0.0168,53375,"hors du bloc, à payer à la main"
+63,bc1q2t…0myh,127566896,0.0167,52888,"hors du bloc, à payer à la main"
+64,bc1qly…5yj8,126634008,0.0166,52501,"hors du bloc, à payer à la main"
+65,bc1qy9…6td8,114817865,0.0150,47602,"hors du bloc, à payer à la main"
+66,bc1qyc…3ekf,110234208,0.0144,45702,"hors du bloc, à payer à la main"
+67,bc1qp9…5m5s,103461632,0.0135,42894,"hors du bloc, à payer à la main"
+68,bc1ql2…syaj,100605496,0.0132,41710,"hors du bloc, à payer à la main"
+69,bc1qkv…qahn,99494880,0.0130,41250,"hors du bloc, à payer à la main"
+70,bc1qq0…2sms,97849720,0.0128,40568,"hors du bloc, à payer à la main"
+71,bc1qtz…gq0k,89007731,0.0116,36902,"hors du bloc, à payer à la main"
+72,bc1qyn…kulh,88946744,0.0116,36876,"hors du bloc, à payer à la main"
+73,bc1q3p…3me4,85064368,0.0111,35267,"hors du bloc, à payer à la main"
+74,bc1q27…gpv6,79934176,0.0104,33140,"hors du bloc, à payer à la main"
+75,3MFX1w…fG1T,79017736,0.0103,32760,"hors du bloc, à payer à la main"
+76,bc1qmy…wqft,75403952,0.0099,31262,"hors du bloc, à payer à la main"
+77,bc1q4z…vk9u,75174216,0.0098,31166,"hors du bloc, à payer à la main"
+78,bc1q46…g5ax,70260456,0.0092,29129,"hors du bloc, à payer à la main"
+79,bc1q70…h0sd,70136419,0.0092,29078,"hors du bloc, à payer à la main"
+80,bc1q2g…spyx,68744544,0.0090,28501,"hors du bloc, à payer à la main"
+81,bc1qtt…kea2,68711176,0.0090,28487,"hors du bloc, à payer à la main"
+82,bc1qg9…2u7w,57183608,0.0075,23708,"hors du bloc, à payer à la main"
+83,bc1q7j…meqs,52973608,0.0069,21962,"hors du bloc, à payer à la main"
+84,bc1qu8…8er7,52231584,0.0068,21654,"hors du bloc, à payer à la main"
+85,3MWafZ…JNY9,50381904,0.0066,20888,"hors du bloc, à payer à la main"
+86,bc1qd5…97s8,48376848,0.0063,20056,"hors du bloc, à payer à la main"
+87,bc1q68…5hfp,46924049,0.0061,19454,"hors du bloc, à payer à la main"
+88,bc1qtv…7ssy,44135640,0.0058,18298,"hors du bloc, à payer à la main"
+89,bc1qns…u2mv,40998952,0.0054,16997,"hors du bloc, à payer à la main"
+90,bc1qwn…egz9,40236144,0.0053,16681,"hors du bloc, à payer à la main"
+91,bc1p8w…2cj3,37871376,0.0050,15701,"hors du bloc, à payer à la main"
+92,bc1qxh…ddcy,37044168,0.0048,15358,"hors du bloc, à payer à la main"
+93,bc1qg3…dtk5,36762800,0.0048,15241,"hors du bloc, à payer à la main"
+94,bc1q2s…uxed,36310332,0.0047,15054,"hors du bloc, à payer à la main"
+95,bc1qyp…pet8,34319592,0.0045,14228,"hors du bloc, à payer à la main"
+96,bc1q55…agsr,33841072,0.0044,14030,"hors du bloc, à payer à la main"
+97,bc1qsa…0mgh,33604880,0.0044,13932,"hors du bloc, à payer à la main"
+98,bc1qwf…9cfm,33159576,0.0043,13747,"hors du bloc, à payer à la main"
+99,bc1qlf…d8k6,32139922,0.0042,13325,"hors du bloc, à payer à la main"
+100,bc1qsw…malu,31182736,0.0041,12928,"hors du bloc, à payer à la main"
+101,1E5V9U…12hP,30542327,0.0040,12662,"hors du bloc, à payer à la main"
+102,bc1q6j…tsuc,29004584,0.0038,12025,"hors du bloc, à payer à la main"
+103,bc1qgu…e053,26922328,0.0035,11161,"hors du bloc, à payer à la main"
+104,bc1qj2…sh7d,25659768,0.0034,10638,"hors du bloc, à payer à la main"
+105,bc1qux…zf36,24567896,0.0032,10185,"hors du bloc, à payer à la main"
+106,bc1q2x…xnhf,24558088,0.0032,10181,"hors du bloc, à payer à la main"
+107,bc1q8f…9lm4,24343825,0.0032,10092,"hors du bloc, à payer à la main"
+108,bc1qzd…amps,24332664,0.0032,10088,"hors du bloc, à payer à la main"
+109,bc1qt7…qhr2,22687264,0.0030,9406,"hors du bloc, à payer à la main"
+110,bc1qct…xvw4,22429896,0.0029,9299,"hors du bloc, à payer à la main"
+111,bc1qm7…kysa,21606754,0.0028,8958,"hors du bloc, à payer à la main"
+112,bc1qhw…7a49,21141080,0.0028,8764,"hors du bloc, à payer à la main"
+113,bc1q22…cyl9,20833992,0.0027,8637,"hors du bloc, à payer à la main"
+114,bc1q3x…8whr,20692264,0.0027,8578,"hors du bloc, à payer à la main"
+115,bc1q97…dk7g,20003359,0.0026,8293,"hors du bloc, à payer à la main"
+116,bc1qfc…2ce9,19672216,0.0026,8156,"hors du bloc, à payer à la main"
+117,bc1qhr…92u7,18958664,0.0025,7860,"hors du bloc, à payer à la main"
+118,bc1q37…5p0p,18904560,0.0025,7837,"hors du bloc, à payer à la main"
+119,bc1qt6…h55r,18722512,0.0024,7762,"hors du bloc, à payer à la main"
+120,bc1q4p…c5r6,18566727,0.0024,7697,"hors du bloc, à payer à la main"
+121,bc1q94…zy0u,17749499,0.0023,7358,"hors du bloc, à payer à la main"
+122,bc1qrd…s9g6,17534448,0.0023,7269,"hors du bloc, à payer à la main"
+123,bc1q5c…mh3s,16825452,0.0022,6975,"hors du bloc, à payer à la main"
+124,bc1qd0…fn5z,15748808,0.0021,6529,"hors du bloc, à payer à la main"
+125,bc1qem…8tx2,14621696,0.0019,6062,"hors du bloc, à payer à la main"
+126,bc1q5e…3da9,13668528,0.0018,5666,"hors du bloc, à payer à la main"
+127,bc1q7a…es5u,11742974,0.0015,4868,"hors du bloc, à payer à la main"
+128,bc1q9v…6yne,10852064,0.0014,4499,"hors du bloc, à payer à la main"
+129,3Q8WDj…Xdgg,10557576,0.0014,4377,"hors du bloc, à payer à la main"
+130,bc1qxw…yhay,9627156,0.0013,3991,"hors du bloc, à payer à la main"
+131,bc1qfg…nu04,4168984,0.0005,1728,"sous la part minimale, don à OpenSats"
+132,bc1qca…cuxl,3752896,0.0005,1555,"sous la part minimale, don à OpenSats"
+133,bc1qz0…3tsr,2058401,0.0003,2085969,dans le bloc
+134,bc1qqf…4umc,1512589,0.0002,627,"sous la part minimale, don à OpenSats"
+135,bc1qrf…tym8,399872,0.0001,165,"sous la part minimale, don à OpenSats"
+136,bc1q39…msxu,209320,0.0000,86,"sous la part minimale, don à OpenSats"
+137,bc1q0x…0x0n,69248,0.0000,28,"sous la part minimale, don à OpenSats"
+138,bc1q3k…amxd,64248,0.0000,26,"sous la part minimale, don à OpenSats"
+139,bc1qx4…7zkv,20264,0.0000,8,"sous la part minimale, don à OpenSats"
+140,bc1q59…338l,3241,0.0000,1,"sous la part minimale, don à OpenSats"
+141,1JLR9F…5KJA,492,0.0000,0,"sous la part minimale, don à OpenSats"
+142,bc1qsv…r3cy,12,0.0000,0,"sous la part minimale, don à OpenSats"
