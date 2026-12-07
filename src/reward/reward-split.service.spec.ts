@@ -125,6 +125,44 @@ describe('RewardSplitService window and guards', () => {
         ]);
     });
 
+    it('with a sliding window, only the last hours count and old buckets drop out', async () => {
+        const other = 'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080';
+        const now = Date.now();
+        const old = now - 30 * 3_600_000;
+        const recent = now - 3_600_000;
+        const row = (address: string, bucket: number, weight: number) => ({ address, clientName: 'w1', protocol: 'v1', bucket, weight, count: 1, firstSeen: bucket, lastSeen: bucket + 1000 });
+        const repo = { find: async () => [row(MINER, old, 900), row(other, recent, 100)], query: async () => undefined };
+        const { service } = makeService({ REWARD_SLIDING_WINDOW_HOURS: '24' }, repo);
+        created.push(service);
+        await service.onModuleInit();
+        // the 30-hour-old row is ignored at load
+        expect(service.getStatus().participants).toBe(1);
+        expect(service.getStatus().slidingWindowHours).toBe(24);
+        expect(service.getAddressStatus(other).sharePercent).toBe(100);
+        service.recordShare(MINER, 'w1', 'v1', 100);
+        expect(service.getAddressStatus(MINER).sharePercent).toBe(50);
+        // 23 h later the recent row of `other` is out, the share of MINER is still in
+        service.prune(now + 23.5 * 3_600_000);
+        expect(service.getStatus().participants).toBe(1);
+        expect(service.getAddressStatus(MINER).sharePercent).toBe(100);
+        expect(service.getAddressStatus(MINER).workers.length).toBe(1);
+        // 25 h later nothing is left: the split falls back
+        service.prune(now + 25 * 3_600_000);
+        expect(service.getStatus().participants).toBe(0);
+        expect(service.getPayouts(5_000_000_000, MINER)).toEqual([{ address: FALLBACK, value: 5_000_000_000 }]);
+    });
+
+    it('without a sliding window, every share since the start keeps counting', async () => {
+        const old = Date.now() - 30 * 3_600_000;
+        const repo = { find: async () => [{ address: MINER, clientName: 'w1', protocol: 'v1', bucket: old, weight: 900, count: 1, firstSeen: old, lastSeen: old }], query: async () => undefined };
+        const { service } = makeService({}, repo);
+        created.push(service);
+        await service.onModuleInit();
+        service.prune(Date.now() + 100 * 3_600_000);
+        expect(service.getStatus().participants).toBe(1);
+        expect(service.getStatus().slidingWindowHours).toBe(null);
+    });
+
     it('rejects an invalid window date at construction', () => {
         expect(() => makeService({ REWARD_WINDOW_START: 'not-a-date' })).toThrow(/Invalid date/);
     });

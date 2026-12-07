@@ -320,11 +320,12 @@ function addressHtml(j) {
     let est = '';
     if (c.workers > 0 && c.hashRate > 0 && j.poolHashRate > 0 && j.coinbaseValue > 0 && j.phase !== 'after') {
       const share = Math.min(1, c.hashRate / j.poolHashRate), sats = Math.floor(share * j.coinbaseValue), small = j.minOutputSats && sats < j.minOutputSats;
+      const span = j.slidingWindowHours ? `pendant les ${j.slidingWindowHours} dernières heures` : 'depuis l’ouverture du registre';
       est = `<div class="oc-grid c3" style="gap:14px;margin-top:18px">
         <div class="oc-stat"><span class="oc-label">Part estimée</span><div class="n sm">${fmtRatio(share)}</div><div class="sub">de la puissance de la pool, en ce moment</div></div>
-        <div class="oc-stat"><span class="oc-label">Si la pool minait un bloc</span><div class="n sm">environ ${fmtSats(sats)}</div><div class="sub">${small ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : 'si vous aviez miné à cette puissance depuis l’ouverture du registre'}</div></div>
+        <div class="oc-stat"><span class="oc-label">Si la pool minait un bloc</span><div class="n sm">environ ${fmtSats(sats)}</div><div class="sub">${small ? `sous la part minimale de ${fmtSats(j.minOutputSats)}, versé à OpenSats` : `si vous aviez miné à cette puissance ${span}`}</div></div>
         <div class="oc-stat"><span class="oc-label">Récompense du bloc</span><div class="n sm">${fmtBtc(j.coinbaseValue)}</div><div class="sub">partagée entre tous les mineurs</div></div>
-      </div><p class="muted small" style="margin:10px 0 0">Estimation haute, d’après le hashrate mesuré. Le vrai calcul se fait sur les shares comptées depuis l’ouverture du registre : une machine qui arrive plus tard part d’une part plus petite, qui grandit ensuite.</p>`;
+      </div><p class="muted small" style="margin:10px 0 0">Estimation haute, d’après le hashrate mesuré. Le vrai calcul se fait sur les shares comptées ${span} : une machine qui arrive plus tard part d’une part plus petite, qui grandit ensuite.</p>`;
     }
     return `<div class="oc-card addr-card">${blocksNote(j)}${head}<p style="margin:14px 0 0">${msg}</p>${est}${c.workers > 0 ? addressRows(liveRows(j)) : ''}${foot}</div>`;
   }

@@ -363,13 +363,15 @@ function build() {
             userFormat: '<votre adresse bitcoin>.<nom de machine>', password: 'x',
         },
         rule: {
-            text: '100 % de la récompense du bloc est répartie dans la coinbase au prorata du travail accepté : 1 % des shares = 1 % de la récompense. Pas de prime au trouveur, pas de commission.',
+            text: reward?.slidingWindowHours
+                ? `100 % de la récompense du bloc est répartie dans la coinbase au prorata du travail accepté pendant les ${reward.slidingWindowHours} dernières heures : 1 % des shares de cette période = 1 % de la récompense. Pas de prime au trouveur, pas de commission.`
+                : '100 % de la récompense du bloc est répartie dans la coinbase au prorata du travail accepté : 1 % des shares = 1 % de la récompense. Pas de prime au trouveur, pas de commission.',
             minOutputSats: reward?.minOutput ?? null, maxOutputs: reward?.maxOutputs ?? null,
             fallbackAddress: reward?.fallbackAddress || null, network: reward?.network || null,
         },
         reward: reward ? {
             enabled: reward.enabled, mode: reward.mode, reason: reward.reason || null, forced: reward.forced,
-            inWindow: reward.inWindow, coinbaseValue: reward.coinbaseValue, totalWeight,
+            inWindow: reward.inWindow, slidingWindowHours: reward.slidingWindowHours ?? null, coinbaseValue: reward.coinbaseValue, totalWeight,
             participants: reward.participants, paidParticipants: reward.paidParticipants, excludedCount: reward.excludedCount,
             computedAt: reward.computedAt, ledgerSha256: reward.ledgerSha256,
             outputsCount: outputs.length, outputs: outputs.slice(0, 12), top: top.slice(0, 10),
@@ -517,7 +519,7 @@ async function addressStatus(addr) {
         shareExact: reward?.totalWeight > 0 ? json.weight / reward.totalWeight : 0,
         projectedValue: json.projectedValue, excludedReason: json.excludedReason, owed: json.owed,
         coinbaseValue: reward?.coinbaseValue ?? null, minOutputSats: reward?.minOutput ?? null,
-        mode: reward?.mode ?? null,
+        mode: reward?.mode ?? null, slidingWindowHours: reward?.slidingWindowHours ?? null,
         rank: above == null ? null : above + 1, rankCapped: above != null && above >= top.length && top.length >= 500,
         participants: reward?.participants ?? null,
         workers: counted.length,

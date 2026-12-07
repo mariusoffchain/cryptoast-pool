@@ -46,6 +46,8 @@ export interface RewardStatus {
     maxOutputs: number;
     windowStart: string | null;
     windowEnd: string | null;
+    /** only the shares of the last N hours count, null when every share since windowStart counts */
+    slidingWindowHours: number | null;
     inWindow: boolean;
     coinbaseValue: number | null;
     totalWeight: number;
@@ -70,6 +72,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
     private readonly config: SplitConfig;
     private readonly windowStart: number | null;
     private readonly windowEnd: number | null;
+    private readonly slidingMs: number | null;
     private readonly forceFallbackFile: string;
     private readonly snapshotDir: string;
     private readonly exportIntervalMs: number;
@@ -77,6 +80,8 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
     private totals = new Map<string, number>();
     private workers = new Map<string, PendingIncrement>();
     private pending = new Map<string, PendingIncrement>();
+    // With a sliding window, the 5-min buckets still inside it: totals and workers are rebuilt from them as old ones expire.
+    private buckets = new Map<string, PendingIncrement>();
     private ledgerVersion = 0;
 
     private cache: { version: number; coinbaseValue: number; at: number; result: SplitResult } | null = null;
@@ -105,6 +110,8 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         };
         this.windowStart = this.parseDate(this.configService.get('REWARD_WINDOW_START'));
         this.windowEnd = this.parseDate(this.configService.get('REWARD_WINDOW_END'));
+        const slidingHours = parseFloat(this.configService.get('REWARD_SLIDING_WINDOW_HOURS') || '');
+        this.slidingMs = slidingHours > 0 ? slidingHours * 3_600_000 : null;
         this.forceFallbackFile = this.configService.get('REWARD_FORCE_FALLBACK_FILE') || './DB/FORCE_FALLBACK';
         this.snapshotDir = this.configService.get('REWARD_SNAPSHOT_DIR') || './DB/reward';
         this.exportIntervalMs = parseInt(this.configService.get('REWARD_EXPORT_INTERVAL_SECONDS') || '300') * 1000;
@@ -139,7 +146,10 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
         this.timers.push(setInterval(() => void this.flush(), 10_000));
         this.timers.push(setInterval(() => void this.exportAll(), this.exportIntervalMs));
         this.timers.push(setInterval(() => this.writeSnapshot(), 30_000));
-        console.log(`Reward split enabled: fallback ${this.config.fallbackAddress}, min ${this.config.minOutput} sats, max ${this.config.maxOutputs} outputs, window ${this.isoOrNull(this.windowStart)} → ${this.isoOrNull(this.windowEnd)}, ${this.totals.size} addresses loaded`);
+        if (this.slidingMs != null) {
+            this.timers.push(setInterval(() => this.prune(Date.now()), 60_000));
+        }
+        console.log(`Reward split enabled: fallback ${this.config.fallbackAddress}, min ${this.config.minOutput} sats, max ${this.config.maxOutputs} outputs, window ${this.isoOrNull(this.windowStart)} → ${this.isoOrNull(this.windowEnd)}${this.slidingMs != null ? `, last ${this.slidingMs / 3_600_000} h only` : ''}, ${this.totals.size} addresses loaded`);
     }
 
     async onModuleDestroy() {
@@ -173,6 +183,14 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
                 inc.weight += difficulty; inc.count += 1; inc.lastSeen = now;
             } else {
                 this.pending.set(key, { address: addr, clientName: name, protocol, bucket, weight: difficulty, count: 1, firstSeen: now, lastSeen: now });
+            }
+            if (this.slidingMs != null) {
+                const b = this.buckets.get(key);
+                if (b) {
+                    b.weight += difficulty; b.count += 1; b.lastSeen = now; b.protocol = protocol;
+                } else {
+                    this.buckets.set(key, { address: addr, clientName: name, protocol, bucket, weight: difficulty, count: 1, firstSeen: now, lastSeen: now });
+                }
             }
             this.totals.set(addr, (this.totals.get(addr) || 0) + difficulty);
             const wkey = `${addr}\u0000${name}`;
@@ -362,6 +380,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
             maxOutputs: this.config.maxOutputs,
             windowStart: this.isoOrNull(this.windowStart),
             windowEnd: this.isoOrNull(this.windowEnd),
+            slidingWindowHours: this.slidingMs != null ? this.slidingMs / 3_600_000 : null,
             inWindow: this.inWindow(Date.now()),
             coinbaseValue: this.lastCoinbaseValue,
             totalWeight: r ? r.totalWeight : this.sumTotals(),
@@ -428,6 +447,7 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
                 maxOutputs: this.config.maxOutputs,
                 windowStart: this.isoOrNull(this.windowStart),
                 windowEnd: this.isoOrNull(this.windowEnd),
+                slidingWindowHours: this.slidingMs != null ? this.slidingMs / 3_600_000 : null,
                 totalWeight: this.lastResult.totalWeight,
                 participants: this.totals.size,
                 paidParticipants: this.lastResult.paidParticipants,
@@ -473,9 +493,16 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
 
     private async loadFromDatabase(): Promise<void> {
         const rows = await this.ledgerRepository.find();
+        const now = Date.now();
         for (const row of rows) {
             if (!this.inWindow(row.bucket) && !this.inWindow(row.lastSeen)) {
                 continue;
+            }
+            if (this.slidingMs != null) {
+                if (this.expired(row.bucket, now)) {
+                    continue;
+                }
+                this.buckets.set(`${row.address}\u0000${row.clientName}\u0000${row.bucket}`, { address: row.address, clientName: row.clientName, protocol: row.protocol, bucket: row.bucket, weight: row.weight, count: row.count, firstSeen: row.firstSeen, lastSeen: row.lastSeen });
             }
             this.totals.set(row.address, (this.totals.get(row.address) || 0) + row.weight);
             const wkey = `${row.address}\u0000${row.clientName}`;
@@ -537,6 +564,48 @@ export class RewardSplitService implements OnModuleInit, OnModuleDestroy {
                 if (cur) { cur.weight += inc.weight; cur.count += inc.count; } else { this.pending.set(k, inc); }
             }
         }
+    }
+
+    /** A bucket leaves the sliding window once its whole 5 min are older than the window. */
+    private expired(bucket: number, now: number): boolean {
+        return this.slidingMs != null && bucket + BUCKET_MS <= now - this.slidingMs;
+    }
+
+    /**
+     * Drops the buckets that left the sliding window and rebuilds totals and workers from the others.
+     * The database keeps every row: only what the split reads changes.
+     */
+    public prune(now: number): void {
+        if (this.slidingMs == null) {
+            return;
+        }
+        let removed = 0;
+        for (const [key, b] of this.buckets) {
+            if (this.expired(b.bucket, now)) {
+                this.buckets.delete(key);
+                removed++;
+            }
+        }
+        if (removed === 0) {
+            return;
+        }
+        const totals = new Map<string, number>();
+        const workers = new Map<string, PendingIncrement>();
+        for (const b of this.buckets.values()) {
+            totals.set(b.address, (totals.get(b.address) || 0) + b.weight);
+            const wkey = `${b.address}\u0000${b.clientName}`;
+            const w = workers.get(wkey);
+            if (w) {
+                w.weight += b.weight; w.count += b.count;
+                w.firstSeen = Math.min(w.firstSeen, b.firstSeen);
+                if (b.lastSeen >= w.lastSeen) { w.lastSeen = b.lastSeen; w.protocol = b.protocol; }
+            } else {
+                workers.set(wkey, { ...b, bucket: 0 });
+            }
+        }
+        this.totals = totals;
+        this.workers = workers;
+        this.ledgerVersion++;
     }
 
     // ---- helpers -------------------------------------------------------------

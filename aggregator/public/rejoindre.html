@@ -106,7 +106,7 @@
         <h2>1 % des shares, 1 % de la récompense.</h2>
         <p>Pas de prime au trouveur, pas de commission. Le partage est écrit dans la transaction coinbase du bloc lui-même. Si le bloc tombe, vous êtes payé par le réseau Bitcoin, pas par nous.</p>
         <ul class="oc-list">
-          <li><b>Comptage des shares</b> : du <span id="countstart">…</span> au <span id="countend">…</span>, heure de Paris.</li>
+          <li><b>Comptage des shares</b> : <span id="count-text">du <span id="countstart">…</span> au <span id="countend">…</span>, heure de Paris.</span></li>
           <li><b>Votre adresse</b> doit être une adresse dont vous détenez les clés, jamais une adresse d’exchange. Ne la changez pas pendant le live. Le paiement, s’il a lieu, est dépensable après 100 confirmations.</li>
           <li><b>Part minimale</b> : <span id="minout">…</span>. En dessous, les parts sont regroupées et versées à <a href="https://opensats.org/" rel="noopener">OpenSats</a>, qui finance les contributeurs de Bitcoin et du logiciel libre. La transaction du don est publiée avec le registre.</li>
           <li><b>Plusieurs machines</b> : mettez la même adresse sur toutes, avec un nom différent après le point. Leurs parts s’additionnent sur 1 seule ligne du bloc.</li>
@@ -201,7 +201,9 @@ function renderIndex(d) {
   text('minout', r.minOutputSats != null ? `${fmtSats(r.minOutputSats)} (${fmtBtc(r.minOutputSats)})` : '–');
   // the cap counts the fallback output too
   text('maxout', r.maxOutputs != null ? r.maxOutputs - 1 : '–');
-  if (d.live) { text('countstart', fmtDateTime(countStartOf(d.live))); text('countend', d.live.overtime && d.reward && d.reward.inWindow ? (d.live.poolEnd ? fmtDateTime(d.live.poolEnd) + ' (prolongé)' : 'sans date de fin') : fmtDateTime(d.live.end)); }
+  const slidingH = d.reward && d.reward.inWindow && d.reward.slidingWindowHours;
+  if (slidingH) text('count-text', `en continu, sur les ${slidingH} dernières heures. Une share plus ancienne sort de la répartition. Le registre du live, du ${fmtDateTime(countStartOf(d.live))} au ${fmtDateTime(d.live.end)}, heure de Paris, est gardé à part.`);
+  else if (d.live) { text('countstart', fmtDateTime(countStartOf(d.live))); text('countend', d.live.overtime && d.reward && d.reward.inWindow ? (d.live.poolEnd ? fmtDateTime(d.live.poolEnd) + ' (prolongé)' : 'sans date de fin') : fmtDateTime(d.live.end)); }
   text('fallback', r.fallbackAddress || '–');
   if (l.start) text('hero-label', `Live Cryptoast · 24 h · ${new Date(l.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })}`);
   renderPhaseBadge(l);
