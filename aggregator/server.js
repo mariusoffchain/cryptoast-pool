@@ -10,7 +10,7 @@
  * Env (see deploy/vps/vps.env.example): POOL_UPSTREAM, POOL_API_PORT,
  * AGGREGATOR_PORT, AGGREGATOR_POLL_SECONDS, POOL_DOMAIN, POOL_SV1_PORT,
  * POOL_SV2_PORT, LIVE_START, LIVE_END, POOL_END, COUNT_START, EXPORTS_DIR, STATE_DIR,
- * TWITCH_CHANNEL, X_LIVE_URL, HIDDEN_NAMES_FILE (all optional).
+ * TWITCH_CHANNEL, X_LIVE_URL, HIDDEN_NAMES_FILE, ARTICLE_REDIRECT, ARTICLE_URL (all optional).
  */
 const http = require('node:http');
 const fs = require('node:fs');
@@ -39,6 +39,11 @@ const TWITCH_CHANNEL = env('TWITCH_CHANNEL', '').replace(/[^a-zA-Z0-9_]/g, '');
 const X_LIVE_URL = /^https:\/\/(x|twitter)\.com\//.test(env('X_LIVE_URL', '')) ? env('X_LIVE_URL', '') : '';
 const HIDDEN_NAMES_FILE = env('HIDDEN_NAMES_FILE', '/etc/cryptoast/noms-masques.txt'); // 1 word per line: machine names containing it are masked
 const PLAYER_LEAD_MS = 30 * 60_000; // the video player is shown from 30 min before the live to 30 min after
+// ARTICLE_REDIRECT=on sends the public pages to the article on offchain.media with a 301, which carries
+// Dashboard and Bilan as tabs. JSON, /exports/, /registre-live.csv, /healthz and images stay served here:
+// the Dashboard tab of the article reads the JSON of this aggregator. Off by default.
+const ARTICLE_REDIRECT = env('ARTICLE_REDIRECT', 'off') === 'on';
+const ARTICLE_URL = env('ARTICLE_URL', 'https://offchain.media/fr/article/live-cryptoast-24h-pool-bitcoin-bilan');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TWO32 = 4294967296;
 
@@ -542,6 +547,27 @@ async function addressStatus(addr) {
     };
 }
 
+// HTML pages and the tab of the article they move to ('' for the article itself).
+const ARTICLE_TABS = {
+    '/': '', '/index.html': '', '/live': '',
+    '/rejoindre': '', '/rejoindre.html': '', '/join': '',
+    '/verifier': '', '/verifier.html': '', '/verify': '',
+    '/capot': '', '/capot.html': '', '/sous-le-capot': '',
+    '/dashboard': '#dashboard', '/dashboard.html': '#dashboard',
+    '/bilan': '#bilan', '/bilan.html': '#bilan',
+};
+
+/** Where a request goes when ARTICLE_REDIRECT is on, or null to serve it here. */
+function articleRedirect(req, p) {
+    if (!ARTICLE_REDIRECT) return null;
+    const page = p.length > 1 ? p.replace(/\/+$/, '') : p;
+    if (Object.hasOwn(ARTICLE_TABS, page)) return ARTICLE_URL + ARTICLE_TABS[page];
+    // /address/<a> is the JSON of the "Mon adresse" page: only a browser opening it as a page is redirected.
+    const accept = String(req.headers.accept || '');
+    if (page.startsWith('/address/') && accept.includes('text/html')) return ARTICLE_URL;
+    return null;
+}
+
 const server = http.createServer((req, res) => {
     // A malformed URL or escape sequence throws: answer 400 instead of letting the rejection end the process.
     handle(req, res).catch(() => { try { send(res, 400, 'bad request', 'text/plain'); } catch {} });
@@ -557,6 +583,9 @@ async function handle(req, res) {
     if (p === '/history.json') return send(res, 200, JSON.stringify(chartHistory(url.searchParams.get('range'))));
     if (p === '/live.json') return send(res, 200, await liveJson());
     if (p === '/healthz') return send(res, data && data.upstream.ok ? 200 : 503, JSON.stringify({ ok: !!(data && data.upstream.ok), ageSeconds: data?.ageSeconds ?? null }));
+
+    const moved = articleRedirect(req, p);
+    if (moved) return send(res, 301, '', 'text/plain; charset=utf-8', { Location: moved, 'Cache-Control': 'public, max-age=3600' });
 
     if (p.startsWith('/address/')) {
         const addr = decodeURIComponent(p.slice(9)).trim();
