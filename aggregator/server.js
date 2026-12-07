@@ -40,8 +40,8 @@ const X_LIVE_URL = /^https:\/\/(x|twitter)\.com\//.test(env('X_LIVE_URL', '')) ?
 const HIDDEN_NAMES_FILE = env('HIDDEN_NAMES_FILE', '/etc/cryptoast/noms-masques.txt'); // 1 word per line: machine names containing it are masked
 const PLAYER_LEAD_MS = 30 * 60_000; // the video player is shown from 30 min before the live to 30 min after
 // ARTICLE_REDIRECT=on sends the public pages to the article on offchain.media with a 301, which carries
-// Dashboard and Bilan as tabs. JSON, /exports/, /registre-live.csv, /healthz and images stay served here:
-// the Dashboard tab of the article reads the JSON of this aggregator. Off by default.
+// the figures of the live under #bilan. JSON, /exports/, /registre-live.csv, /healthz and images stay
+// served here. Off by default.
 const ARTICLE_REDIRECT = env('ARTICLE_REDIRECT', 'off') === 'on';
 const ARTICLE_URL = env('ARTICLE_URL', 'https://offchain.media/fr/article/live-cryptoast-24h-pool-bitcoin-bilan');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -553,7 +553,7 @@ const ARTICLE_TABS = {
     '/rejoindre': '', '/rejoindre.html': '', '/join': '',
     '/verifier': '', '/verifier.html': '', '/verify': '',
     '/capot': '', '/capot.html': '', '/sous-le-capot': '',
-    '/dashboard': '#dashboard', '/dashboard.html': '#dashboard',
+    '/dashboard': '#bilan', '/dashboard.html': '#bilan',
     '/bilan': '#bilan', '/bilan.html': '#bilan',
 };
 
