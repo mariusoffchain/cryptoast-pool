@@ -28,7 +28,9 @@ const SV2_PUBLIC = env('SV2_PUBLIC', 'false') === 'true'; // SV2 port open on th
 const LIVE_START = Date.parse(env('LIVE_START', '2026-12-05T09:00:00Z'));
 const LIVE_END = Date.parse(env('LIVE_END', '2026-12-06T09:00:00Z'));
 // Overtime: the countdown stops at LIVE_END, the pool keeps counting shares until POOL_END (REWARD_WINDOW_END of the pool).
-const POOL_END = Math.max(LIVE_END, Date.parse(env('POOL_END', '')) || 0);
+// POOL_END=open keeps the pool open with no end date (REWARD_WINDOW_END left empty on the pool).
+const POOL_OPEN = env('POOL_END', '') === 'open';
+const POOL_END = POOL_OPEN ? 8.64e15 : Math.max(LIVE_END, Date.parse(env('POOL_END', '')) || 0);
 // Shares can start counting before the stream (REWARD_WINDOW_START of the pool). Defaults to the start of the live.
 const COUNT_START = Date.parse(env('COUNT_START', env('LIVE_START', '2026-12-05T09:00:00Z')));
 const EXPORTS_DIR = env('EXPORTS_DIR', '/srv/cryptoast/exports');
@@ -344,7 +346,7 @@ function build() {
         ageSeconds: sources.health?.at ? Math.round((now - sources.health.at) / 1000) : null,
         upstream: { ok: upstreamOk, lastGoodAt: lastGoodAt ? new Date(lastGoodAt).toISOString() : null, errors },
         live: {
-            start: new Date(LIVE_START).toISOString(), end: new Date(LIVE_END).toISOString(), poolEnd: new Date(POOL_END).toISOString(), phase,
+            start: new Date(LIVE_START).toISOString(), end: new Date(LIVE_END).toISOString(), poolEnd: POOL_OPEN ? null : new Date(POOL_END).toISOString(), phase,
             countStart: new Date(COUNT_START).toISOString(), counting: countingAt(now), overtime,
             elapsedSeconds: Math.max(0, Math.min(now, LIVE_END) - LIVE_START) / 1000 | 0,
             remainingSeconds: remainingMs / 1000 | 0,

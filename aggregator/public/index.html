@@ -193,7 +193,7 @@ function renderHome(d) {
     const next = 'la pool francophone des Chauffagistes mine en communauté, à 0\u00a0% de frais.';
     if (l.overtime) {
       text('hero-title', 'Le live est terminé. La pool continue.');
-      text('hero-lede', `Les 24 h du live sont passées. La pool reste ouverte jusqu’au ${fmtPoolEnd(l)}, heure de Paris, et les mineurs branchés cherchent toujours le bloc. ${d.reward && d.reward.inWindow ? 'Leurs shares comptent toujours.' : 'Le registre des shares est figé depuis la fin du live.'} Pour la suite, ${next}`);
+      text('hero-lede', `Les 24 h du live sont passées. La pool reste ouverte ${untilPoolEnd(l)}, et les mineurs branchés cherchent toujours le bloc. ${d.reward && d.reward.inWindow ? 'Leurs shares comptent toujours.' : 'Le registre des shares est figé depuis la fin du live.'} Pour la suite, ${next}`);
     } else {
       text('hero-title', 'Le live est terminé.');
       text('hero-lede', `Merci à tous les mineurs qui ont cherché le bloc avec nous. Pour continuer, ${next}`);
@@ -236,8 +236,8 @@ function tick() {
     text('count-label', 'Temps restant'); text('countdown', fmtDuration((end - now) / 1000)); text('countdown-sub', `fin ${fmtDay(l.end)} à ${fmtHour(end)}, heure de Paris`);
     text('poster-label', 'Le live est en cours'); text('poster-big', fmtDuration((end - now) / 1000)); text('poster-sub', 'Temps restant pour trouver le bloc.');
   } else if (l.phase === 'live') {
-    text('count-label', 'Live terminé'); text('countdown', 'Pool ouverte'); text('countdown-sub', `jusqu’au ${fmtPoolEnd(l)}, heure de Paris`);
-    text('poster-label', 'Le live est terminé'); text('poster-big', 'La pool continue'); text('poster-sub', `Elle reste ouverte jusqu’au ${fmtPoolEnd(l)}, heure de Paris.`);
+    text('count-label', 'Live terminé'); text('countdown', 'Pool ouverte'); text('countdown-sub', untilPoolEnd(l));
+    text('poster-label', 'Le live est terminé'); text('poster-big', 'La pool continue'); text('poster-sub', `Elle reste ouverte ${untilPoolEnd(l)}.`);
   } else {
     text('count-label', 'Live terminé'); text('countdown', '24 h'); text('countdown-sub', `terminé ${fmtDay(l.end)} à ${fmtHour(end)}, heure de Paris`);
     text('poster-label', 'Le live est terminé'); text('poster-big', 'Merci.'); text('poster-sub', 'Les 24 h sont écoulées. Le registre des shares est publié après le live.');
