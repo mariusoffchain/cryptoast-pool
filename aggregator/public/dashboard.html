@@ -88,6 +88,7 @@
     <a class="oc-brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32"><em>Pool du live <span>24 h</span></em></a>
     <nav class="oc-nav"><a href="/">Bilan du live</a><a href="/rejoindre">Rejoindre</a><a href="/dashboard" class="on">Dashboard</a></nav>
   </header>
+  <div id="closing" class="oc-note orange" style="display:none;margin-bottom:18px"></div>
   <div id="testnet" class="oc-note test" style="display:none">Réseau de test (<span id="testnet-name"></span>) : difficulté, chances et récompense ne sont pas représentatives.</div>
 
   <div class="head">
@@ -255,6 +256,7 @@ function renderDash(d) {
   LIVE = d.live; const m = d.miners || {}, ch = d.chances || {}, n = d.network || {}, rw = d.reward, p = d.pool || {}, l = d.live || {}, t = d.template || {}, r = d.rule || {};
   const test = isTestNetwork(d);
   $('testnet').style.display = test ? 'block' : 'none'; if (test) text('testnet-name', r.network);
+  renderClosing(l);
   renderStateBadges(d, 'state', 'mode');
   // The state badges only show when something is off: a pool that is not in order, or the fallback mode while shares count.
   const stateOff = poolState(d) !== 'ok', modeOff = !!rw && rw.mode === 'fallback' && isCounting(l);
@@ -307,7 +309,7 @@ function tickClock() {
   // Counts down to the start, then to the end of the 24 h, to the second like a clock.
   const hms = ms => { const t = Math.max(0, Math.ceil(ms / 1000)), p = n => String(n).padStart(2, '0'); return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`; };
   const label = now < start ? (start - now >= 100 * 3600_000 ? `J-${Math.floor((start - now) / 86400_000)}` : `H-${hms(start - now)}`)
-    : now < end ? hms(end - now) : LIVE.phase === 'live' ? 'live terminé, pool ouverte' : 'terminé';
+    : now < end ? hms(end - now) : LIVE.phase !== 'live' ? 'terminé' : LIVE.poolEnd ? `fermeture dans ${hms(Date.parse(LIVE.poolEnd) - now)}` : 'live terminé, pool ouverte';
   text('count', label);
 }
 document.querySelectorAll('#ranges button').forEach(b => b.addEventListener('click', () => {

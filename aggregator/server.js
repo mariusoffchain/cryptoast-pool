@@ -10,7 +10,7 @@
  * Env (see deploy/vps/vps.env.example): POOL_UPSTREAM, POOL_API_PORT,
  * AGGREGATOR_PORT, AGGREGATOR_POLL_SECONDS, POOL_DOMAIN, POOL_SV1_PORT,
  * POOL_SV2_PORT, LIVE_START, LIVE_END, POOL_END, COUNT_START, EXPORTS_DIR, STATE_DIR,
- * TWITCH_CHANNEL, X_LIVE_URL, HIDDEN_NAMES_FILE, ARTICLE_REDIRECT, ARTICLE_URL (all optional).
+ * TWITCH_CHANNEL, X_LIVE_URL, HIDDEN_NAMES_FILE, ARTICLE_REDIRECT, ARTICLE_URL, POOL_CLOSED (all optional).
  */
 const http = require('node:http');
 const fs = require('node:fs');
@@ -44,6 +44,10 @@ const PLAYER_LEAD_MS = 30 * 60_000; // the video player is shown from 30 min bef
 // /registre-live.csv, /healthz and images stay served here. Off by default.
 const ARTICLE_REDIRECT = env('ARTICLE_REDIRECT', 'off') === 'on';
 const ARTICLE_URL = env('ARTICLE_URL', 'https://offchain.media/fr/article/live-cryptoast-24h-pool-bitcoin-bilan');
+// POOL_CLOSED=on: the pool is shut down, /dashboard and /capot have nothing live left to show and go to the
+// results in the article. A 302, so that reopening the pool only takes removing the variable.
+const POOL_CLOSED = env('POOL_CLOSED', 'off') === 'on';
+const CLOSED_PAGES = new Set(['/dashboard', '/dashboard.html', '/capot', '/capot.html']);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TWO32 = 4294967296;
 
@@ -584,6 +588,7 @@ async function handle(req, res) {
 
     const moved = articleRedirect(req, p);
     if (moved) return send(res, 301, '', 'text/plain; charset=utf-8', { Location: moved, 'Cache-Control': 'public, max-age=3600' });
+    if (POOL_CLOSED && CLOSED_PAGES.has(p.length > 1 ? p.replace(/\/+$/, '') : p)) return send(res, 302, '', 'text/plain; charset=utf-8', { Location: ARTICLE_URL + '#bilan', 'Cache-Control': 'no-store' });
 
     if (p.startsWith('/address/')) {
         const addr = decodeURIComponent(p.slice(9)).trim();

@@ -130,6 +130,20 @@ function renderPhaseBadge(l) {
   if (l.overtime) badge(ph, 'warn', 'Live terminé'); else if (l.phase === 'live') badge(ph, 'live', 'Live en cours'); else if (l.phase === 'before') badge(ph, '', 'Avant le live'); else badge(ph, 'warn', 'Live terminé');
 }
 /** "jusqu’au lundi 7 décembre à 10 h, heure de Paris", or "jusqu’à nouvel ordre" when the pool has no end date */
+/** "le mardi 8 décembre à minuit" when the pool ends on midnight in Paris, else "le lundi 7 décembre à 10 h" */
+function poolEndText(l) {
+  const t = Date.parse(l.poolEnd);
+  return fmtHour(t) === '0 h' ? `le ${fmtDay(t - 60000)} à minuit` : `le ${fmtDay(t)} à ${fmtHour(t)}`;
+}
+/** notice shown once the pool has a closing date: where to mine next before it, that the pool is closed after it */
+function renderClosing(l) {
+  const el = $('closing'); if (!el) return;
+  if (!l || !l.poolEnd) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  el.innerHTML = l.phase === 'after'
+    ? `La pool du live est fermée depuis ${poolEndText(l)}, heure de Paris.`
+    : `La pool du live ferme ${poolEndText(l)}, heure de Paris, et les connexions seront coupées à cette heure. Pour continuer à miner, passez vos machines sur <a href="https://chauffagistes-btc.fr/pool" target="_blank" rel="noopener">la pool des Chauffagistes</a>.`;
+}
 function untilPoolEnd(l) { return l.poolEnd ? `jusqu’au ${fmtDay(l.poolEnd)} à ${fmtHour(Date.parse(l.poolEnd))}, heure de Paris` : 'jusqu’à nouvel ordre'; }
 /** "1 adresse", "2 adresses" */
 function pl(n, word) { return `${Number(n || 0).toLocaleString('fr-FR')} ${word}${n > 1 ? 's' : ''}`; }

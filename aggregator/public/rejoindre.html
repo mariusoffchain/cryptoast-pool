@@ -41,6 +41,8 @@
     <nav class="oc-nav"><a href="/">Bilan du live</a><a href="/rejoindre" class="on">Rejoindre</a><a href="/dashboard">Dashboard</a></nav>
   </header>
 
+  <div id="closing" class="oc-note orange" style="display:none"></div>
+
   <div class="live-head">
     <span class="oc-label orange">Live Cryptoast · 24 h</span>
     <h1 style="margin-top:12px">Miner avec Les Chauffagistes.</h1>
@@ -56,5 +58,7 @@
     <div class="links"><a href="/">Bilan du live</a><a href="/dashboard">Dashboard</a><a href="/capot">Sous le capot</a><a href="https://offchain.media/legal" rel="noopener">Mentions légales</a><a href="https://offchain.media/privacy" rel="noopener">Confidentialité</a></div>
   </footer>
 </div>
+<script src="/common.js"></script>
+<script>loadData().then(d => renderClosing(d.live)).catch(() => {});</script>
 </body>
 </html>
