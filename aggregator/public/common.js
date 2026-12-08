@@ -142,7 +142,9 @@ function renderClosing(l) {
   el.style.display = 'block';
   el.innerHTML = l.phase === 'after'
     ? `La pool du live est fermée depuis ${poolEndText(l)}, heure de Paris.`
-    : `La pool du live ferme ${poolEndText(l)}, heure de Paris, et les connexions seront coupées à cette heure. Pour continuer à miner, passez vos machines sur <a href="https://chauffagistes-btc.fr/pool" target="_blank" rel="noopener">la pool des Chauffagistes</a>.`;
+    : `La pool du live ferme ${poolEndText(l)}, heure de Paris, et les connexions seront coupées à cette heure. Pour continuer à miner, passez vos machines sur <a href="https://chauffagistes-btc.fr/pool" target="_blank" rel="noopener">la pool des Chauffagistes</a>.`
+      // data-cta: the page has no big button of its own, the notice carries it
+      + (el.dataset.cta === undefined ? '' : '<br><a class="next-pool" href="https://chauffagistes-btc.fr/pool" target="_blank" rel="noopener"><img src="/chauffagistes.jpg" alt="" width="80" height="80"><span class="t"><b>Miner avec Les Chauffagistes</b><span>Pool francophone, 0 % de frais</span></span></a>');
 }
 function untilPoolEnd(l) { return l.poolEnd ? `jusqu’au ${fmtDay(l.poolEnd)} à ${fmtHour(Date.parse(l.poolEnd))}, heure de Paris` : 'jusqu’à nouvel ordre'; }
 /** "1 adresse", "2 adresses" */
