@@ -22,6 +22,9 @@ still owed (`entitlements`, `owedTotal`). In fallback mode the block pays nobody
 file lists everybody as owed. The hand redistribution starts from that file, because the
 ledger keeps growing after the block.
 
+What happened during the live, what was changed and why, with a technical appendix, is in
+[`docs/bilan-du-live.md`](docs/bilan-du-live.md) (in French).
+
 After `REWARD_WINDOW_END` no new share is counted, and a block found later is still split
 on the ledger as it stood at the end. Create the kill-switch file to send later blocks to
 the fallback address instead.
