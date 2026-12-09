@@ -9,7 +9,7 @@ Ce document raconte ce qui s'est passé sur la pool publique du live Cryptoast d
 - Elle est partie de 6 PH/s et a atteint 531 PH/s dans la nuit, quand la ferme de Thomas Charbonnel (Hashblocks) a branché 1 891 machines.
 - 2 pannes ont eu lieu, 1 la veille (Umbrel figé 14 min) et 1 pendant le live (pool saturée par la ferme, 3 fois en 35 min). Le registre des shares n'a jamais été perdu.
 - Le code compte plus de 110 commits au-dessus de [Lido](https://github.com/KevinGuest/lido), le logiciel de départ.
-- La pool ferme le mardi 2026-12-08 à minuit, heure de Paris. L'article du bilan et le registre restent en ligne.
+- La pool est fermée depuis le mardi 2026-12-08 à minuit, heure de Paris. L'article du bilan et le registre restent en ligne.
 
 ## Les chiffres du live
 
@@ -56,7 +56,7 @@ Les pics écartent la 1re minute après un trou de l'historique, qui compte les 
 
 - **Dimanche 2026-12-06.** Marius décide de laisser la pool ouverte. Le site affiche « Live terminé », renvoie vers Les Chauffagistes et gagne une page Bilan.
 - **Lundi 2026-12-07.** Pool ouverte sans date de fin, partage calculé sur les 24 dernières heures, archive complète des données, bilan enrichi et registre du live publié. L'article du bilan sort sur offchain.media vers 20 h, et pool.offchain.media y renvoie depuis 21 h.
-- **Mardi 2026-12-08.** Fermeture programmée pour minuit, courbe de l'article tracée minute par minute.
+- **Mardi 2026-12-08.** Courbe de l'article tracée minute par minute. À minuit, les entrées des mineurs se ferment comme programmé.
 
 ## Ce qui a été mis à jour et pourquoi
 
@@ -116,7 +116,7 @@ Les pics écartent la 1re minute après un trou de l'historique, qui compte les 
 |---|---|
 | Article du bilan sur offchain.media | En ligne |
 | pool.offchain.media | Renvoie vers l'article. `/rejoindre` et le registre du live (`/registre-live.csv`) restent servis |
-| Entrées des mineurs | Fermeture programmée le mardi 2026-12-08 à minuit, heure de Paris |
+| Entrées des mineurs | Fermées le mardi 2026-12-08 à minuit, heure de Paris. Vérifié le lendemain : ports 3333, 3339, 3443 et 4444 fermés, plus aucune machine connectée |
 | Réglages du relais | Hors du dépôt. Les fichiers d'exemple sont dans `deploy/vps/` |
 
 ## Ce qui n'a pas été vérifié
